@@ -1,3 +1,4 @@
+import { orderReleases, useReleaseFavorites } from "@/lib/release-order";
 import { EnglishLyrics } from "@/components/EnglishLyrics";
 import { christmasPreview } from "@shared/christmas-2026-releases";
 import { translateAppText as tx } from "@/utils/i18n";
@@ -439,7 +440,8 @@ function ShopCatalog() {
   const [query, setQuery] = useState("");
   const [musicLanguage, setMusicLanguage] = useState("all");
   const [musicGenre, setMusicGenre] = useState("all");
-  const [musicOrder, setMusicOrder] = useState<"oldest" | "az">("oldest");
+  const favorites = useReleaseFavorites();
+  const [musicOrder, setMusicOrder] = useState<"newest" | "az">("newest");
   const normalizedQuery = query.trim().toLocaleLowerCase();
   const musicMetadata = spiritToneArt?.metadata ?? {};
   const musicLanguageFor = (p: ShopProduct) =>
@@ -465,12 +467,9 @@ function ShopCatalog() {
   const topicNames = [...new Set([...topicCounts.keys(), ...(topic ? [topic] : [])])].sort((a, b) =>
     a === b ? 0 : a === "Christmas" ? -1 : b === "Christmas" ? 1 : a.localeCompare(b));
   const visibleProducts = showTopics && topic ? eligibleProducts.filter(item => shopTopic(item) === topic) : eligibleProducts;
-  const products = [...visibleProducts].sort((a, b) => {
-    if (filter === "Music" && musicOrder === "az") return a.title.localeCompare(b.title);
-    const first = Date.parse(a.postedAt) || Infinity;
-    const second = Date.parse(b.postedAt) || Infinity;
-    return first === second ? a.id.localeCompare(b.id) : first - second;
-  });
+  const products = filter === "Music" && musicOrder === "az"
+    ? [...visibleProducts].sort((a, b) => a.title.localeCompare(b.title))
+    : orderReleases(visibleProducts, item => item.id, item => item.postedAt, favorites?.products);
 
   if (params) return <ProductDetail id={params.productId} views={views} sales={sales} price={prices?.products[params.productId]} />;
 
@@ -541,9 +540,9 @@ function ShopCatalog() {
                 {genres.map(value => <option key={value} value={value}>{value}</option>)}
               </select>
             </label>
-            {filter === "Music" && <label className="min-w-28 flex-1 text-xs font-semibold text-muted-foreground sm:max-w-52"> {tx("Song order")} <select value={musicOrder} onChange={event => setMusicOrder(event.target.value as "oldest" | "az")}
+            {filter === "Music" && <label className="min-w-28 flex-1 text-xs font-semibold text-muted-foreground sm:max-w-52"> {tx("Song order")} <select value={musicOrder} onChange={event => setMusicOrder(event.target.value as "newest" | "az")}
                 className="mt-1 h-9 w-full rounded-md border border-input bg-background px-2 text-sm text-foreground">
-                <option value="oldest">{tx("Oldest posted first")}</option>
+                <option value="newest">{tx("Newest first with popular picks")}</option>
                 <option value="az">{tx("Song title A–Z")}</option>
               </select>
             </label>}

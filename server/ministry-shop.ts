@@ -63,6 +63,25 @@ export function registerMinistryShopRoutes(app: Express, verifyToken: VerifyToke
     catch { res.status(503).json({message:"Sales counts are temporarily unavailable."}); }
   });
 
+  app.get("/api/ministry-shop/favorites", async (_req, res) => {
+    try {
+      const [catalog, visits] = await Promise.all([
+        getShopCatalog(),
+        db.execute<{ product_id: string }>(sql`
+          SELECT product_id FROM ministry_shop_product_views
+          WHERE total > 1 ORDER BY total DESC, product_id ASC
+        `),
+      ]);
+      const published = new Map(catalog.filter(item => !item.replacedBy).map(item => [item.id, item]));
+      const products = visits.rows.map(row => row.product_id).filter(id => published.has(id));
+      const songs = products.flatMap(id => published.get(id)?.spiritToneSlug || []);
+      res.set("Cache-Control", "public, max-age=300");
+      res.json({ products, songs });
+    } catch {
+      res.status(503).json({ message: "Popular releases are temporarily unavailable." });
+    }
+  });
+
   app.get("/api/ministry-shop/views", async (req, res) => {
     res.set("Cache-Control", "private, no-store");
     const token = req.get("authorization")?.match(/^Bearer (\S+)$/i)?.[1];
