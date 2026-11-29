@@ -109,6 +109,7 @@ const praisePackTracks = [
 // Each entry connects the verified vocal edition with its instrumental master.
 const christmasInstrumentals = [
   {sourceId: "0c8922e7bdea445d9017ef3d2350650a", instrumentalId: "cfc1849df4f949419d00bda4d7db6589", preview: "whistle-for-the-king"},
+  {sourceId: "a5646bb8688f4f99a28a66de72f53dbf", instrumentalId: "5c9a5508c7f346a18c3e182874031034", preview: "jesus-remix-instrumental"},
 ];
 
 function SongPreview({ product }: { product: CatalogProduct }) {
