@@ -1,3 +1,4 @@
+import { ChristmasInstrumentalLink } from "@/components/ChristmasInstrumentalLink";
 import { EnglishLyrics } from "@/components/EnglishLyrics";
 import { songLanguageCategories } from "@shared/song-languages";
 import MusicPurchasePanel from "@/components/MusicPurchasePanel";
@@ -305,6 +306,7 @@ export default function SongDetail() {
             {song.title}
           </div>
 
+          <ChristmasInstrumentalLink slug={song.slug} />
           {/* Divider — placeholder only */}
           {!hasCover && (
             <div

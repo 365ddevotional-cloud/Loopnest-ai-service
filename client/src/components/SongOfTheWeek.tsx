@@ -1,3 +1,4 @@
+import { ChristmasInstrumentalLink } from "@/components/ChristmasInstrumentalLink";
 import { musicEdition } from "@shared/song-editions";
 import { RecordingLanguages } from "./RecordingLanguages";
 import { isAndroidReader } from "@/lib/android-reader";
@@ -656,6 +657,7 @@ export function SongOfTheWeek() {
             </button>
           </div>
 
+          <ChristmasInstrumentalLink slug={song.slug} />
           <RecordingLanguages editions={editions} />
           {/* ── Action Buttons Row 2 ── */}
           <div className="space-y-2">

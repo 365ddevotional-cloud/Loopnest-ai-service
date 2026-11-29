@@ -1,3 +1,4 @@
+import { ChristmasInstrumentalLink } from "@/components/ChristmasInstrumentalLink";
 import { musicEdition, recordingGroups } from "@shared/song-editions";
 import { RecordingLanguages } from "@/components/RecordingLanguages";
 import { orderReleases, useReleaseFavorites } from "@/lib/release-order";
@@ -107,6 +108,7 @@ const SongCard = memo(function SongCard({
           <span className="break-words">{song.title}</span>
           {isActive && <EqualizerBars playing={!!isPlaying} />}
         </h3>
+          <ChristmasInstrumentalLink slug={song.slug} />
         {song.artist && (
           <p className="text-xs text-muted-foreground truncate">{song.artist}</p>
         )}
