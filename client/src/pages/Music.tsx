@@ -1,3 +1,4 @@
+import { orderReleases, useReleaseFavorites } from "@/lib/release-order";
 import { isAndroidReader } from "@/lib/android-reader";
 import { GooglePlayReviewLink } from "@/components/GooglePlayReviewLink";
 import { songLanguageCategories } from "@shared/song-languages";
@@ -219,7 +220,13 @@ export default function Music() {
 
   // Merge: prefer fresh network data; fall back to IndexedDB cache
   const songs: Song[] = fetchedSongs ?? cachedSongs;
-  const collections: (SongCollection & { songs?: Song[] })[] = fetchedCollections ?? cachedCollections;
+  const favorites = useReleaseFavorites();
+  const orderSongs = useCallback((items: Song[]) =>
+    orderReleases(items, song => song.slug, song => song.createdAt, favorites?.songs),
+    [favorites?.songs]);
+  const collections = useMemo(() => (fetchedCollections ?? cachedCollections).map(collection => ({
+    ...collection, songs: collection.songs && orderSongs(collection.songs),
+  })), [fetchedCollections, cachedCollections, orderSongs]);
 
   // ── Persist successful network responses to IndexedDB ─────────────────────
   useEffect(() => {
@@ -271,15 +278,15 @@ export default function Music() {
 
   // Filtered songs
   const filteredSongs = useMemo(() => {
-    return songs.filter(s => {
+    return orderSongs(songs.filter(s => {
       if (search && !s.title.toLowerCase().includes(search.toLowerCase()) &&
           !(s.artist ?? "").toLowerCase().includes(search.toLowerCase())) return false;
       if (filterLanguage !== "all" && !songLanguageCategories(s.language).includes(filterLanguage)) return false;
       if (filterGenre !== "all" && s.genre !== filterGenre) return false;
       if (filterType !== "all" && (s as any).songType !== filterType) return false;
       return true;
-    });
-  }, [songs, search, filterLanguage, filterGenre, filterType]);
+    }));
+  }, [songs, search, filterLanguage, filterGenre, filterType, orderSongs]);
 
   const hasActiveFilters = search || filterLanguage !== "all" || filterGenre !== "all" || filterType !== "all";
 
