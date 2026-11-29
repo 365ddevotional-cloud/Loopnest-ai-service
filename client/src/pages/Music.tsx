@@ -1,3 +1,5 @@
+import { musicEdition, recordingGroups } from "@shared/song-editions";
+import { RecordingLanguages } from "@/components/RecordingLanguages";
 import { orderReleases, useReleaseFavorites } from "@/lib/release-order";
 import { isAndroidReader } from "@/lib/android-reader";
 import { GooglePlayReviewLink } from "@/components/GooglePlayReviewLink";
@@ -102,7 +104,7 @@ const SongCard = memo(function SongCard({
           </div>
         )}
         <h3 className="font-serif font-bold text-base text-foreground group-hover:text-primary transition-colors leading-tight flex items-center gap-1.5">
-          <span className="truncate">{song.title}</span>
+          <span className="break-words">{song.title}</span>
           {isActive && <EqualizerBars playing={!!isPlaying} />}
         </h3>
         {song.artist && (
@@ -288,6 +290,11 @@ export default function Music() {
     }));
   }, [songs, search, filterLanguage, filterGenre, filterType, orderSongs]);
 
+  const familyKey = (slug: string) => musicEdition.get(slug)?.family ?? slug;
+  const families = recordingGroups(orderReleases(filteredSongs, s => s.slug, s => s.createdAt), s => musicEdition.get(s.slug));
+  const groups = orderReleases(families, g => familyKey(g.item.slug), g => g.newest.createdAt,
+    [...new Set(favorites?.songs.map(familyKey))]);
+  const activeEditions = songs.flatMap(s => musicEdition.get(s.slug) ?? []);
   const hasActiveFilters = search || filterLanguage !== "all" || filterGenre !== "all" || filterType !== "all";
 
   const clearFilters = () => {
@@ -367,6 +374,7 @@ export default function Music() {
             Song of the Week
           </h2>
           <SongCard song={featured} isFeatured isActive={currentSong?.id === featured.id} isPlaying={isPlaying} onPlay={handleSongClick} />
+          <RecordingLanguages editions={activeEditions.filter(e => e.family === musicEdition.get(featured.slug)?.family)} />
         </div>
       )}
 
@@ -447,7 +455,7 @@ export default function Music() {
               )}
               {col.songs && col.songs.length > 0 && (
                 <div className="p-2 space-y-1">
-                  {col.songs.map(song => <SongCard key={song.id} song={song} isActive={currentSong?.id === song.id} isPlaying={isPlaying} onPlay={handleSongClick} />)}
+                  {recordingGroups(col.songs, s => musicEdition.get(s.slug)).map(({ item: song, editions }) => <div key={song.id}><SongCard song={song} isActive={currentSong?.id === song.id} isPlaying={isPlaying} onPlay={handleSongClick} /><RecordingLanguages editions={editions} /></div>)}
                 </div>
               )}
             </div>
@@ -463,8 +471,8 @@ export default function Music() {
             Music Library
             {filteredSongs.length > 0 && (
               <span className="ml-2 text-sm font-normal text-muted-foreground">
-                ({filteredSongs.length}{hasActiveFilters && songs.length !== filteredSongs.length ? ` of ${songs.length}` : ""}{" "}
-                {filteredSongs.length === 1 ? "song" : "songs"})
+                ({groups.length}{" "}
+                {groups.length === 1 ? "song" : "songs"})
               </span>
             )}
           </h2>
@@ -600,7 +608,8 @@ export default function Music() {
           </div>
         ) : (
           <div className="space-y-3">
-            {filteredSongs.map((song) => (
+            {groups.map(({item: song, editions}) => (
+              <div key={song.id}>
               <SongCard
                 key={song.id}
                 song={song}
@@ -609,6 +618,8 @@ export default function Music() {
                 isPlaying={isPlaying}
                 onPlay={handleSongClick}
               />
+              <RecordingLanguages editions={editions} />
+              </div>
             ))}
           </div>
         )}

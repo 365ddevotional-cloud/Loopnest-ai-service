@@ -1,3 +1,5 @@
+import { musicEdition } from "@shared/song-editions";
+import { RecordingLanguages } from "./RecordingLanguages";
 import { isAndroidReader } from "@/lib/android-reader";
 import { useState, useRef, useEffect, useCallback } from "react";
 import { Link, useLocation } from "wouter";
@@ -278,6 +280,13 @@ export function SongOfTheWeek() {
     staleTime: 10 * 60 * 1000,
     retry: 1,
   });
+
+  const family = song && musicEdition.get(song.slug)?.family;
+  const { data: library } = useQuery<Song[]>({ queryKey: ["/api/songs/library"], enabled: !!family });
+  const editions = family ? (library ?? []).flatMap(s => {
+    const edition = musicEdition.get(s.slug);
+    return edition?.family === family ? [edition] : [];
+  }) : [];
 
   const { isPlaying, currentTime, duration, loading: audioLoading, error: audioError, togglePlay, seek, volume, isMuted, setVolume, toggleMute } =
     useAudioPlayer(song);
@@ -647,6 +656,7 @@ export function SongOfTheWeek() {
             </button>
           </div>
 
+          <RecordingLanguages editions={editions} />
           {/* ── Action Buttons Row 2 ── */}
           <div className="space-y-2">
             <div className="grid gap-2">
