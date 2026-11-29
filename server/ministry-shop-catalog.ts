@@ -4,7 +4,7 @@ import descriptions from "../client/src/data/ministry-shop-content.json";
 import { sql } from "drizzle-orm";
 import { db } from "./db";
 
-export type ShopCatalogProduct = (typeof original)[number] & {
+export type ShopCatalogProduct = Omit<(typeof original)[number], "postedAt"> & { postedAt?: string } & {
   description?: string; author?: string; lyrics?: string;
   previewTitle?: string; previewText?: string; previewEnding?: string;
   artworkUrl?: string; coverKey?: string; published?: boolean; useBasePrice?: boolean;
@@ -23,9 +23,10 @@ export async function getShopCatalog(includeDrafts = false): Promise<ShopCatalog
       spiritToneSlug: release.slug, lyrics: release.lyrics, description: release.description, published: false });
   }
   for (const row of rows) {
+    const originalPostedAt = products.get(row.id)?.postedAt;
     products.delete(row.id);
     if (row.published || includeDrafts) products.set(row.id, {
-      ...row.payload, id: row.id, published: row.published,
+      ...row.payload, postedAt: originalPostedAt ?? row.payload.postedAt, id: row.id, published: row.published,
       artworkUrl: row.payload.coverKey ? `/api/ministry-shop/art/${row.id}` : undefined,
     });
   }

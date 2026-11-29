@@ -260,7 +260,8 @@ export function registerShopUploads(app: Express, requireAdmin: RequestHandler) 
         if (song.rows.length !== 1) throw new Error("Recording conflict");
         await tx.execute(sql`UPDATE ministry_shop_managed_products SET payload=jsonb_set(payload,'{spiritToneSongId}',to_jsonb(${song.rows[0].id}::integer)) WHERE id=${release.id}`);
       }
-      await tx.execute(sql`UPDATE ministry_shop_managed_products SET published=true,updated_at=now() WHERE id=${req.params.id}`);
+      await tx.execute(sql`UPDATE ministry_shop_managed_products SET published=true,updated_at=now(),
+        payload=CASE WHEN payload->>'postedAt' IS NULL THEN payload || jsonb_build_object('postedAt',now()) ELSE payload END WHERE id=${req.params.id}`);
       await tx.execute(sql`INSERT INTO ministry_shop_sales_controls (product_id,paused) VALUES (${req.params.id},false)
         ON CONFLICT (product_id) DO UPDATE SET paused=false`);
       res.json({ published: true, url: `/shop/${req.params.id}` });
