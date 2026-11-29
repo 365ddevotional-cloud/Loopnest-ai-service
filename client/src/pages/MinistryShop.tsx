@@ -106,12 +106,18 @@ const praisePackTracks = [
 ];
 
 
+// Each entry connects the verified vocal edition with its instrumental master.
+const christmasInstrumentals = [
+  {sourceId: "0c8922e7bdea445d9017ef3d2350650a", instrumentalId: "cfc1849df4f949419d00bda4d7db6589", preview: "whistle-for-the-king"},
+];
+
 function SongPreview({ product }: { product: CatalogProduct }) {
   useI18n();
   const [selected, setSelected] = useState(0);
   const [audioFailed, setAudioFailed] = useState(false);
   const titles = product.id === "x29Tw" ? praisePackTracks : [product.title];
-  const releasePreview = "spiritToneSlug" in product && typeof product.spiritToneSlug === "string" ? christmasPreview(product.spiritToneSlug) : undefined;
+  const instrumental = christmasInstrumentals.find(edition => edition.instrumentalId === product.id);
+  const releasePreview = instrumental ? `/christmas-instrumental-previews/${instrumental.preview}.mp3` : "spiritToneSlug" in product && typeof product.spiritToneSlug === "string" ? christmasPreview(product.spiritToneSlug) : undefined;
   const tracks = titles.flatMap((title, index) => {
     const name = product.id === "x29Tw" ? `${product.id}-${index + 1}` : product.id;
     const src = releasePreview ?? audioPreviews[`/src/assets/shop-previews/${name}.mp3`];
@@ -256,6 +262,9 @@ function ProductDetail({ id, views, sales, price }: { sales?: Record<string,numb
   useI18n();
   const catalog = useContext(CatalogContext);
   const product = catalog.find(item => item.id === id);
+  const edition = christmasInstrumentals.find(item => item.instrumentalId === id || item.sourceId === id);
+  const pairedId = edition && (edition.sourceId === id ? edition.instrumentalId : edition.sourceId);
+  const pairedRecording = pairedId && catalog.find(item => item.id === pairedId);
   const queryClient = useQueryClient();
   const { data: descriptions, isPending } = useQuery({
     queryKey: ["ministry-shop-descriptions"],
@@ -330,6 +339,11 @@ function ProductDetail({ id, views, sales, price }: { sales?: Record<string,numb
                 )}
                 {isSpiritTonePreview && !completePackageReady && <p className="mt-2 text-sm font-semibold text-orange-700 dark:text-orange-300">{tx("Catalog preview · Complete purchase package being prepared")}</p>}
                 <ProductPreview key={`preview-${product.id}`} product={product} />
+                {pairedRecording && (
+                  <Link href={`/shop/${pairedRecording.id}`} className="mt-3 block text-primary underline">
+                    {pairedRecording.title}
+                  </Link>
+                )}
                 {product.kind !== "Membership" && <OwnerLibraryFiles key={product.id} productId={product.id} />}
                 {isSpiritTonePreview && !completePackageReady && product.spiritToneSlug && !isAndroidReader() && (
                   <Link href={`/music/${encodeURIComponent(product.spiritToneSlug)}`} className="mt-3 inline-flex min-h-11 items-center rounded-lg bg-teal-800 px-4 text-sm font-semibold text-white hover:bg-teal-900">
