@@ -36,20 +36,6 @@ type ShopArtworkResponse = {
   metadata: Record<string, ShopMusicMetadata>;
 };
 
-// Keep both music sources visible instead of putting all newly added weekly
-// songs after the existing Payhip catalog. Stable order avoids layout jumping.
-function mixMusicSources(products: ShopProduct[]): ShopProduct[] {
-  const older = products.filter(product => !("spiritToneSlug" in product));
-  const weekly = products.filter(product => "spiritToneSlug" in product);
-  const mixed: ShopProduct[] = [];
-  for (let i = 0; i < Math.max(older.length, weekly.length); i++) {
-    if (i < older.length) mixed.push(older[i]);
-    if (i < weekly.length) mixed.push(weekly[i]);
-  }
-  return mixed;
-}
-
-
 function ProductViews({ total }: { total?: number }) {
   useI18n();
   if (total === undefined) return null;
@@ -453,7 +439,7 @@ function ShopCatalog() {
   const [query, setQuery] = useState("");
   const [musicLanguage, setMusicLanguage] = useState("all");
   const [musicGenre, setMusicGenre] = useState("all");
-  const [musicOrder, setMusicOrder] = useState<"mixed" | "az">("mixed");
+  const [musicOrder, setMusicOrder] = useState<"oldest" | "az">("oldest");
   const normalizedQuery = query.trim().toLocaleLowerCase();
   const musicMetadata = spiritToneArt?.metadata ?? {};
   const musicLanguageFor = (p: ShopProduct) =>
@@ -479,11 +465,13 @@ function ShopCatalog() {
   const topicNames = [...new Set([...topicCounts.keys(), ...(topic ? [topic] : [])])].sort((a, b) =>
     a === b ? 0 : a === "Christmas" ? -1 : b === "Christmas" ? 1 : a.localeCompare(b));
   const visibleProducts = showTopics && topic ? eligibleProducts.filter(item => shopTopic(item) === topic) : eligibleProducts;
-  const nonMusic = visibleProducts.filter(item => item.kind !== "Music");
-  const matchingMusic = visibleProducts.filter(item => item.kind === "Music");
-  const products = [...nonMusic, ...(musicOrder === "az"
-    ? [...matchingMusic].sort((a, b) => a.title.localeCompare(b.title))
-    : mixMusicSources(matchingMusic))];
+  const products = [...visibleProducts].sort((a, b) => {
+    if (a.id === "sOkZu" || b.id === "sOkZu") return Number(b.id === "sOkZu") - Number(a.id === "sOkZu");
+    if (filter === "Music" && musicOrder === "az") return a.title.localeCompare(b.title);
+    const first = Date.parse(a.postedAt) || Infinity;
+    const second = Date.parse(b.postedAt) || Infinity;
+    return first === second ? a.id.localeCompare(b.id) : first - second;
+  });
 
   if (params) return <ProductDetail id={params.productId} views={views} sales={sales} price={prices?.products[params.productId]} />;
 
@@ -496,10 +484,11 @@ function ShopCatalog() {
 
       <header className="rounded-xl bg-gradient-to-br from-slate-950 to-teal-950 px-4 py-3 text-white sm:px-5 sm:py-4">
         <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+          <Link href="/shop/sOkZu" className="inline-flex w-full justify-center sm:w-auto min-h-10 items-center gap-2 rounded-lg bg-amber-300 px-3 text-sm font-bold text-slate-950 hover:bg-amber-200"><Sparkles size={16} aria-hidden="true" />{tx("SpiritTone Gold membership")}</Link>
           <h1 className="flex items-center gap-2 font-sans text-lg font-bold tracking-tight text-white sm:text-2xl">
             <ShoppingBag size={17} className="shrink-0 text-orange-300" aria-hidden="true" /> 365 Ministry Shop
           </h1>
-          <Link href="/shop/sOkZu" className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-amber-300 px-3 text-sm font-bold text-slate-950 hover:bg-amber-200"><Sparkles size={16} aria-hidden="true" />{tx("SpiritTone Gold membership")}</Link>
+
           <Link href="/shop/purchases" className="inline-flex min-h-9 items-center rounded-md px-1.5 text-xs font-semibold text-white underline decoration-white/40 underline-offset-4 hover:bg-white/10 sm:text-sm">{tx("Shop purchases")}</Link>
         </div>
         {prices && !Object.values(prices.products).some(price => price.ready) && (
@@ -553,12 +542,12 @@ function ShopCatalog() {
                 {genres.map(value => <option key={value} value={value}>{value}</option>)}
               </select>
             </label>
-            <label className="min-w-28 flex-1 text-xs font-semibold text-muted-foreground sm:max-w-52"> {tx("Song order")} <select value={musicOrder} onChange={event => setMusicOrder(event.target.value as "mixed" | "az")}
+            {filter === "Music" && <label className="min-w-28 flex-1 text-xs font-semibold text-muted-foreground sm:max-w-52"> {tx("Song order")} <select value={musicOrder} onChange={event => setMusicOrder(event.target.value as "oldest" | "az")}
                 className="mt-1 h-9 w-full rounded-md border border-input bg-background px-2 text-sm text-foreground">
-                <option value="mixed">{tx("Mixed — all catalogs")}</option>
+                <option value="oldest">{tx("Oldest posted first")}</option>
                 <option value="az">{tx("Song title A–Z")}</option>
               </select>
-            </label>
+            </label>}
           </div>
         )}
         <p aria-live="polite" className="mb-2 text-xs text-muted-foreground">
