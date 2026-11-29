@@ -62,7 +62,7 @@ function ProductArtwork({ product, detail = false, artworkUrl }: { product: Cata
     retry: false,
     staleTime: 5 * 60 * 1000,
   });
-  const resolvedArtwork = detail && slug && sourceSong?.coverImageUrl ? sourceSong.coverImageUrl : product.artworkUrl || artworkUrl || `/shop-art/${product.id}.webp`;
+  const resolvedArtwork = product.artworkUrl || (detail && slug ? sourceSong?.coverImageUrl : undefined) || artworkUrl || `/shop-art/${product.id}.webp`;
   // A 404 on the placeholder may occur before the source artwork query resolves.
   // Reset fallback state when the real artwork becomes available.
   useEffect(() => { setFailed(false); }, [resolvedArtwork]);
@@ -449,7 +449,7 @@ function ShopCatalog() {
   const musicProducts = catalog.filter(p => p.kind === "Music" && !p.replacedBy);
   const languages = Array.from(new Set(musicProducts.flatMap(p => songLanguageCategories(musicLanguageFor(p))))).sort();
   const genres = Array.from(new Set(musicProducts.map(musicGenreFor))).sort();
-  const eligibleProducts = catalog.filter(item => !item.replacedBy &&
+  const eligibleProducts = catalog.filter(item => !item.replacedBy && (item.id !== "sOkZu" || filter === "Membership") &&
     (filter === "All" || item.kind === filter) &&
     item.title.toLocaleLowerCase().includes(normalizedQuery) &&
     (item.kind !== "Music" || (
@@ -466,7 +466,6 @@ function ShopCatalog() {
     a === b ? 0 : a === "Christmas" ? -1 : b === "Christmas" ? 1 : a.localeCompare(b));
   const visibleProducts = showTopics && topic ? eligibleProducts.filter(item => shopTopic(item) === topic) : eligibleProducts;
   const products = [...visibleProducts].sort((a, b) => {
-    if (a.id === "sOkZu" || b.id === "sOkZu") return Number(b.id === "sOkZu") - Number(a.id === "sOkZu");
     if (filter === "Music" && musicOrder === "az") return a.title.localeCompare(b.title);
     const first = Date.parse(a.postedAt) || Infinity;
     const second = Date.parse(b.postedAt) || Infinity;
