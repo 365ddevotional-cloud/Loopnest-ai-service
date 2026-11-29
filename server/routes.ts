@@ -1,3 +1,4 @@
+import { musicEdition, recordingTitle } from "../shared/song-editions";
 import { christmasPreview } from "../shared/christmas-2026-releases";
 import {createContentPreparation,privatePreparationStore} from './content-preparation';
 import { registerAsvChapters } from "./asv-chapters";
@@ -152,6 +153,8 @@ function requireAdmin(req: Request, res: Response, next: NextFunction) {
 // Keep the existing God Got Me artwork tied to that song across the featured
 // banner, library, collection, and detail API responses.
 function withSongArtwork<T extends { id?: number; audioUrl?: string | null; slug: string; title: string; coverImageUrl?: string | null }>(song: T): T {
+  const edition = musicEdition.get(song.slug);
+  if (edition) song = { ...song, title: recordingTitle(edition, song.title), coverImageUrl: edition.art ?? song.coverImageUrl };
   if (christmasPreview(song.slug) && song.audioUrl) {
     return { ...song, audioUrl: `/api/songs/${song.id}/audio`, fiveSongEligible: /^\/objects\/uploads\/[a-f0-9-]{36}$/.test(song.audioUrl) };
   }

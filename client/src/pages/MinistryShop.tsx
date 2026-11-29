@@ -1,3 +1,5 @@
+import { productEdition, recordingTitle, recordingGroups } from "@shared/song-editions";
+import { RecordingLanguages } from "@/components/RecordingLanguages";
 import { orderReleases, useReleaseFavorites } from "@/lib/release-order";
 import { EnglishLyrics } from "@/components/EnglishLyrics";
 import { christmasPreview } from "@shared/christmas-2026-releases";
@@ -63,7 +65,7 @@ function ProductArtwork({ product, detail = false, artworkUrl }: { product: Cata
     retry: false,
     staleTime: 5 * 60 * 1000,
   });
-  const resolvedArtwork = product.artworkUrl || (detail && slug ? sourceSong?.coverImageUrl : undefined) || artworkUrl || `/shop-art/${product.id}.webp`;
+  const resolvedArtwork = productEdition.get(product.id)?.art || product.artworkUrl || (detail && slug ? sourceSong?.coverImageUrl : undefined) || artworkUrl || `/shop-art/${product.id}.webp`;
   // A 404 on the placeholder may occur before the source artwork query resolves.
   // Reset fallback state when the real artwork becomes available.
   useEffect(() => { setFailed(false); }, [resolvedArtwork]);
@@ -317,7 +319,8 @@ function ProductDetail({ id, views, sales, price }: { sales?: Record<string,numb
               <ProductArtwork key={product.id} product={product} detail />
               <div className="min-w-0">
                 <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{tx(product.kind)}</p>
-                <h1 className="mb-2 mt-1 break-words text-2xl font-bold tracking-tight text-teal-900 dark:text-teal-200 sm:text-3xl">{product.title}</h1>
+                <h1 className="mb-2 mt-1 break-words text-2xl font-bold tracking-tight text-teal-900 dark:text-teal-200 sm:text-3xl">{recordingTitle(productEdition.get(id), product.title)}</h1>
+                {productEdition.has(id) && <p>{productEdition.get(id)?.flags} {productEdition.get(id)?.languages.join(" + ")}</p>}
                 <ProductViews total={views?.[product.id]} />
                 {sales && <span className="ml-2 text-xs text-muted-foreground">{sales[product.id] ?? 0} paid sales</span>}
                 {price && <p className="mt-2 text-xl font-bold text-orange-800 dark:text-orange-300">{formatShopPrice(price)}</p>}
@@ -445,7 +448,7 @@ function ShopCatalog() {
   const normalizedQuery = query.trim().toLocaleLowerCase();
   const musicMetadata = spiritToneArt?.metadata ?? {};
   const musicLanguageFor = (p: ShopProduct) =>
-    "spiritToneSlug" in p ? musicMetadata[p.id]?.language || "Unspecified" : "Unspecified";
+    productEdition.get(p.id)?.languages.map(l => l === "U.S. English" ? "English" : l).join(", ") || musicMetadata[p.id]?.language || "Unspecified";
   const musicGenreFor = (p: ShopProduct) =>
     "spiritToneSlug" in p ? musicMetadata[p.id]?.genre !== "Unspecified" && musicMetadata[p.id]?.genre ? musicMetadata[p.id].genre : musicMetadata[p.id]?.songType || "Unspecified" : "Unspecified";
   const musicProducts = catalog.filter(p => p.kind === "Music" && !p.replacedBy);
@@ -453,24 +456,27 @@ function ShopCatalog() {
   const genres = Array.from(new Set(musicProducts.map(musicGenreFor))).sort();
   const eligibleProducts = catalog.filter(item => !item.replacedBy && (item.id !== "sOkZu" || filter === "Membership") &&
     (filter === "All" || item.kind === filter) &&
-    item.title.toLocaleLowerCase().includes(normalizedQuery) &&
+    [item.title, productEdition.get(item.id)?.title, productEdition.get(item.id)?.languages.join(" ")].join(" ").toLocaleLowerCase().includes(normalizedQuery) &&
     (item.kind !== "Music" || (
       (musicLanguage === "all" || songLanguageCategories(musicLanguageFor(item)).includes(musicLanguage)) &&
       (musicGenre === "all" || musicGenreFor(item) === musicGenre)
     )));
   const showTopics = filter === "Book" || filter === "Music";
   const topicCounts = new Map<string, number>();
-  if (showTopics) for (const item of eligibleProducts) {
+  if (showTopics) for (const {item} of recordingGroups(eligibleProducts, p => productEdition.get(p.id))) {
     const name = shopTopic(item);
     topicCounts.set(name, (topicCounts.get(name) ?? 0) + 1);
   }
   const topicNames = [...new Set([...topicCounts.keys(), ...(topic ? [topic] : [])])].sort((a, b) =>
     a === b ? 0 : a === "Christmas" ? -1 : b === "Christmas" ? 1 : a.localeCompare(b));
   const visibleProducts = showTopics && topic ? eligibleProducts.filter(item => shopTopic(item) === topic) : eligibleProducts;
-  const products = filter === "Music" && musicOrder === "az"
-    ? [...visibleProducts].sort((a, b) => a.title.localeCompare(b.title))
-    : orderReleases(visibleProducts, item => item.id, item => item.postedAt, favorites?.products);
-
+  const newest = orderReleases(visibleProducts, p => p.id, p => p.postedAt);
+  const families = recordingGroups(newest, p => productEdition.get(p.id));
+  const familyKey = (id: string) => productEdition.get(id)?.family ?? id;
+  const groups = filter === "Music" && musicOrder === "az"
+    ? families.sort((a, b) => (productEdition.get(a.item.id)?.family ?? a.item.title).localeCompare(productEdition.get(b.item.id)?.family ?? b.item.title))
+    : orderReleases(families, g => familyKey(g.item.id), g => g.newest.postedAt,
+        [...new Set(favorites?.products.map(familyKey))]);
   if (params) return <ProductDetail id={params.productId} views={views} sales={sales} price={prices?.products[params.productId]} />;
 
   return (
@@ -549,18 +555,21 @@ function ShopCatalog() {
           </div>
         )}
         <p aria-live="polite" className="mb-2 text-xs text-muted-foreground">
-          {products.length ? tx(products.length === 1 ? "{count} item" : "{count} items", {count: products.length}) : tx("No matching items. Try a different title or category.")}
+          {groups.length ? tx(groups.length === 1 ? "{count} item" : "{count} items", {count: groups.length}) : tx("No matching items. Try a different title or category.")}
         </p>
         {!isAndroidReader() && locationResolved && !prices?.country && <button type="button" className="mb-2 text-xs text-primary underline" onClick={retryDeviceLocation}>{tx("Refresh local pricing")}</button>}
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-5">
-          {products.map(product => {
+          {groups.map(({item: product, editions}) => {
+            const edition = productEdition.get(product.id);
+            const title = recordingTitle(edition, product.title);
             const price = prices?.products[product.id];
             return (
-              <li key={product.id}>
-                <Link href={`/shop/${product.id}`} className="flex h-full min-w-0 flex-col rounded-xl border border-border bg-card p-2.5 font-sans shadow-sm transition-colors hover:border-teal-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary sm:p-3">
+              <li key={product.id} className="flex flex-col">
+                <Link href={`/shop/${product.id}`} className="flex flex-1 min-w-0 flex-col rounded-xl border border-border bg-card p-2.5 font-sans shadow-sm transition-colors hover:border-teal-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary sm:p-3">
                   <ProductArtwork product={product} artworkUrl={spiritToneArt?.artwork[product.id]} />
                   <p className="mt-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{tx(product.kind)}</p>
-                  <h3 title={product.title} className="mb-2 mt-0.5 line-clamp-2 break-words text-sm font-bold leading-snug text-teal-900 dark:text-teal-200 sm:text-base">{product.title}</h3>
+                  <h3 title={title} className="mb-2 mt-0.5 break-words text-sm font-bold leading-snug text-teal-900 dark:text-teal-200 sm:text-base">{title}</h3>
+                  {edition && <p className="mb-2 text-xs">{edition.flags} {edition.languages.join(" + ")}</p>}
                   <div className="mt-auto flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
                     <div className="min-w-0 space-y-1">
                       {price
@@ -576,6 +585,7 @@ function ShopCatalog() {
                 {sales && <span className="ml-2 text-xs text-muted-foreground">{sales[product.id] ?? 0} paid sales</span>}
                   </div>
                 </Link>
+                <RecordingLanguages shop editions={editions} />
               </li>
             );
           })}
