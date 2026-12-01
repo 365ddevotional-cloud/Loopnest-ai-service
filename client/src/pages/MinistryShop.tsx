@@ -254,6 +254,59 @@ function SpiritToneReleaseDetails({ slug }: { slug: string }) {
   );
 }
 
+const romansSeriesPath = "/shop/romans-series";
+const romansSeriesTitle = "Romans — An Apostolic Scripture Commentary";
+const romansVolumes = [
+  { id: "998199d4804e496c828f8910e4fe7e82", chapters: "1–2", title: "The Gospel and God’s Righteous Judgment" },
+  { id: "b3e4dcf778ed4222b7246bc34665d552", chapters: "3–5", title: "Justification, Faith, and Peace with God" },
+  { id: "2da45bb5989b4fc88b37d66db2a35bd8", chapters: "6–8", title: "Freedom from Sin and Life in the Spirit" },
+  { id: "2339c3f6faff43cc9193bb3bf234371e", chapters: "9–11", title: "Israel, the Nations, and the Mercy of God" },
+  { id: "7b4cdb9d0cd74e5a98e44b0952f86559", chapters: "12–16", title: "Living the Gospel Together" },
+];
+
+function RomansSeries({ prices }: { prices?: ReturnType<typeof useShopPrices>["data"] }) {
+  const catalog = useContext(CatalogContext);
+  const volumes = romansVolumes.flatMap((volume, index) => {
+    const product = catalog.find(item => item.id === volume.id && item.kind === "Book" && !item.replacedBy);
+    return product ? [{ ...volume, number: index + 1, product }] : [];
+  });
+
+  return (
+    <main className="mx-auto max-w-6xl space-y-4 px-3 py-4 sm:px-5 sm:py-6">
+      <Helmet>
+        <title>{romansSeriesTitle} | 365 Ministry Shop</title>
+        <meta name="description" content="Explore all five volumes of Moses Afolabi’s verse-by-verse commentary on Romans." />
+      </Helmet>
+      <Link href="/shop" className="text-sm font-semibold text-primary hover:underline">{tx("← Back to 365 Ministry Shop")}</Link>
+      <header className="rounded-xl bg-gradient-to-br from-slate-900 to-teal-950 p-5 text-white sm:p-7">
+        <h1 className="font-serif text-2xl font-bold sm:text-4xl">{romansSeriesTitle}</h1>
+        <p className="mt-2 text-amber-200">Moses Afolabi</p>
+        <p className="mt-2 text-sm text-slate-100">Five volumes covering Romans 1–16, with at least five detailed explanations for every verse.</p>
+      </header>
+      {volumes.length === 0 && <p className="text-sm text-muted-foreground">{tx("Loading books…")}</p>}
+      <ol className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5" aria-label={tx("Volumes in reading order")}>
+        {volumes.map(({ id, number, chapters, title, product }) => {
+          const price = prices?.products[id];
+          return (
+            <li key={id} className="flex min-w-0">
+              <Link href={`/shop/${id}`} className="flex w-full flex-col rounded-xl border border-border bg-card p-2.5 shadow-sm hover:border-teal-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
+                <ProductArtwork product={product} />
+                <p className="mt-2 text-xs font-semibold text-muted-foreground">Volume {number} · Romans {chapters}</p>
+                <h2 className="mb-2 mt-1 text-sm font-bold leading-snug">{title}</h2>
+                {(price || /^\$\d+\.\d{2}$/.test(product.sourcePrice || "")) && (
+                  <p className="mt-auto text-sm font-semibold text-orange-800 dark:text-orange-300">
+                    {price ? formatShopPrice(price) : <>{product.sourcePrice} <span className="text-xs font-normal">{tx("(US reference)")}</span></>}
+                  </p>
+                )}
+              </Link>
+            </li>
+          );
+        })}
+      </ol>
+    </main>
+  );
+}
+
 function ProductDetail({ id, views, sales, price }: { sales?: Record<string,number>; id: string; views?: Record<string, number>; price?: { amount: number; currency: string; country: string; ready: boolean } }) {
   useI18n();
   const catalog = useContext(CatalogContext);
@@ -325,6 +378,9 @@ function ProductDetail({ id, views, sales, price }: { sales?: Record<string,numb
               <div className="min-w-0">
                 <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{tx(product.kind)}</p>
                 <h1 className="mb-2 mt-1 break-words text-2xl font-bold tracking-tight text-teal-900 dark:text-teal-200 sm:text-3xl">{recordingTitle(productEdition.get(id), product.title)}</h1>
+                {romansVolumes.some(volume => volume.id === id) && (
+                  <Link href={romansSeriesPath} className="mb-2 block text-sm font-semibold text-primary underline">{tx("View all five Romans volumes")}</Link>
+                )}
                 {productEdition.has(id) && <p>{productEdition.get(id)?.flags} {productEdition.get(id)?.languages.join(" + ")}</p>}
                 <ProductViews total={views?.[product.id]} />
                 {sales && <span className="ml-2 text-xs text-muted-foreground">{sales[product.id] ?? 0} paid sales</span>}
@@ -487,6 +543,7 @@ function ShopCatalog() {
     ? families.sort((a, b) => (productEdition.get(a.item.id)?.family ?? a.item.title).localeCompare(productEdition.get(b.item.id)?.family ?? b.item.title))
     : orderReleases(families, g => familyKey(g.item.id), g => g.newest.postedAt,
         [...new Set(favorites?.products.map(familyKey))]);
+  if (params?.productId === "romans-series") return <RomansSeries prices={prices} />;
   if (params) return <ProductDetail id={params.productId} views={views} sales={sales} price={prices?.products[params.productId]} />;
 
   return (
@@ -509,6 +566,17 @@ function ShopCatalog() {
           <p className="text-xs leading-tight text-orange-200">{tx("Checkout is currently unavailable.")}</p>
         )}
       </header>
+
+      {(filter === "All" || filter === "Book") && (!normalizedQuery || "romans apostolic scripture commentary moses afolabi".includes(normalizedQuery)) &&
+        catalog.some(item => item.kind === "Book" && !item.replacedBy && romansVolumes.some(volume => volume.id === item.id)) && (
+          <section aria-labelledby="shop-romans-series" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-teal-800/30 bg-teal-50 px-4 py-3 dark:bg-teal-950/30">
+            <div>
+              <h2 id="shop-romans-series" className="font-serif text-lg font-bold">{romansSeriesTitle}</h2>
+              <p className="text-sm text-muted-foreground">Moses Afolabi · Romans 1–16</p>
+            </div>
+            <Button asChild size="sm"><Link href={romansSeriesPath}>{tx("Browse the five-volume series")}</Link></Button>
+          </section>
+        )}
 
       <section aria-labelledby="shop-catalog">
         <div className="flex flex-wrap items-center justify-between gap-2">
