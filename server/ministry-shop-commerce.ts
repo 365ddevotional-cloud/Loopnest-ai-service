@@ -25,6 +25,14 @@ import { shopAssetsMatchProduct } from "../shared/ministry-shop-asset-readiness"
 
 const appTag = "365-ministry-shop-v1";
 const base = "https://365dailydevotional.com";
+const ephesiansKjvProductId = "1bba40cc97204b8aa57361330939018b";
+
+function canSellInCountry(productId: string, country: string, detectedCountry: string | null) {
+  if (productId !== ephesiansKjvProductId) return true;
+  // This edition may only be sold outside the UK. Require a server-resolved
+  // country so selecting a currency cannot bypass the restriction.
+  return detectedCountry !== null && detectedCountry === country && country !== "GB";
+}
 
 const checkoutInput = z.object({
   productId: z.string(),
@@ -271,7 +279,8 @@ export function registerMinistryShopCommerce(app: Express, verifyToken: VerifyTo
   app.get("/api/ministry-shop/prices", async (req, res) => {
     res.setHeader("Cache-Control", "private, no-store");
     try {
-      const country = typeof req.query.country === "string" ? req.query.country : musicCountryFromRequest(req);
+      const detectedCountry = musicCountryFromRequest(req);
+      const country = typeof req.query.country === "string" ? req.query.country : detectedCountry;
       if (!country || !/^[A-Z]{2}$/.test(country) || !musicRegions[country]) return res.json({ products: {} });
       const local = prices();
       if (!local[country]) return res.json({ products: {} });
@@ -292,9 +301,10 @@ export function registerMinistryShopCommerce(app: Express, verifyToken: VerifyTo
       }
       res.json({ country, products: Object.fromEntries((await Promise.all(catalog.map(async item => {
         const price = ministryShopPrice(item, country, local);
-        const edition = item.kind === "Book" && audiobooks.configured() ? await audiobooks.currentEdition(item.id) : undefined;
+        const countryAllowed = canSellInCountry(item.id, country, detectedCountry);
+        const edition = countryAllowed && item.kind === "Book" && audiobooks.configured() ? await audiobooks.currentEdition(item.id) : undefined;
         const audioReady = !!price && price.currency === "USD" && audiobooks.ready(edition);
-        return price ? [[item.id, { ...price, ready: price.stripeSupported && purchasable.has(item.id),
+        return price ? [[item.id, { ...price, ready: countryAllowed && price.stripeSupported && purchasable.has(item.id),
           ...(audioReady ? {audioEditionId:edition!.id,audioAmount:299,readListenAmount:price.amount+299} : {}) }]] : [];
       }))).flat()) });
     } catch (error) { sendError(res, error); }
@@ -309,6 +319,10 @@ export function registerMinistryShopCommerce(app: Express, verifyToken: VerifyTo
       if (!enabled || !stripe || !r2 || !bucket) issue(503, "Shop checkout is not open yet.");
       const { productId, country, amount, currency, purchaseKind, bookSessionId } = parsed.data;
       const detected = musicCountryFromRequest(req);
+      if (!canSellInCountry(productId, country, detected)) {
+        if (country === "GB" || detected === "GB") issue(403, "This edition is unavailable for purchase in the United Kingdom.");
+        issue(409, "We couldn't verify your country for this edition. Refresh before paying.");
+      }
       if (detected && detected !== country) issue(409, "Your network location differs from your displayed country. Refresh before paying.");
       const item = await getShopProduct(productId);
       const price = item && ministryShopPrice(item, country, prices());
