@@ -1,6 +1,6 @@
 import { getDownloadAccess } from "./download-access";
 import { storage } from "./storage";
-import { getMusicDownloadUrl } from "./replit_integrations/object_storage/routes";
+import { getMusicDownloadUrl } from "./integrations/object_storage/routes";
 import { registerGoldBilling } from "./spirittone-gold-billing";
 import { goldPeriod } from "./spirittone-gold-invoice";
 import { registerShopAudiobooks, assetHash, type ShopOrder } from "./ministry-shop-audio";

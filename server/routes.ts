@@ -20,7 +20,7 @@ import { registerAdminAuth } from "./admin-auth";
 import { registerMusicCommerceRoutes } from "./music-commerce";
 import { ensureAudienceAnalyticsTables, recordBrowserVisit, recordAudienceSongEvent, getAudienceAnalytics, savePlayStoreVisit } from "./audience-analytics";
 import { ensureMusicOrdersTable, musicOrderStorage } from "./music-commerce-storage";
-import { getMusicDownloadUrl } from "./replit_integrations/object_storage/routes";
+import { getMusicDownloadUrl } from "./integrations/object_storage/routes";
 import { getDownloadAccess } from "./download-access";
 import { getSpiritTonePlaybackDecision, type PreviewManifestEntry } from "../shared/spirit-tone-playback-policy";
 import spiritTonePreviewManifest from "./spirit-tone-preview-manifest.json";
@@ -36,7 +36,7 @@ import { OAuth2Client } from "google-auth-library";
 import { randomBytes } from "crypto";
 import { sendPrayerReplyNotification, sendContactMessageNotification, sendContactAutoReply, sendGeneralInquiryNotification, sendFeedbackNotification, sendPartnershipNotification, sendChurchNameChangeSecurityEmail, sendChurchWelcomeEmail, sendChurchComplianceEmail } from "./sendgrid";
 import { sendSmsNotification, isValidE164PhoneNumber } from "./twilio";
-import { registerObjectStorageRoutes } from "./replit_integrations/object_storage";
+import { registerObjectStorageRoutes } from "./integrations/object_storage";
 import { getTodayDateString, isFutureDate, isPastDate, getDayOfYear } from "./date-utils";
 import { seedAllDevotionals } from "./seed-devotionals";
 import { getOrCreateTranslation, isAllowedLanguage, getCachedTranslationsForLanguage } from "./translationService";
@@ -2085,7 +2085,7 @@ export async function registerRoutes(
 
   app.get("/api/admin/youtube/auth-url", requireAdmin, (_req, res) => {
     if (!GOOGLE_CLIENT_ID || !GOOGLE_CLIENT_SECRET) {
-      return res.status(503).json({ message: "GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET must be set as Replit Secrets." });
+      return res.status(503).json({ message: "GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET must be set in the deployment environment." });
     }
     try {
       // Generate a cryptographically secure CSRF state token
@@ -2190,7 +2190,7 @@ export async function registerRoutes(
     if (isNaN(songId)) return res.status(400).json({ message: "Invalid song ID" });
 
     if (!GOOGLE_CLIENT_ID || !GOOGLE_CLIENT_SECRET) {
-      return res.status(503).json({ message: "YouTube credentials not configured. Add GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET as Replit Secrets." });
+      return res.status(503).json({ message: "YouTube credentials not configured. Add GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET to the deployment environment." });
     }
 
     try {
@@ -4705,7 +4705,7 @@ export async function registerRoutes(
       const deadlineDate = parsed.data.responseDeadline ? new Date(parsed.data.responseDeadline) : null;
       const created = await storage.createComplianceCase({ ...parsed.data, caseNumber, createdBy: "platform_admin", status: "open", responseDeadline: deadlineDate });
       storage.createAuditLog({ churchId: parsed.data.churchId, action: "compliance_case_opened", newValue: caseNumber, actorUid: "platform_admin" }).catch(() => {});
-      // Notify church owner by email (uses Replit SendGrid connector — non-blocking)
+      // Notify church owner by email (non-blocking)
       (async () => {
         try {
           const members = await storage.getChurchMembers(parsed.data.churchId);

@@ -53,7 +53,7 @@ export default function Feedback() {
 
 
   const { toast } = useToast();
-  const {user,getIdToken}=useUser();
+  const { user, loading, getIdToken } = useUser();
   const cache=useQueryClient();
   const [recovery,setRecovery]=useState("");
   const [submitted, setSubmitted] = useState(false);
@@ -241,6 +241,21 @@ export default function Feedback() {
               />
 
               <div className="space-y-3 pt-4">
+                {!loading && !user && (
+                  <div className="rounded-md border bg-muted/50 p-3 text-sm">
+                    <p className="font-semibold">{t("ui_feedbackReplyHeading")}</p>
+                    <p>{t("ui_feedbackAccountAdvice")}</p>
+                    <div className="mt-2 flex flex-wrap gap-x-4 gap-y-2">
+                      <Link href="/signin?return=%2Fcontact%2Ffeedback" className="font-medium text-primary underline">
+                        {t("ui_feedbackSignIn")}
+                      </Link>
+                      <Link href="/signin?tab=signup&return=%2Fcontact%2Ffeedback" className="font-medium text-primary underline">
+                        {t("ui_feedbackCreateAccount")}
+                      </Link>
+                    </div>
+                  </div>
+                )}
+
                 <label className="flex gap-2"><input type="checkbox" {...form.register("receiveReplies")}/>{t("ui_replyConsent")}</label>
                 <p className="text-sm">{user?t("ui_accountOptIn"):t("ui_guestOptIn")} {t("ui_noReplyOptIn")}</p>
                 {form.watch("receiveReplies")&&<label className="flex gap-2"><input type="checkbox" {...form.register("emailConsent")}/>{t("ui_emailConsent")}</label>}
