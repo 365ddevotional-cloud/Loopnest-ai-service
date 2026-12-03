@@ -7,7 +7,7 @@ type OutgoingEmail = {
   to: string; from?: unknown; replyTo?: string; subject: string; text: string; html: string;
 };
 
-// Railway-owned credentials; email delivery no longer relies on Replit connectors.
+// Email delivery uses deployment environment credentials.
 // EMAIL_FROM must be authenticated by the selected provider before configuring it.
 export async function getUncachableSendGridClient() {
   const fromEmail = process.env.EMAIL_FROM;

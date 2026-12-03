@@ -5,7 +5,7 @@ import { getAuth } from "firebase/auth";
 // These values are public by design — they are compiled into the browser bundle
 // and security is enforced by Firebase Security Rules, not by keeping them hidden.
 //
-// NOTE: The VITE_FIREBASE_* Replit secrets currently contain stale/incorrect
+// NOTE: The VITE_FIREBASE_* deployment variables currently contain stale/incorrect
 // values that cannot be overwritten programmatically. Until the stale secrets
 // are deleted and replaced with the correct ones, the config below is
 // authoritative and the env vars are intentionally ignored.

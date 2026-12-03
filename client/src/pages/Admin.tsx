@@ -4477,7 +4477,7 @@ function SongsAdmin() {
                 <p className="text-sm text-muted-foreground">
                   Connect a YouTube channel to enable publishing song videos. This requires{" "}
                   <code className="text-xs bg-muted px-1 rounded">GOOGLE_CLIENT_ID</code> and{" "}
-                  <code className="text-xs bg-muted px-1 rounded">GOOGLE_CLIENT_SECRET</code> to be set as Replit Secrets.
+                  <code className="text-xs bg-muted px-1 rounded">GOOGLE_CLIENT_SECRET</code> to be set in the deployment environment.
                 </p>
                 <Button size="sm" className="gap-1.5" onClick={connectYouTube}>
                   <Youtube className="w-4 h-4 text-red-400" />

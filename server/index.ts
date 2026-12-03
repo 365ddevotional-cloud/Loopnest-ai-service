@@ -41,7 +41,7 @@ if (!sessionSecret) {
   );
 }
 
-// Trust proxy for Replit's infrastructure (required for secure cookies behind reverse proxy)
+// Trust proxy for the hosting infrastructure (required for secure cookies behind reverse proxy)
 if (process.env.NODE_ENV === "production") {
   app.set("trust proxy", 1);
 }
