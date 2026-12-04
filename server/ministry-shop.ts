@@ -84,13 +84,15 @@ export function registerMinistryShopRoutes(app: Express, verifyToken: VerifyToke
 
   app.get("/api/ministry-shop/views", async (req, res) => {
     res.set("Cache-Control", "private, no-store");
-    const token = req.get("authorization")?.match(/^Bearer (\S+)$/i)?.[1];
-    if (!token) return res.status(401).json({ message: "Sign in to view product visit counts." });
-
-    const account = await verifyToken(token).catch(() => null);
-    if (!account) return res.status(401).json({ message: "Sign in to view product visit counts." });
-    if (account.email_verified !== true || !isMinistryShopAdminEmail(account.email)) {
-      return res.status(403).json({ message: "Admin access required." });
+    if (req.session?.isAdmin !== true) {
+      const token = req.get("authorization")?.match(/^Bearer (\S+)$/i)?.[1];
+      if (!token) return res.status(401).json({ message: "Sign in to view product visit counts." });
+  
+      const account = await verifyToken(token).catch(() => null);
+      if (!account) return res.status(401).json({ message: "Sign in to view product visit counts." });
+      if (account.email_verified !== true || !isMinistryShopAdminEmail(account.email)) {
+        return res.status(403).json({ message: "Admin access required." });
+      }
     }
 
     try {
