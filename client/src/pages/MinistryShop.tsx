@@ -17,6 +17,7 @@ import { Helmet } from "react-helmet-async";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { OwnerLibraryFiles, GoldMemberDownloads, GoldSandboxCheckout, formatShopPrice, MinistryShopPurchases, ShopCheckout, useShopPrices } from "@/components/MinistryShopCheckout";
+import { useAuth } from "@/contexts/AuthContext";
 import { useUser } from "@/contexts/UserContext";
 import { isMinistryShopAdminEmail } from "@shared/ministry-shop-access";
 import staticCatalog from "@/data/ministry-shop-catalog.json";
@@ -465,7 +466,9 @@ function ShopCatalog() {
   const [, params] = useRoute("/shop/:productId");
   const { data: prices, locationResolved, retryDeviceLocation } = useShopPrices();
   const { user, emailVerified, getIdToken } = useUser();
-  const canViewVisits = emailVerified && isMinistryShopAdminEmail(user?.email);
+  const { isAdmin } = useAuth();
+  const canViewVisits = isAdmin || (emailVerified && isMinistryShopAdminEmail(user?.email));
+  const countIdentity = isAdmin ? "admin-session" : user?.uid;
   const { data: spiritToneArt } = useQuery<ShopArtworkResponse>({
     queryKey: ["/api/ministry-shop/spirit-tone-artwork"],
     queryFn: async ({ signal }) => {
@@ -477,15 +480,16 @@ function ShopCatalog() {
     retry: false,
   });
   const { data: visitCounts } = useQuery<Record<string, number>>({
-    queryKey: [...viewKey, user?.uid],
+    queryKey: [...viewKey, countIdentity],
     enabled: canViewVisits,
     retry: false,
     gcTime: 0,
     queryFn: async ({ signal }) => {
-      const token = await getIdToken();
-      if (!token) throw new Error("Sign in to view product visit counts.");
+      const token = isAdmin ? null : await getIdToken();
+      if (!isAdmin && !token) throw new Error("Sign in to view product visit counts.");
       const response = await fetch(viewKey[0], {
-        headers: { Authorization: `Bearer ${token}` },
+        credentials: "same-origin",
+        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
         cache: "no-store",
         signal,
       });
@@ -494,10 +498,14 @@ function ShopCatalog() {
     },
   });
   const salesQuery = useQuery<Record<string,number>>({
-    queryKey:["shop-paid-sales",user?.uid], enabled:canViewVisits, gcTime:0,retry:false,
+    queryKey:["shop-paid-sales",countIdentity], enabled:canViewVisits, gcTime:0,retry:false,
     queryFn:async({signal})=>{
-      const token=await getIdToken();
-      const response=await fetch("/api/ministry-shop/sales-counts",{signal,cache:"no-store",headers:{Authorization:`Bearer ${token}`}});
+      const token = isAdmin ? null : await getIdToken();
+      if (!isAdmin && !token) throw new Error("Sign in to view paid sales counts.");
+      const response = await fetch("/api/ministry-shop/sales-counts", {
+        signal, cache: "no-store", credentials: "same-origin",
+        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+      });
       if(!response.ok) throw new Error("Sales counts unavailable.");
       return response.json();
     },
