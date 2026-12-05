@@ -6,7 +6,7 @@ import { create, act } from 'react-test-renderer';
 import { mkdtemp, rm, readFile, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import vm from 'node:vm';
-import { startMusicPlayback, usesSystemMusicVolume } from '../client/src/lib/music-volume';
+import { startMusicPlayback, supportsNativeMusicControls, usesSystemMusicVolume } from '../client/src/lib/music-volume';
 
 // Run the real provider with a controllable media element, without Firebase.
 const dir = await mkdtemp(new URL('../.music-test-', import.meta.url).pathname);
@@ -152,6 +152,12 @@ test('desktop volume preference and unsupported session browsers still work', as
   await startMusicPlayback(audio as any,browser);
   assert.equal(plays,2);
 });
+test('only Android wrappers with WebView-owned audio focus use native music controls', () => {
+  assert.equal(supportsNativeMusicControls('Mozilla/5.0 Android 365DevotionalAndroid'), false);
+  assert.equal(supportsNativeMusicControls('Mozilla/5.0 Android 365DevotionalAndroid SpiritToneWebViewAudio'), true);
+  assert.equal(supportsNativeMusicControls('Mozilla/5.0 Android Chrome Mobile'), false);
+});
+
 test('Today’s Message and SpiritTone share audio, volume, position and controls', async()=>{
   const m=await mount(true);
   act(()=>m.featured.togglePlay());

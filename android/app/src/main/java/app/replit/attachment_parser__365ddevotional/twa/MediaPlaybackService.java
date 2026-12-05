@@ -11,9 +11,6 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
-import android.media.AudioAttributes;
-import android.media.AudioFocusRequest;
-import android.media.AudioManager;
 import android.os.Build;
 import android.os.IBinder;
 import android.support.v4.media.MediaMetadataCompat;
@@ -32,6 +29,7 @@ import java.net.URL;
 /**
  * Foreground service that keeps audio alive when the app is backgrounded.
  * Shows a MediaStyle notification with artwork and transport controls.
+ * The WebView owns audio playback and audio focus.
  */
 public class MediaPlaybackService extends Service {
 
@@ -52,10 +50,6 @@ public class MediaPlaybackService extends Service {
     static final String EXTRA_IS_PLAYING = "isPlaying";
 
     private MediaSessionCompat mediaSession;
-    private AudioManager       audioManager;
-    private AudioFocusRequest  audioFocusRequest; // API 26+
-    private AudioManager.OnAudioFocusChangeListener audioFocusListener;
-
     private String  currentTitle      = "";
     private String  currentArtist     = "";
     private String  currentArtworkUrl = null;
@@ -106,7 +100,6 @@ public class MediaPlaybackService extends Service {
     public void onCreate() {
         super.onCreate();
         createNotificationChannel();
-        setupAudioFocusListener();
         setupMediaSession();
         registerControlReceiver();
     }
@@ -130,8 +123,6 @@ public class MediaPlaybackService extends Service {
         boolean artworkChanged = newArtworkUrl != null && !newArtworkUrl.equals(currentArtworkUrl);
         if (newArtworkUrl != null) currentArtworkUrl = newArtworkUrl;
 
-        requestAudioFocus();
-
         // Start foreground immediately with current bitmap (may be null or stale)
         startForeground(NOTIFICATION_ID, buildNotification());
 
@@ -150,7 +141,6 @@ public class MediaPlaybackService extends Service {
     @Override
     public void onDestroy() {
         try { unregisterReceiver(controlReceiver); } catch (Exception ignored) {}
-        abandonAudioFocus();
         if (mediaSession != null) {
             mediaSession.setActive(false);
             mediaSession.release();
@@ -184,62 +174,6 @@ public class MediaPlaybackService extends Service {
         Intent intent = new Intent(action);
         intent.setPackage(getPackageName());
         sendBroadcast(intent);
-    }
-
-    private void setupAudioFocusListener() {
-        audioManager = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
-        audioFocusListener = focusChange -> {
-            MusicControlPlugin plugin = MusicControlPlugin.instance;
-            switch (focusChange) {
-                case AudioManager.AUDIOFOCUS_LOSS:
-                case AudioManager.AUDIOFOCUS_LOSS_TRANSIENT:
-                    // Pause — tell JS
-                    currentIsPlaying = false;
-                    updateNotificationInPlace();
-                    if (plugin != null) plugin.onNativePause();
-                    break;
-                case AudioManager.AUDIOFOCUS_GAIN:
-                    // Resume — tell JS
-                    currentIsPlaying = true;
-                    updateNotificationInPlace();
-                    if (plugin != null) plugin.onNativePlay();
-                    break;
-                case AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK:
-                    // Lower volume slightly; we don't need to pause
-                    break;
-            }
-        };
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            audioFocusRequest = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
-                .setAudioAttributes(new AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_MEDIA)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-                    .build())
-                .setOnAudioFocusChangeListener(audioFocusListener)
-                .setWillPauseWhenDucked(false)
-                .build();
-        }
-    }
-
-    private void requestAudioFocus() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && audioFocusRequest != null) {
-            audioManager.requestAudioFocus(audioFocusRequest);
-        } else {
-            //noinspection deprecation
-            audioManager.requestAudioFocus(audioFocusListener,
-                AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN);
-        }
-    }
-
-    private void abandonAudioFocus() {
-        if (audioManager == null) return;
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && audioFocusRequest != null) {
-            audioManager.abandonAudioFocusRequest(audioFocusRequest);
-        } else {
-            //noinspection deprecation
-            audioManager.abandonAudioFocus(audioFocusListener);
-        }
     }
 
     private void registerControlReceiver() {
@@ -407,7 +341,6 @@ public class MediaPlaybackService extends Service {
     // ── Called by MusicControlPlugin.stop() ──────────────────────────────────
 
     void stopForegroundService() {
-        abandonAudioFocus();
         if (mediaSession != null) {
             mediaSession.setActive(false);
             mediaSession.release();

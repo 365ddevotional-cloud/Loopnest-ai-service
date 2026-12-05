@@ -1,6 +1,6 @@
 import { createContext, useContext, useState, useEffect, useRef, useCallback, useMemo, type ReactNode } from "react";
 import { useUser } from "@/contexts/UserContext";
-import { startMusicPlayback, usesSystemMusicVolume } from "@/lib/music-volume";
+import { startMusicPlayback, supportsNativeMusicControls, usesSystemMusicVolume } from "@/lib/music-volume";
 import type { Song } from "@shared/schema";
 
 const LOCAL_HISTORY_KEY = "spirittone-playback-history";
@@ -846,7 +846,7 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const cap = (window as any).Capacitor;
-    if (!cap?.isNativePlatform?.() || cap.getPlatform?.() !== "android") return;
+    if (!cap?.isNativePlatform?.() || cap.getPlatform?.() !== "android" || !supportsNativeMusicControls()) return;
 
     let active = true;
     let listenHandles: Array<{ remove: () => void }> = [];
@@ -893,7 +893,7 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const cap = (window as any).Capacitor;
-    if (!cap?.isNativePlatform?.() || cap.getPlatform?.() !== "android") return;
+    if (!cap?.isNativePlatform?.() || cap.getPlatform?.() !== "android" || !supportsNativeMusicControls()) return;
 
     (async () => {
       try {

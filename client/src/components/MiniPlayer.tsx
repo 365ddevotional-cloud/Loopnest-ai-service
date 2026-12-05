@@ -6,6 +6,7 @@ import {
 import { useMusicPlayer } from "@/contexts/MusicPlayerContext";
 import { useState, useEffect, useRef } from "react";
 import { cn } from "@/lib/utils";
+import { supportsNativeMusicControls } from "@/lib/music-volume";
 import MusicSettings from "@/components/MusicSettings";
 import PlaybackModeBar from "@/components/PlaybackModeBar";
 
@@ -63,7 +64,7 @@ export default function MiniPlayer() {
   useEffect(() => {
     if (!isPlaying || notifCheckDoneRef.current) return;
     const cap = (window as any).Capacitor;
-    if (!cap?.isNativePlatform?.() || cap.getPlatform?.() !== "android") return;
+    if (!cap?.isNativePlatform?.() || cap.getPlatform?.() !== "android" || !supportsNativeMusicControls()) return;
 
     notifCheckDoneRef.current = true;
     (async () => {
