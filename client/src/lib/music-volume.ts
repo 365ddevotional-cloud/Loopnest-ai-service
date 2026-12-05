@@ -25,3 +25,8 @@ export function startMusicPlayback(audio: HTMLAudioElement, browser: AudioBrowse
   }
   return audio.play();
 }
+
+/** Older native builds take audio focus away from the WebView when showing controls. */
+export function supportsNativeMusicControls(userAgent: string = navigator.userAgent): boolean {
+  return /(?:^|\s)SpiritToneWebViewAudio(?:\s|$)/.test(userAgent);
+}

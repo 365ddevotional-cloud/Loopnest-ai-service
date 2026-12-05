@@ -10,7 +10,7 @@ const config: CapacitorConfig = {
     cleartext: false,
   },
   android: {
-    appendUserAgent: '365DevotionalAndroid',
+    appendUserAgent: '365DevotionalAndroid SpiritToneWebViewAudio',
     allowMixedContent: false,
     captureInput: true,
     webContentsDebuggingEnabled: false,
