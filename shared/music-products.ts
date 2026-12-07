@@ -1,4 +1,7 @@
 // Release-specific prices are server-owned, in USD cents.
+export const standardMusicAudioCents = 50;
+export const musicVideoPremiumCents = 75;
+
 export const heavenTrackSlugs = ["heaven-reigns-original", "heaven-reigns-instrumental", "heaven-reigns-remix"];
 export const heavenBundleId = "heaven-reigns-bundle";
 export const musicProducts = [
@@ -16,7 +19,8 @@ export function getMusicProduct(id: string) {
     if (!video && !single) return undefined;
     const slug = id.slice(video ? 6 : 7);
     if (!isPaidMusicSlug(slug)) return undefined;
-    return { id, title: video ? `${slug} — Video (MP4)` : slug, cents: 89, slugs: [slug] };
+    const audioCents = musicProducts.find(product => product.id === slug)?.cents ?? standardMusicAudioCents;
+    return { id, title: video ? `${slug} — Video (MP4)` : slug, cents: audioCents + (video ? musicVideoPremiumCents : 0), slugs: [slug] };
   }
   const slugs = id.slice(5).split(",");
   if (slugs.length !== 5 || new Set(slugs).size !== 5 || slugs.some(s => !/^[a-z0-9-]{1,100}$/.test(s)) || slugs.join(",") !== [...slugs].sort().join(",")) return undefined;

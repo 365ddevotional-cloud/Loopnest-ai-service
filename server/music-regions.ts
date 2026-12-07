@@ -1,3 +1,5 @@
+import { standardMusicAudioCents } from "../shared/music-products";
+
 // Country metadata only. Actual regional prices live in private runtime config.
 // Stripe US presentment support checked 2026-10-16.
 export const musicRegions: Record<string, {name: string; currency: string; stripe: boolean}> = {
@@ -397,25 +399,38 @@ export const musicRegions: Record<string, {name: string; currency: string; strip
     "stripe": true
   }
 };
-export type MusicPrices = Record<string, {single: number; five: number}>;
+export type MusicPrices = Record<string, {single: number; five: number; video?: number}>;
 export function readMusicPrices(raw?: string): MusicPrices {
   // Existing approved prices remain available while private configuration is staged.
-  const defaults: MusicPrices = {US:{single:89,five:299}, NG:{single:20000,five:100000}, GH:{single:180,five:900}};
+  const defaults: MusicPrices = {US:{single:standardMusicAudioCents,five:299}, NG:{single:20000,five:100000}, GH:{single:180,five:900}};
   if (!raw) return defaults;
   const parsed = JSON.parse(raw);
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('Invalid music price configuration');
   const prices: MusicPrices = {...defaults};
   for (const [code,value] of Object.entries(parsed)) {
-    const v = value as {single?: unknown; five?: unknown};
+    const v = value as {single?: unknown; five?: unknown; video?: unknown};
     if (!musicRegions[code] || !v || !Number.isSafeInteger(v.single) || !Number.isSafeInteger(v.five) || Number(v.single) <= 0 || Number(v.five) < 50) throw new Error('Invalid music price configuration');
-    prices[code] = {single:Number(v.single),five:Number(v.five)};
+    if (v.video !== undefined && (!Number.isSafeInteger(v.video) || Number(v.video) < 50)) throw new Error('Invalid music video price configuration');
+    prices[code] = {single:code === "US" ? standardMusicAudioCents : Number(v.single),five:Number(v.five),video:v.video === undefined ? undefined : Number(v.video)};
   }
   return prices;
 }
-export function regionalMusicPrice(country: string, count: number, prices: MusicPrices) {
+export function regionalMusicPrice(country: string, count: number, prices: MusicPrices, product?: {id: string; cents: number}) {
   const region = musicRegions[country], configured = prices[country];
   if (!region || !configured) throw Object.assign(new Error("A local music price is not available for your location yet. Please contact support."), {status: 409});
-  const amount = count === 5 ? configured.five : count === 3 ? (country === 'US' ? 189 : configured.single * 3) : configured.single;
+  const video = product?.id.startsWith("video:");
+  if (video && country !== "US" && configured.video === undefined) {
+    return {currency: region.currency, cents: null, ready: false, message: "A local MP4 price is unavailable."};
+  }
+  if (product && video) {
+    return {
+      currency: region.currency,
+      cents: country === "US" ? product.cents : configured.video!,
+      ready: region.stripe,
+      message: region.stripe ? undefined : `Payments in ${region.currency} are unavailable.`,
+    };
+  }
+  const amount = country === "US" && count === 1 && product ? product.cents : count === 5 ? configured.five : count === 3 ? (country === 'US' ? 189 : configured.single * 3) : configured.single;
   const ready = region.stripe && (country === 'US' || count === 5);
   return { currency: region.currency, cents: amount, ready, message: !region.stripe ? `Payments in ${region.currency} are not available yet. You can still listen and watch for free.` : !ready ? 'Choose the five-song collection to use this affordable local price.' : undefined };
 }

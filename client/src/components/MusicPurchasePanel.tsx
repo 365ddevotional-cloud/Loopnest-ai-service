@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { useUser } from "@/contexts/UserContext";
 import { useToast } from "@/hooks/use-toast";
 
-export type MusicCatalog = { country: string; countryName: string; currency: string; mode: string; fiveSongOffer?: { cents: number; ready: boolean; message?: string }; singleSongOffer?: { cents: number; ready: boolean; message?: string }; products: { id: string; title: string; cents: number; slugs: string[]; ready: boolean; message?: string }[] };
+export type MusicCatalog = { country: string; countryName: string; currency: string; mode: string; fiveSongOffer?: { cents: number; ready: boolean; message?: string }; singleSongOffer?: { cents: number; ready: boolean; message?: string }; videoSongOffer?: { cents: number | null; ready: boolean; message?: string }; products: { id: string; title: string; cents: number | null; slugs: string[]; ready: boolean; message?: string }[] };
 let deviceCountryPromise: Promise<string | null> | null = null;
 function detectDeviceMusicCountry(): Promise<string | null> {
   if (deviceCountryPromise) return deviceCountryPromise;
@@ -103,10 +103,11 @@ export default function MusicPurchasePanel({ productId, songTitle }: { productId
   const five = productId.startsWith("five:");
   const video = productId.startsWith("video:");
   const catalogProduct = catalog?.products.find(p => p.id === productId);
+  const singleOffer = video ? catalog?.videoSongOffer : catalog?.singleSongOffer;
   const product = five
     ? (getMusicProduct(productId) ? { ...getMusicProduct(productId)!, ...catalog?.fiveSongOffer, ready: catalog?.fiveSongOffer?.ready === true } : undefined)
-    : catalogProduct ?? (getMusicProduct(productId) ? { ...getMusicProduct(productId)!, ...catalog?.singleSongOffer, title: songTitle ?? productId, ready: catalog?.singleSongOffer?.ready === true } : undefined);
-  const priceLabel = catalog && product ? formatMusicPrice(product.cents, catalog.currency) : deviceCountry ? "Loading price…" : "Enable location to see local price";
+    : catalogProduct ?? (getMusicProduct(productId) ? { ...getMusicProduct(productId)!, ...singleOffer, title: songTitle ?? productId, ready: singleOffer?.ready === true } : undefined);
+  const priceLabel = catalog && product ? (product.cents == null || (video && !singleOffer) ? "Price unavailable" : formatMusicPrice(product.cents, catalog.currency)) : deviceCountry ? "Loading price…" : "Enable location to see local price";
   const [downloads, setDownloads] = useState<{ title: string; url: string }[]>([]);
   async function buy() {
     if (androidReader && !freeAccess) return;
