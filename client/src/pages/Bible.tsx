@@ -1,3 +1,4 @@
+import { rememberReading } from "@/lib/continue-reading";
 import { useI18n } from "@/hooks/useI18n";
 import { useQuery } from "@tanstack/react-query";
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
@@ -84,7 +85,7 @@ export default function Bible() {
     }
     return { ...getDefaultPosition(), translation };
   });
-  const [selectedVerse, setSelectedVerse] = useState<number>(1);
+  const [selectedVerse, setSelectedVerse] = useState<number>(() => loadReadingPosition()?.verse ?? 1);
   const [highlightedVerse, setHighlightedVerse] = useState<number | null>(null);
   const [verseHighlights, setVerseHighlights] = useState<Map<number, Highlight>>(new Map());
   const [verseTools, setVerseTools] = useState<{ verse: number; key: string }>();
@@ -94,16 +95,13 @@ export default function Bible() {
   const scrollRef = useRef<HTMLDivElement>(null);
   const verseRefs = useRef<Map<number, HTMLParagraphElement>>(new Map());
   const loadedLocationRef = useRef<string>("");
+  const programmaticScrollUntil = useRef(0);
 
   const currentBook = getBookById(position.bookId);
 
   useEffect(() => {
     setPosition(prev => ({ ...prev, translation }));
   }, [translation]);
-
-  useEffect(() => {
-    saveReadingPosition(position);
-  }, [position]);
 
   useEffect(() => {
     if (scrollRef.current) {
@@ -124,6 +122,7 @@ export default function Bible() {
           const containerRect = scrollContainer.getBoundingClientRect();
           const verseRect = verseElement.getBoundingClientRect();
           const scrollTop = verseRect.top - containerRect.top + scrollContainer.scrollTop - 80;
+          programmaticScrollUntil.current = Date.now() + 800;
           scrollContainer.scrollTo({ top: Math.max(0, scrollTop), behavior: 'smooth' });
           
           setHighlightedVerse(verseNum);
@@ -165,7 +164,8 @@ export default function Bible() {
       setVerseHighlights(highlights);
 
       if (pendingScrollRef.current) {
-        const targetVerse = pendingScrollRef.current;
+        const targetVerse = chapterData.verses.some(v => v.verse === pendingScrollRef.current)
+          ? pendingScrollRef.current : chapterData.verses[0].verse;
         pendingScrollRef.current = null;
         setSelectedVerse(targetVerse);
         requestAnimationFrame(() => {
@@ -174,7 +174,7 @@ export default function Bible() {
           });
         });
       } else if (changedLocation) {
-        setSelectedVerse(1);
+        setSelectedVerse(chapterData.verses[0].verse);
       } else {
         // A translation refresh changes the text, not the selected passage.
         const retainedVerse = chapterData.verses.some(v => v.verse === selectedVerse)
@@ -200,19 +200,56 @@ export default function Bible() {
     ? chapterData?.verses.find(item => item.verse === verseTools.verse)
     : undefined;
 
-  const pendingScrollRef = useRef<number | null>(null);
+  const pendingScrollRef = useRef<number | null>(position.verse ?? null);
+
+  useEffect(() => {
+    if (!chapterData?.verses.some(({verse}) => verse === selectedVerse) || !currentBook) return;
+    saveReadingPosition({...position, verse: selectedVerse});
+    rememberReading({kind: "bible", label: `${currentBook.name} ${position.chapter}:${selectedVerse}`});
+  }, [chapterData, currentBook, position, selectedVerse]);
+
+  useEffect(() => {
+    const viewport = scrollRef.current?.querySelector('[data-radix-scroll-area-viewport]');
+    if (!viewport || !chapterData || !currentBook) return;
+    let timeout: ReturnType<typeof setTimeout> | undefined;
+    const trackVisibleVerse = () => {
+      if (Date.now() < programmaticScrollUntil.current) return;
+      clearTimeout(timeout);
+      timeout = setTimeout(() => {
+        const readingLine = viewport.getBoundingClientRect().top + 80;
+        const verse = chapterData.verses.find(item => {
+          const element = verseRefs.current.get(item.verse);
+          return element && element.getBoundingClientRect().bottom > readingLine;
+        })?.verse;
+        if (verse === undefined) return;
+        saveReadingPosition({...position, verse});
+        rememberReading({kind: "bible", label: `${currentBook.name} ${position.chapter}:${verse}`});
+      }, 150);
+    };
+    viewport.addEventListener("scroll", trackVisibleVerse, {passive:true});
+    return () => {
+      viewport.removeEventListener("scroll", trackVisibleVerse);
+      clearTimeout(timeout);
+    };
+  }, [chapterData, currentBook, position]);
 
   const handleNavigateFromSearch = useCallback((bookId: string, chapter: number, verse: number) => {
+    if (bookId === position.bookId && chapter === position.chapter) {
+      scrollToVerse(verse);
+      return;
+    }
     pendingScrollRef.current = verse;
-    setPosition(prev => ({ ...prev, bookId, chapter }));
-  }, []);
+    setPosition(prev => ({ ...prev, bookId, chapter, verse: undefined }));
+  }, [position.bookId, position.chapter, scrollToVerse]);
 
   const handleBookChange = (bookId: string) => {
-    setPosition(prev => ({ ...prev, bookId, chapter: 1 }));
+    setSelectedVerse(1);
+    setPosition(prev => ({ ...prev, bookId, chapter: 1, verse: undefined }));
   };
 
   const handleChapterChange = (chapter: string) => {
-    setPosition(prev => ({ ...prev, chapter: parseInt(chapter, 10) }));
+    setSelectedVerse(1);
+    setPosition(prev => ({ ...prev, chapter: parseInt(chapter, 10), verse: undefined }));
   };
 
   return (

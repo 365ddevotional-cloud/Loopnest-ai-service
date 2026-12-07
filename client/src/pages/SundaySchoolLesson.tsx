@@ -1,7 +1,9 @@
+import { rememberReading } from "@/lib/continue-reading";
+import { ReadingAudioAvailability } from "@/components/ReadingAudioAvailability";
 import {useListeningStats} from "@/hooks/useListeningStats";
 import {TodayLanguageListen} from "@/components/TodayLanguageListen";
 import {ReadingLanguageNotice} from "@/components/ReadingLanguageNotice";
-import {useRef} from 'react';
+import {useEffect, useRef} from 'react';
 import {PreparedAudioPlayer,PreparedScriptureCredit} from '@/components/PreparedAudioPlayer';
 import { useI18n } from "@/hooks/useI18n";
 import { ContentLanguageNotice } from "@/components/ContentLanguageNotice";
@@ -117,6 +119,10 @@ export default function SundaySchoolLessonPage() {
     },
   });
 
+  useEffect(() => {
+    if (lesson) rememberReading({kind: "school", id: lesson.id, label: lesson.title});
+  }, [lesson]);
+
   const handleCopy = async () => {
     if (!lesson) return;
     const text = formatLessonForCopy(lesson);
@@ -187,6 +193,7 @@ export default function SundaySchoolLessonPage() {
         <ReadingLanguageNotice/>
         {!(lesson as any)._translatedTo&&<ContentLanguageNotice />}
         <PreparedScriptureCredit source={lesson}/>
+        <ReadingAudioAvailability requested={lang} available={(lesson as SundaySchoolLesson & {_translatedTo?: string})._translatedTo ?? "en"} />
         {!demandListen && <PreparedAudioPlayer ref={preparedRef} kind="school" onPlaying={()=>track((lesson as any)._translatedTo??'en')} source={lesson} language={(lesson as any)._translatedTo??'en'} onPlay={()=>audio.stop()}/>}
         <div className="flex items-center justify-between gap-4 flex-wrap">
           <Link href="/sunday-school">

@@ -1,3 +1,4 @@
+import PrayerReadingPlan from "@/pages/PrayerReadingPlan";
 import LoopNestSeparated from "@/pages/LoopNestSeparated";
 import { useEffect, useState } from "react";
 import { Switch, Route, useLocation } from "wouter";
@@ -204,6 +205,7 @@ const Router = memo(function Router() {
       {/* Smart gateway: members see ChurchHome, visitors see ChurchPublicHome */}
       <Route path="/church/:slug" component={ChurchGateway} />
       <Route path="/church" component={() => <Suspense fallback={<ChurchPageFallback />}><ChurchLanding /></Suspense>} />
+      <Route path="/reading-plans/learning-to-pray" component={PrayerReadingPlan} />
       <Route path="/today/translation"><SundaySchoolTranslation today /></Route>
       <Route path="/" component={Home} />
       <Route path="/archive" component={Archive} />
@@ -244,7 +246,7 @@ const Router = memo(function Router() {
       <Route path="/support" component={Support} />
       <Route path="/how-to-use" component={HowToUse} />
       <Route path="/bible" component={() => <Suspense fallback={<FeaturePageFallback />}><Bible /></Suspense>} />
-      <Route path="/sunday-school/translation" component={SundaySchoolTranslation} />
+      <Route path="/sunday-school/translation"><SundaySchoolTranslation /></Route>
       <Route path="/sunday-school/:id" component={SundaySchoolLessonPage} />
       <Route path="/sunday-school" component={SundaySchool} />
       <Route path="/inbox" component={Inbox} />
