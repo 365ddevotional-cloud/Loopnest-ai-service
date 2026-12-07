@@ -10,11 +10,11 @@ const copy = {
   es: ["Prueba una traducción", "Elige un idioma para leer. Pulsa Escuchar cuando haya audio. Estamos mejorando el texto y la pronunciación. Agradecemos tus correcciones.", "Si escuchas con tu sesión iniciada, los administradores pueden ver tu cuenta y el idioma que escuchaste. Las reproducciones de invitados se cuentan juntas."],
   fr: ["Essayez une traduction", "Choisissez votre langue de lecture. Appuyez sur Écouter si un enregistrement est disponible. Nous améliorons le texte et la prononciation. Vos corrections sont les bienvenues.", "Si vous écoutez en étant connecté, les administrateurs peuvent voir votre compte et la langue écoutée. Les écoutes des visiteurs sont comptées ensemble."],
 };
-export function ReadingLanguageNotice() {
+export function ReadingLanguageNotice({ showSwitcher = true }: { showSwitcher?: boolean } = {}) {
   const {lang} = useI18n();
   const [title, invitation, privacy] = copy[lang] ?? copy.en;
   return <aside className="rounded-lg border bg-card px-4 py-3 text-sm">
-    <div className="flex items-center justify-between gap-2"><strong>{title}</strong><LanguageSwitcher /></div>
+    <div className="flex items-center justify-between gap-2"><strong>{title}</strong>{showSwitcher && <LanguageSwitcher />}</div>
     <p className="text-xs font-medium">Yorùbá · Hausa · Igbo · Naijá Pidgin · English · Español · Français</p><p>{invitation}</p><p className="mt-1 text-xs text-muted-foreground">{privacy}</p>
   </aside>;
 }

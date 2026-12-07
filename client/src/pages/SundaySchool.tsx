@@ -1,5 +1,6 @@
 import { useChristmasBackground } from "@/hooks/useChristmasBackground";
-import {ReadingLanguageNotice} from "@/components/ReadingLanguageNotice";
+import { featureTileClass } from "@/components/homeFeatureTile";
+import { translateAppText as tx } from "@/utils/i18n";
 import { ShopFeature } from "@/components/ShopFeature";
 import { GooglePlayReviewLink } from "@/components/GooglePlayReviewLink";
 import { useQuery } from "@tanstack/react-query";
@@ -7,7 +8,7 @@ import { useRef, useState, useEffect, useCallback, useMemo } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Loader2, BookOpen, Calendar, ChevronRight, GraduationCap, Download, ExternalLink, HardDrive } from "lucide-react";
+import { Loader2, BookOpen, Calendar, ChevronRight, GraduationCap, Globe2, Download, ExternalLink, HardDrive } from "lucide-react";
 import { format, parseISO, startOfDay } from "date-fns";
 import { Link } from "wouter";
 import type { SundaySchoolLesson } from "@shared/schema";
@@ -61,7 +62,7 @@ async function fetchLessonsWithFallback(lang:string): Promise<any[]> {
 }
 
 export default function SundaySchool() {
-  const christmasBackground = useChristmasBackground();
+  const { className: christmasBackground, style: christmasStyle } = useChristmasBackground();
   const { t,lang } = useI18n();
   const { isOnline } = useConnectionStatus();
   const { user } = useUser();
@@ -203,10 +204,16 @@ export default function SundaySchool() {
         <meta property="og:type" content="website" />
       </Helmet>
 
-      <div className={`max-w-4xl mx-auto space-y-10 ${christmasBackground}`}>
-        <ShopFeature />
-        <ReadingLanguageNotice/>
-        <div className={`text-center space-y-3 ${christmasBackground}`}>
+      <div className={`max-w-4xl mx-auto space-y-10 ${christmasBackground}`} style={christmasStyle}>
+        <div className="grid grid-cols-2 divide-x overflow-hidden rounded-xl border border-border/70" data-testid="sunday-school-feature-strip">
+          <ShopFeature compact />
+          <Link href="/sunday-school/translation" className={`${featureTileClass} flex-col gap-0.5 text-center`}>
+            <Globe2 className="h-4 w-4 text-primary" aria-hidden="true" />
+            <span>{tx("Try a translation")}</span>
+            <span className="text-[10px] font-bold leading-tight sm:text-xs">Read in your language.</span>
+          </Link>
+        </div>
+        <div className={`!mt-4 text-center space-y-3 ${christmasBackground}`}>
           <div className="flex items-center justify-center gap-3">
             <GraduationCap className="w-8 h-8 text-primary" />
             <h1 className="font-serif text-3xl md:text-4xl font-bold text-primary" data-testid="text-sunday-school-title">

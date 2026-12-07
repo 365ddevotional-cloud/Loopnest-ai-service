@@ -17,7 +17,7 @@ import { useI18n } from "@/hooks/useI18n";
 
 export default function Home() {
   useI18n();
-  const christmasBackground = useChristmasBackground();
+  const { className: christmasBackground, style: christmasStyle } = useChristmasBackground();
   const { data: devotional, isLoading, error } = useTodayDevotional();
 
   if (isLoading) {
@@ -77,7 +77,7 @@ export default function Home() {
   }
 
   return (
-    <div className={`pb-12 space-y-3 sm:space-y-4 ${christmasBackground}`}>
+    <div className={`pb-12 space-y-3 sm:space-y-4 ${christmasBackground}`} style={christmasStyle}>
       <div className="grid grid-cols-3 divide-x overflow-hidden rounded-xl border border-border/70" data-testid="home-feature-strip">
         <SongMiniCard compact />
         <ShopFeature compact />

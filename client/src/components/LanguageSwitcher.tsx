@@ -98,7 +98,7 @@ export function LanguageSwitcher() {
   );
 }
 
-export function MobileLanguageSwitcher() {
+export function MobileLanguageSwitcher({ onSelect }: { onSelect?: () => void } = {}) {
   const {t,lang:currentLang}=useI18n();
 
   const handleSelect = (code: string) => {
@@ -114,7 +114,11 @@ export function MobileLanguageSwitcher() {
         {LANGUAGES.map((lang) => (
           <button
             key={lang.code}
-            onClick={() => handleSelect(lang.code)}
+            onClick={() => {
+              handleSelect(lang.code);
+              onSelect?.();
+            }}
+            aria-pressed={currentLang === lang.code}
             className={cn(
               "flex items-center gap-3 px-4 py-2 rounded-lg text-base font-medium transition-all duration-200 text-left",
               currentLang === lang.code

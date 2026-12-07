@@ -51,6 +51,7 @@ import HowToUse from "@/pages/HowToUse";
 import PublicDevotionalToday from "@/pages/PublicDevotionalToday";
 import PublicArchive from "@/pages/PublicArchive";
 import SundaySchool from "@/pages/SundaySchool";
+import SundaySchoolTranslation from "@/pages/SundaySchoolTranslation";
 import SundaySchoolLessonPage from "@/pages/SundaySchoolLesson";
 import TestimonyWall from "@/pages/TestimonyWall";
 import QuickPrayer from "@/pages/QuickPrayer";
@@ -242,6 +243,7 @@ const Router = memo(function Router() {
       <Route path="/support" component={Support} />
       <Route path="/how-to-use" component={HowToUse} />
       <Route path="/bible" component={() => <Suspense fallback={<FeaturePageFallback />}><Bible /></Suspense>} />
+      <Route path="/sunday-school/translation" component={SundaySchoolTranslation} />
       <Route path="/sunday-school/:id" component={SundaySchoolLessonPage} />
       <Route path="/sunday-school" component={SundaySchool} />
       <Route path="/inbox" component={Inbox} />
