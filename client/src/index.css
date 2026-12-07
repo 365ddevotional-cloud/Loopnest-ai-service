@@ -840,7 +840,7 @@
 .christmas-reading-background {
   background-image:
     linear-gradient(to bottom, hsl(var(--background) / 0.12), hsl(var(--background) / 0.5) 85px, hsl(var(--background)) 170px),
-    url("/branding/christmas-reading.webp");
+    var(--christmas-reading-image, url("/branding/christmas-reading.webp"));
   background-position: center top;
   background-repeat: no-repeat;
   background-size: 100% 170px;
@@ -849,5 +849,5 @@
 .dark .christmas-reading-background {
   background-image:
     linear-gradient(to bottom, hsl(var(--background) / 0.66), hsl(var(--background) / 0.85) 85px, hsl(var(--background)) 170px),
-    url("/branding/christmas-reading.webp");
+    var(--christmas-reading-image, url("/branding/christmas-reading.webp"));
 }
