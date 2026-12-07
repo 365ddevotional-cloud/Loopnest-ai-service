@@ -206,7 +206,7 @@ export default function SundaySchool() {
       <div className={`max-w-4xl mx-auto space-y-10 ${christmasBackground}`}>
         <ShopFeature />
         <ReadingLanguageNotice/>
-        <div className="text-center space-y-3">
+        <div className={`text-center space-y-3 ${christmasBackground}`}>
           <div className="flex items-center justify-center gap-3">
             <GraduationCap className="w-8 h-8 text-primary" />
             <h1 className="font-serif text-3xl md:text-4xl font-bold text-primary" data-testid="text-sunday-school-title">
