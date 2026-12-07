@@ -5,8 +5,8 @@ import { devotionalRecordingScript, type RecordingText } from "@shared/devotiona
 
 function renderWave(script: string, language: "en" | "hi"): Promise<Buffer> {
   return new Promise((resolve, reject) => {
-    const child = execFile("espeak-ng", ["--stdin", "--stdout", "-v", language === "en" ? "en-us" : "hi", "-s", "150"],
-      { encoding: "buffer", timeout: 15_000, maxBuffer: 12 * 1024 * 1024 }, (error, output) => {
+    const child = execFile("espeak-ng", ["--stdin", "--stdout", "-b", "1", "-v", language === "en" ? "en-us" : "hi", "-s", "150"],
+      { encoding: "buffer", timeout: 25_000, maxBuffer: 28 * 1024 * 1024 }, (error, output) => {
         if (error) return reject(error);
         if (output.length <= 44 || output.toString("ascii", 0, 4) !== "RIFF" ||
             output.toString("ascii", 8, 12) !== "WAVE" || output.toString("ascii", 36, 40) !== "data") {
@@ -29,7 +29,7 @@ export function registerDevotionalReadAloud(app: Express, deps: {
 }) {
   const rendered = new Map<string, Buffer>();
   const pending = new Map<string, Promise<Buffer>>();
-  const byteBudget = 32 * 1024 * 1024;
+  const byteBudget = 48 * 1024 * 1024;
   let cacheBytes = 0;
 
   app.get("/api/devotional-read-aloud/:id/:language", async (req, res) => {
@@ -81,7 +81,9 @@ export function registerDevotionalReadAloud(app: Express, deps: {
       }
       res.set("Content-Length", String(bytes.length));
       res.end(req.method === "HEAD" ? undefined : bytes);
-    } catch {
+    } catch (error) {
+      const code = error && typeof error === "object" && "code" in error ? error.code : undefined;
+      console.warn("[Devotional Read Aloud] Could not serve audio", { id, language, code });
       res.sendStatus(503);
     }
   });
