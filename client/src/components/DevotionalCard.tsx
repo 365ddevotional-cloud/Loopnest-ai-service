@@ -174,26 +174,12 @@ export function DevotionalCard({ devotional, showNotes = false, today = false }:
       <div className="relative bg-gradient-to-br from-primary/10 via-accent/5 to-secondary/10 px-3 py-4 sm:p-6 md:p-8 text-center border-b border-primary/10">
         <div className="absolute inset-0 bg-[url('data:image/svg+xml,%3Csvg%20width%3D%2220%22%20height%3D%2220%22%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%3E%3Cpath%20d%3D%22M0%200h20v20H0z%22%20fill%3D%22none%22%2F%3E%3Cpath%20d%3D%22M10%2010m-1%200a1%201%200%201%200%202%200a1%201%200%201%200-2%200%22%20fill%3D%22%237C3A2A%22%20fill-opacity%3D%220.03%22%2F%3E%3C%2Fsvg%3E')]" />
         <div className="relative">
-          <div className="flex items-center justify-between gap-2 mb-2 sm:justify-center">
-            <div className="inline-block px-3 py-1 border border-primary/40 rounded-full text-[10px] sm:text-xs font-bold text-primary tracking-wide uppercase bg-background/80 backdrop-blur-sm">
-              {format(parseISO(devotional.date), "MMMM d, yyyy")}
-            </div>
-            <Button
-              size="sm"
-              onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
-              className="min-h-8 rounded-full px-2 text-[10px] sm:text-xs font-bold uppercase"
-              data-testid="button-theme-toggle-devotional"
-              title={resolvedTheme === "dark" ? "Switch to Light Mode" : "Switch to Dark Mode"}
-            >
-              {resolvedTheme === "dark" ? (
-                <><Sun className="w-3.5 h-3.5" /> {t("lightMode")}</>
-              ) : (
-                <><Moon className="w-3.5 h-3.5" /> {t("darkMode")}</>
-              )}
-            </Button>
-          </div>
-          <div className="flex items-center justify-center gap-2 mb-4 flex-wrap" data-testid="devotional-compact-actions">
-            {demandListen ? <TodayLanguageListen onStarted={()=>track(lang)} key={devotional.id+lang} source={devotional} language={lang} onPlay={()=>audio.stop()}/> : <Button
+          <div className="mb-4 grid grid-cols-[minmax(0,1fr)_auto_auto_auto_auto] items-center gap-1 sm:gap-2" data-testid="devotional-compact-actions">
+            <time dateTime={devotional.date} className="row-start-1 min-w-0 truncate text-left text-[11px] font-bold uppercase tracking-wide text-primary sm:text-xs">
+              <span className="sm:hidden">{format(parseISO(devotional.date), "MMM d, yyyy")}</span>
+              <span className="hidden sm:inline">{format(parseISO(devotional.date), "MMMM d, yyyy")}</span>
+            </time>
+            {demandListen ? <TodayLanguageListen toolbar onStarted={()=>track(lang)} key={devotional.id+lang} source={devotional} language={lang} onPlay={()=>audio.stop()}/> : <Button
               size="sm"
               onClick={() => {
                 if(preparedRef.current){audio.stop();void preparedRef.current.play().catch(()=>setRecordingError(true));return;}
@@ -216,35 +202,48 @@ export function DevotionalCard({ devotional, showNotes = false, today = false }:
                 ].join(" ");
                 audio.play(listenText, devotional.title, { devotional: true, language: contentLanguage, onStarted:()=>track(contentLanguage) });
               }}
-              className="min-h-8 rounded-full px-2 text-[11px] font-bold gap-1"
+              className="row-start-1 min-h-9 w-9 rounded-full px-0 text-[11px] font-bold sm:w-auto sm:gap-1 sm:px-2"
+              aria-label={t("listen")}
               data-testid="button-listen-devotional"
             >
               <Volume2 className="w-3.5 h-3.5" />
-              {t("listen")}
+              <span className="hidden sm:inline">{t("listen")}</span>
             </Button>}
             <Button
               size="sm"
               variant={isSaved ? "default" : "outline"}
               onClick={toggleSave}
               disabled={savePending}
-              className="min-h-8 rounded-full px-2 text-[11px] font-bold gap-1"
+              className="row-start-1 min-h-9 w-9 rounded-full px-0 text-[11px] font-bold sm:w-auto sm:gap-1 sm:px-2"
+              aria-label={isSaved ? "Remove from Saved" : "Save Devotional"}
               data-testid="button-save-devotional"
               title={isSaved ? "Remove from Saved" : "Save Devotional"}
             >
               {isSaved ? (
-                <><BookmarkCheck className="w-3.5 h-3.5" /> Saved</>
+                <><BookmarkCheck className="w-3.5 h-3.5" /><span className="hidden sm:inline">Saved</span></>
               ) : (
-                <><Bookmark className="w-3.5 h-3.5" /> Save</>
+                <><Bookmark className="w-3.5 h-3.5" /><span className="hidden sm:inline">Save</span></>
               )}
             </Button>
-            <ShareButton
-              title={devotional.title}
-              text={fullShareText}
-              url={devotionalShareUrl(devotional.date, window.location.search)}
-              className="min-h-8 rounded-full px-2 text-[11px] font-bold gap-1"
-              variant="accent"
-              compact
-            />
+            <div className="row-start-1">
+              <ShareButton
+                title={devotional.title}
+                text={fullShareText}
+                url={devotionalShareUrl(devotional.date, window.location.search)}
+                className="min-h-8 rounded-full px-2 text-[11px] font-bold gap-1"
+                variant="accent"
+                compact
+                toolbar
+              />
+            </div>
+            <Button size="sm" onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
+              className="row-start-1 min-h-9 w-9 rounded-full px-0 text-[10px] font-bold uppercase sm:w-auto sm:gap-1 sm:px-2"
+              data-testid="button-theme-toggle-devotional"
+              aria-label={resolvedTheme === "dark" ? "Switch to Light Mode" : "Switch to Dark Mode"}
+              title={resolvedTheme === "dark" ? "Switch to Light Mode" : "Switch to Dark Mode"}>
+              {resolvedTheme === "dark" ? <Sun className="size-3.5" /> : <Moon className="size-3.5" />}
+              <span className="hidden sm:inline">{resolvedTheme === "dark" ? t("lightMode") : t("darkMode")}</span>
+            </Button>
           </div>
           {!demandListen && <PreparedAudioPlayer ref={preparedRef} kind="devotional" onPlaying={()=>track(contentLanguage)} source={devotional} language={contentLanguage} onPlay={()=>audio.stop()}/>}
           {savedRecording.data?.available && <audio key={savedRecording.data.audioPath} ref={recordingRef} controls preload="none"

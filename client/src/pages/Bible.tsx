@@ -270,10 +270,10 @@ export default function Bible() {
           </div>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+        <div className="grid grid-cols-[minmax(0,1.45fr)_repeat(3,minmax(0,1fr))] gap-1 sm:grid-cols-4 sm:gap-2">
           <Select value={position.bookId} onValueChange={handleBookChange}>
-            <SelectTrigger className="w-full h-9 text-sm" aria-label={t("ui_book")} data-testid="select-book">
-              <Book className="h-3.5 w-3.5 mr-1.5 text-primary flex-shrink-0" />
+            <SelectTrigger className="h-9 min-w-0 gap-0.5 whitespace-nowrap px-1.5 text-xs sm:gap-1 sm:px-3 sm:text-sm [&>span]:min-w-0 [&>span]:truncate [&>svg:last-child]:size-3 [&>svg:last-child]:shrink-0" aria-label={t("ui_book")} data-testid="select-book">
+              <Book className="hidden h-3.5 w-3.5 shrink-0 text-primary sm:block" />
               <SelectValue placeholder="Book" />
             </SelectTrigger>
             <SelectContent className="max-h-80">
@@ -297,7 +297,7 @@ export default function Bible() {
           </Select>
 
           <Select value={String(position.chapter)} onValueChange={handleChapterChange}>
-            <SelectTrigger className="w-full h-9 text-sm" aria-label={t("ui_chapter")} data-testid="select-chapter">
+            <SelectTrigger className="h-9 min-w-0 gap-0.5 whitespace-nowrap px-1.5 text-xs sm:gap-1 sm:px-3 sm:text-sm [&>span]:min-w-0 [&>span]:truncate [&>svg:last-child]:size-3 [&>svg:last-child]:shrink-0" aria-label={t("ui_chapter")} data-testid="select-chapter">
               <SelectValue placeholder="Chapter" />
             </SelectTrigger>
             <SelectContent className="max-h-60">
@@ -314,8 +314,8 @@ export default function Bible() {
             onValueChange={handleVerseChange}
             disabled={!chapterData || chapterData.verses.length === 0}
           >
-            <SelectTrigger className="w-full h-9 text-sm" aria-label={t("ui_verse")} data-testid="select-verse">
-              <Hash className="h-3.5 w-3.5 mr-1.5 text-primary flex-shrink-0" />
+            <SelectTrigger className="h-9 min-w-0 gap-0.5 whitespace-nowrap px-1.5 text-xs sm:gap-1 sm:px-3 sm:text-sm [&>span]:min-w-0 [&>span]:truncate [&>svg:last-child]:size-3 [&>svg:last-child]:shrink-0" aria-label={t("ui_verse")} data-testid="select-verse">
+              <Hash className="hidden h-3.5 w-3.5 shrink-0 text-primary sm:block" />
               <SelectValue placeholder="Verse" />
             </SelectTrigger>
             <SelectContent className="max-h-60">
@@ -328,8 +328,8 @@ export default function Bible() {
           </Select>
 
           <Select value={translation} onValueChange={(v) => setTranslation(v as BibleTranslation)}>
-            <SelectTrigger className="w-full h-9 text-sm" aria-label={t("ui_bibleVersion")} data-testid="select-translation">
-              <BookOpen className="h-3.5 w-3.5 mr-1.5 text-primary flex-shrink-0" />
+            <SelectTrigger className="h-9 min-w-0 gap-0.5 whitespace-nowrap px-1.5 text-xs sm:gap-1 sm:px-3 sm:text-sm [&>span]:min-w-0 [&>span]:truncate [&>svg:last-child]:size-3 [&>svg:last-child]:shrink-0" aria-label={t("ui_bibleVersion")} data-testid="select-translation">
+              <BookOpen className="hidden h-3.5 w-3.5 shrink-0 text-primary sm:block" />
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
