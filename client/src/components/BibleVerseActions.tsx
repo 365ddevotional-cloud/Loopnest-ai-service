@@ -1,5 +1,5 @@
 import { useState, useCallback } from "react";
-import { Star, Highlighter, MessageSquare, Share2, X, Check, Type, Image, CreditCard, Loader2, Volume2, Bold, Italic } from "lucide-react";
+import { Star, Highlighter, MessageSquare, Share2, X, Check, Type, Image, CreditCard, Loader2, Volume2, Bold, Italic, Copy } from "lucide-react";
 import { useAudioReader } from "@/hooks/useAudioReader";
 import { Button } from "@/components/ui/button";
 import {
@@ -45,6 +45,7 @@ interface BibleVerseActionsProps {
   translation: BibleTranslation;
   onHighlightChange?: (color: HighlightColor | null) => void;
   currentHighlight?: HighlightColor | null;
+  onVerseTools?: () => void;
 }
 
 const HIGHLIGHT_COLORS: { color: HighlightColor; bg: string; label: string }[] = [
@@ -77,6 +78,7 @@ export function BibleVerseActions({
   translation,
   onHighlightChange,
   currentHighlight,
+  onVerseTools,
 }: BibleVerseActionsProps) {
   const { toast } = useToast();
   const audio = useAudioReader();
@@ -252,7 +254,7 @@ export function BibleVerseActions({
 
   return (
     <>
-      <span className="inline-flex items-center gap-0.5 ml-2 opacity-0 group-hover:opacity-100 transition-opacity">
+      <span className="inline-flex items-center gap-0.5 ml-2 opacity-0 group-hover:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100 transition-opacity">
         <Button
           variant="ghost"
           size="icon"
@@ -317,8 +319,16 @@ export function BibleVerseActions({
                 </Button>
               )}
             </div>
+            {onVerseTools && <Button variant="ghost" size="sm" className="mt-1 w-full" onClick={() => {
+              setHighlightOpen(false);
+              onVerseTools();
+            }}>Custom color or gradient</Button>}
           </PopoverContent>
         </Popover>
+        {onVerseTools && <Button variant="ghost" size="icon" className="h-6 w-6" aria-label="Copy or format verse"
+          data-testid={`button-verse-tools-${verse}`} onClick={onVerseTools}>
+          <Copy className="h-3.5 w-3.5 text-muted-foreground" />
+        </Button>}
 
         <Button
           variant="ghost"

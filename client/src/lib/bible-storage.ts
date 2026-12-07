@@ -1,3 +1,4 @@
+import type { HighlightStyle } from "./bible-markup";
 import type { BibleTranslation } from "@shared/schema";
 
 export interface VerseKey {
@@ -16,6 +17,7 @@ export type HighlightColor = "yellow" | "blue" | "green" | "pink";
 
 export interface Highlight extends VerseKey {
   color: HighlightColor;
+  style?: HighlightStyle;
   createdAt: string;
 }
 

@@ -1,6 +1,6 @@
 import { useI18n } from "@/hooks/useI18n";
 import { useQuery } from "@tanstack/react-query";
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { Loader2, Book, BookOpen, Hash, Search, Star, Menu, Volume2 } from "lucide-react";
 import { useAudioReader } from "@/hooks/useAudioReader";
 import { Button } from "@/components/ui/button";
@@ -54,9 +54,25 @@ import {
 import { BibleVerseActions, getHighlightClass } from "@/components/BibleVerseActions";
 import { BibleBookmarksView } from "@/components/BibleBookmarksView";
 import { BibleSearchDialog } from "@/components/BibleSearchDialog";
-import { getHighlight, type HighlightColor } from "@/lib/bible-storage";
+import { getHighlight, saveHighlight, type HighlightColor, type Highlight } from "@/lib/bible-storage";
+
+import { BibleVerseTools } from "@/components/BibleVerseTools";
+import { highlightAppearance, loadVerseBold, readBold, saveVerseBold, toggleBoldRange, type TextRange } from "@/lib/bible-markup";
+import { useToast } from "@/hooks/use-toast";
+
+function verseWithBold(text: string, ranges: TextRange[]) {
+  if (!ranges.length) return text;
+  let cursor = 0;
+  const pieces = ranges.map(({ start, end }) => {
+    const before = text.slice(cursor, start);
+    cursor = end;
+    return <span key={start}>{before}<strong className="font-bold text-inherit">{text.slice(start, end)}</strong></span>;
+  });
+  return <>{pieces}{text.slice(cursor)}</>;
+}
 
 export default function Bible() {
+  const { toast } = useToast();
   const {t,lang}=useI18n();
   const { translation, setTranslation } = useTranslation();
   const { fontSize } = useFontSize();
@@ -70,7 +86,9 @@ export default function Bible() {
   });
   const [selectedVerse, setSelectedVerse] = useState<number>(1);
   const [highlightedVerse, setHighlightedVerse] = useState<number | null>(null);
-  const [verseHighlights, setVerseHighlights] = useState<Map<number, HighlightColor>>(new Map());
+  const [verseHighlights, setVerseHighlights] = useState<Map<number, Highlight>>(new Map());
+  const [verseTools, setVerseTools] = useState<{ verse: number; key: string }>();
+  const [boldRevision, setBoldRevision] = useState(0);
   const [bookmarksOpen, setBookmarksOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -137,11 +155,11 @@ export default function Bible() {
       const locationKey = `${position.bookId}:${position.chapter}`;
       const changedLocation = loadedLocationRef.current !== locationKey;
       loadedLocationRef.current = locationKey;
-      const highlights = new Map<number, HighlightColor>();
+      const highlights = new Map<number, Highlight>();
       for (const verse of chapterData.verses) {
         const highlight = getHighlight({ bookId: position.bookId, chapter: position.chapter, verse: verse.verse });
         if (highlight) {
-          highlights.set(verse.verse, highlight.color);
+          highlights.set(verse.verse, highlight);
         }
       }
       setVerseHighlights(highlights);
@@ -169,14 +187,18 @@ export default function Bible() {
   const handleHighlightChange = useCallback((verseNum: number, color: HighlightColor | null) => {
     setVerseHighlights(prev => {
       const next = new Map(prev);
-      if (color) {
-        next.set(verseNum, color);
-      } else {
-        next.delete(verseNum);
-      }
+      const saved = color ? getHighlight({ bookId: position.bookId, chapter: position.chapter, verse: verseNum }) : undefined;
+      if (saved) next.set(verseNum, saved);
+      else next.delete(verseNum);
       return next;
     });
-  }, []);
+  }, [position.bookId, position.chapter]);
+
+  const markupKey = `${position.bookId}:${position.chapter}:${chapterData?.actualTranslation ?? translation}`;
+  const savedBold = useMemo(() => readBold(), [boldRevision, markupKey]);
+  const toolsVerse = verseTools?.key === markupKey
+    ? chapterData?.verses.find(item => item.verse === verseTools.verse)
+    : undefined;
 
   const pendingScrollRef = useRef<number | null>(null);
 
@@ -356,7 +378,9 @@ export default function Bible() {
               <div className={`prose prose-stone ${bibleFontSizeClasses[fontSize]} max-w-none`}>
                 {chapterData.verses.map((verse) => {
                   const userHighlight = verseHighlights.get(verse.verse);
-                  const highlightClass = getHighlightClass(userHighlight || null);
+                  const customAppearance = highlightAppearance(userHighlight?.style);
+                  const highlightClass = getHighlightClass(userHighlight?.color ?? null);
+                  const bold = loadVerseBold(`${markupKey}:${verse.verse}`, verse.text, savedBold);
                   return (
                     <p 
                       key={verse.verse} 
@@ -366,19 +390,21 @@ export default function Bible() {
                       className={`group mb-3 leading-relaxed transition-all duration-500 rounded-md px-2 -mx-2 ${
                         highlightedVerse === verse.verse 
                           ? 'bg-primary/15 ring-2 ring-primary/30' 
-                          : highlightClass
+                          : customAppearance ? "" : highlightClass
                       }`}
+                      style={customAppearance}
                       data-testid={`verse-${verse.verse}`}
                     >
-                      <sup className="text-primary font-bold mr-1 text-sm">{verse.verse}</sup>
-                      <span className={`font-serif text-foreground/90 ${verseTextClasses[fontSize]}`}>{verse.text}</span>
+                      <sup className={`${customAppearance ? "text-inherit" : "text-primary"} font-bold mr-1 text-sm`}>{verse.verse}</sup>
+                      <span className={`font-serif select-text ${customAppearance ? "text-inherit" : "text-foreground/90"} ${verseTextClasses[fontSize]}`}>{verseWithBold(verse.text, bold)}</span>
                       <BibleVerseActions
                         bookId={position.bookId}
                         chapter={position.chapter}
                         verse={verse.verse}
                         verseText={verse.text}
                         translation={translation}
-                        currentHighlight={userHighlight}
+                        currentHighlight={userHighlight?.color}
+                        onVerseTools={() => setVerseTools({ verse: verse.verse, key: markupKey })}
                         onHighlightChange={(color) => handleHighlightChange(verse.verse, color)}
                       />
                     </p>
@@ -392,6 +418,33 @@ export default function Bible() {
           </ScrollArea>
         )}
       </div>
+
+      {chapterData && toolsVerse && <BibleVerseTools
+        key={`${markupKey}:${toolsVerse.verse}`}
+        book={currentBook?.name ?? chapterData.book}
+        chapter={chapterData.chapter}
+        translation={chapterData.actualTranslation}
+        verse={toolsVerse}
+        verses={chapterData.verses}
+        bold={loadVerseBold(`${markupKey}:${toolsVerse.verse}`, toolsVerse.text, savedBold)}
+        highlight={verseHighlights.get(toolsVerse.verse)?.style}
+        onClose={() => setVerseTools(undefined)}
+        onHighlight={style => {
+          try {
+            saveHighlight({ bookId: position.bookId, chapter: position.chapter, verse: toolsVerse.verse,
+              color: verseHighlights.get(toolsVerse.verse)?.color ?? "yellow", style, createdAt: new Date().toISOString() });
+            handleHighlightChange(toolsVerse.verse, verseHighlights.get(toolsVerse.verse)?.color ?? "yellow");
+            toast({ title: "Highlight saved" });
+          } catch { toast({ title: "Could not save highlight", variant: "destructive" }); }
+        }}
+        onBold={range => {
+          try {
+            const key = `${markupKey}:${toolsVerse.verse}`;
+            saveVerseBold(key, toolsVerse.text, toggleBoldRange(loadVerseBold(key, toolsVerse.text), range));
+            setBoldRevision(previous => previous + 1);
+          } catch { toast({ title: "Could not save bold text", variant: "destructive" }); }
+        }}
+      />}
 
       <BibleBookmarksView
         open={bookmarksOpen}
