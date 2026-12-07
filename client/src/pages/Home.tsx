@@ -8,8 +8,6 @@ import { Button } from "@/components/ui/button";
 import { Link } from "wouter";
 import { motion } from "framer-motion";
 import { ShopFeature } from "@/components/ShopFeature";
-import { ReadingLanguageNotice } from "@/components/ReadingLanguageNotice";
-import { Dialog, DialogTrigger, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { featureTileClass } from "@/components/homeFeatureTile";
 import { useChristmasBackground } from "@/hooks/useChristmasBackground";
 import { translateAppText as tx } from "@/utils/i18n";
@@ -81,17 +79,11 @@ export default function Home() {
       <div className="grid grid-cols-3 divide-x overflow-hidden rounded-xl border border-border/70" data-testid="home-feature-strip">
         <SongMiniCard compact />
         <ShopFeature compact />
-        <Dialog>
-          <DialogTrigger className={`${featureTileClass} flex-col gap-0.5 text-center`}>
+        <Link href="/today/translation" className={`${featureTileClass} flex-col gap-0.5 text-center`}>
             <Globe2 className="h-4 w-4 text-primary" aria-hidden="true" />
             <span>{tx("Try a translation")}</span>
             <span className="text-[10px] font-bold leading-tight sm:text-xs">Read in your language.</span>
-          </DialogTrigger>
-          <DialogContent aria-describedby={undefined} className="w-[calc(100%-2rem)] max-w-md rounded-xl">
-            <DialogTitle>{tx("Try a translation")}</DialogTitle>
-            <ReadingLanguageNotice />
-          </DialogContent>
-        </Dialog>
+        </Link>
       </div>
       <div className="grid grid-cols-2 items-start gap-2" data-testid="home-compact-tools">
       <details className="rounded-lg border border-primary/20 bg-primary/5 px-3 py-2.5 text-xs" data-testid="home-quick-help">

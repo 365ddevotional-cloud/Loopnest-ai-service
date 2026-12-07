@@ -2,7 +2,7 @@ import measuredSongDurations from "./song-durations.json";
 import { ensureMusicAlbumsTable, musicAlbumStorage } from "./music-album-storage";
 import { musicEdition, recordingTitle } from "../shared/song-editions";
 import { christmasPreview } from "../shared/christmas-2026-releases";
-import {createContentPreparation,privatePreparationStore} from './content-preparation';
+import {createContentPreparation,extendedReadingLanguages,privatePreparationStore} from './content-preparation';
 import { registerAsvChapters } from "./asv-chapters";
 import { registerDevotionalRecordings, privateRecordingStore } from './devotional-recordings';
 import { createApprovedContentRelease } from "./approved-content-translations";
@@ -53,7 +53,18 @@ const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD;
 
 const approvedContent = createApprovedContentRelease(contentTranslationPilot, contentTranslationApproval);
 const approvedIgboContent = createApprovedContentRelease(contentTranslationIgbo, contentTranslationIgboApproval);
-const contentPreparation=createContentPreparation({store:privatePreparationStore(),recordings:privateRecordingStore(),read:(kind,id)=>kind==='devotional'?storage.getDevotional(id):storage.getSundaySchoolLesson(id),list:kind=>kind==='devotional'?storage.getDevotionals():storage.getSundaySchoolLessons(),today:getTodayDateString});
+const preparationSources = {
+  store: privatePreparationStore(),
+  read: (kind: 'devotional' | 'school', id: number) => kind === 'devotional' ? storage.getDevotional(id) : storage.getSundaySchoolLesson(id),
+  list: (kind: 'devotional' | 'school') => kind === 'devotional' ? storage.getDevotionals() : storage.getSundaySchoolLessons(),
+  today: getTodayDateString,
+};
+const contentPreparation = createContentPreparation({...preparationSources, recordings: privateRecordingStore()});
+const readingPreparation = createContentPreparation({...preparationSources, recordings: null, readingRange: {start:'2026-12-01',end:'2030-01-01'}});
+
+function preparationForLanguage(lang: string | undefined) {
+  return extendedReadingLanguages.some(code => code === lang) ? readingPreparation : contentPreparation;
+}
 const originalTranslator = createDevotionalTranslator({
   resolveApproved: (source, lang) => {
     const existing = approvedContent.resolve(source, lang);
@@ -63,8 +74,8 @@ const originalTranslator = createDevotionalTranslator({
   readLegacyList: getCachedTranslationsForLanguage,
 });
 
-async function applyTranslation(source:any,lang:string|undefined){const prepared=await contentPreparation.overlay('devotional',source,lang);return prepared._preparationSourceHash?prepared:originalTranslator.applyTranslation(source,lang);}
-async function applyTranslationToList(sources:any[],lang:string|undefined){const translated=await originalTranslator.applyTranslationToList(sources,lang);return Promise.all(sources.map(async(s,i)=>{const prepared=await contentPreparation.overlay('devotional',s,lang);return prepared._preparationSourceHash?prepared:translated[i];}));}
+async function applyTranslation(source:any,lang:string|undefined){const prepared=await preparationForLanguage(lang).overlay('devotional',source,lang);return prepared._preparationSourceHash?prepared:originalTranslator.applyTranslation(source,lang);}
+async function applyTranslationToList(sources:any[],lang:string|undefined){const translated=await originalTranslator.applyTranslationToList(sources,lang);return Promise.all(sources.map(async(s,i)=>{const prepared=await preparationForLanguage(lang).overlay('devotional',s,lang);return prepared._preparationSourceHash?prepared:translated[i];}));}
 
 if (!ADMIN_PASSWORD) {
   console.warn("WARNING: ADMIN_PASSWORD not set. Admin login will be disabled.");
@@ -199,6 +210,8 @@ export async function registerRoutes(
   registerAdminAuth(app, ADMIN_PASSWORD);
   contentPreparation.register(app,requireAdmin);
   contentPreparation.start();
+  readingPreparation.registerReadingStatus(app,requireAdmin);
+  readingPreparation.start();
   registerDevotionalRecordings(app, {
     requireAdmin, store: privateRecordingStore(),
     readSource: id => storage.getDevotional(id), translate: applyTranslation, today: getTodayDateString,
@@ -1186,12 +1199,12 @@ export async function registerRoutes(
       }
     }
 
-    res.json(await Promise.all(preview.map(s=>contentPreparation.overlay('school',s,typeof req.query.lang==='string'?req.query.lang:undefined))));
+    res.json(await Promise.all(preview.map(s=>preparationForLanguage(typeof req.query.lang==='string'?req.query.lang:undefined).overlay('school',s,typeof req.query.lang==='string'?req.query.lang:undefined))));
   });
 
   app.get(api.sundaySchool.list.path, async (req, res) => {
     const lessons = await storage.getSundaySchoolLessons();
-    res.json(await Promise.all(lessons.map(s=>contentPreparation.overlay('school',s,typeof req.query.lang==='string'?req.query.lang:undefined))));
+    res.json(await Promise.all(lessons.map(s=>preparationForLanguage(typeof req.query.lang==='string'?req.query.lang:undefined).overlay('school',s,typeof req.query.lang==='string'?req.query.lang:undefined))));
   });
 
   app.get(api.sundaySchool.get.path, async (req, res) => {
@@ -1203,7 +1216,7 @@ export async function registerRoutes(
     if (!lesson) {
       return res.status(404).json({ message: "Lesson not found" });
     }
-    res.json(await contentPreparation.overlay('school',lesson,typeof req.query.lang==='string'?req.query.lang:undefined));
+    res.json(await preparationForLanguage(typeof req.query.lang==='string'?req.query.lang:undefined).overlay('school',lesson,typeof req.query.lang==='string'?req.query.lang:undefined));
   });
 
   app.post(api.sundaySchool.create.path, requireAdmin, async (req, res) => {
