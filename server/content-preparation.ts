@@ -1,3 +1,4 @@
+import reviewedYoruba from "./content-translations/prepared-2026-12-07-yo.json";
 import {registerAudioListening} from "./audio-listening";
 import {createHash,randomUUID} from 'node:crypto';
 import type {Express,RequestHandler} from 'express';
@@ -95,7 +96,10 @@ export function createPreparationTranslator(env:NodeJS.ProcessEnv=process.env,re
   if(originalScripture)delete input.scriptureText;
   const draftPrefix=preparationPrefix(kind,source.id,language,preparationSourceHash(kind,source));
   const priorDraft=await draftStore?.read<any>(`${draftPrefix}/draft.json`);
-  const prepared=checkedEdition(kind,source.id,preparationSourceHash(kind,source))?.languages[language as keyof typeof todayPrepared.languages];
+  const currentHash=preparationSourceHash(kind,source);
+  const scopedYoruba=kind==='devotional'&&language==='yo'&&options?.preserveUnverifiedScripture&&
+   source.id===reviewedYoruba.sourceId&&currentHash===reviewedYoruba.sourceHash;
+  const prepared=scopedYoruba?{...reviewedYoruba.fields}:checkedEdition(kind,source.id,currentHash)?.languages[language as keyof typeof todayPrepared.languages];
   const properties=Object.fromEntries(Object.entries(input).map(([key,value])=>[key,
    value===null?{type:'null'}:Array.isArray(value)?{type:'array',items:{type:'string'},minItems:value.length,maxItems:value.length}:{type:'string'}
   ]));
