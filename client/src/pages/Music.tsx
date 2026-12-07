@@ -7,8 +7,9 @@ import { isAndroidReader } from "@/lib/android-reader";
 import { GooglePlayReviewLink } from "@/components/GooglePlayReviewLink";
 import { songLanguageCategories } from "@shared/song-languages";
 import FiveSongCollection from "@/components/FiveSongCollection";
-import MusicPurchasePanel from "@/components/MusicPurchasePanel";
-import { heavenTrackSlugs, heavenBundleId } from "@shared/music-products";
+import { formatMusicPrice } from "@shared/music-regions";
+import MusicPurchasePanel, { useMusicCatalog } from "@/components/MusicPurchasePanel";
+import { heavenTrackSlugs, heavenBundleId, isPaidMusicSlug } from "@shared/music-products";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useLocation } from "wouter";
 import {
@@ -55,12 +56,14 @@ const SongCard = memo(function SongCard({
   isActive,
   isPlaying,
   onPlay,
+  purchaseLabels,
 }: {
   song: Song;
   isFeatured?: boolean;
   isActive?: boolean;
   isPlaying?: boolean;
   onPlay?: (song: Song) => void;
+  purchaseLabels?: string[];
 }) {
   const [, setLocation] = useLocation();
   // Track whether this thumbnail has failed so we never retry it
@@ -116,6 +119,7 @@ const SongCard = memo(function SongCard({
         <p className="text-xs text-muted-foreground truncate">
           {song.labelName} · {song.scriptureReference}
         </p>
+        {!!purchaseLabels?.length && <p className="mt-1 text-xs font-medium">{purchaseLabels.join(" · ")}</p>}
         {song.shortDescription && (
           <p className="text-xs text-foreground/70 mt-1 line-clamp-2">{song.shortDescription}</p>
         )}
@@ -254,6 +258,20 @@ export default function Music() {
   const [filterLanguage, setFilterLanguage] = useState("all");
   const [filterGenre, setFilterGenre] = useState("all");
   const [filterType, setFilterType] = useState("all");
+  const [formatFilter, setFormatFilter] = useState<"all" | "mp3" | "mp4">("all");
+  const androidReader = isAndroidReader();
+  const { data: catalog } = useMusicCatalog();
+  const canBuyAudio = (song: Song) => isPaidMusicSlug(song.slug) && (song.audioUrl?.startsWith("/objects/uploads/") || ("fiveSongEligible" in song && song.fiveSongEligible === true));
+  const canBuyVideo = (song: Song) => isPaidMusicSlug(song.slug) && !!song.videoUrl && song.videoDownloadStatus !== "disabled";
+  const pricesFor = (song: Song) => {
+    if (androidReader || !catalog || formatFilter === "all") return undefined;
+    const mp3 = catalog.products.find(p => p.id === song.slug) ?? catalog.singleSongOffer;
+    const mp4 = catalog.products.find(p => p.id === `video:${song.slug}`) ?? catalog.videoSongOffer;
+    const result: string[] = [];
+    if (canBuyAudio(song) && mp3?.ready && mp3.cents != null) result.push(`MP3 ${formatMusicPrice(mp3.cents, catalog.currency)}`);
+    if (canBuyVideo(song) && mp4?.ready && mp4.cents != null) result.push(`MP4 ${formatMusicPrice(mp4.cents, catalog.currency)}`);
+    return result;
+  };
   const [showFilters, setShowFilters] = useState(false);
 
   const today = new Date().toISOString().split("T")[0];
@@ -286,25 +304,28 @@ export default function Music() {
     return orderSongs(songs.filter(s => {
       if (search && !s.title.toLowerCase().includes(search.toLowerCase()) &&
           !(s.artist ?? "").toLowerCase().includes(search.toLowerCase())) return false;
+      if (formatFilter === "mp3" && !canBuyAudio(s)) return false;
+      if (formatFilter === "mp4" && !canBuyVideo(s)) return false;
       if (filterLanguage !== "all" && !songLanguageCategories(s.language).includes(filterLanguage)) return false;
       if (filterGenre !== "all" && s.genre !== filterGenre) return false;
       if (filterType !== "all" && (s as any).songType !== filterType) return false;
       return true;
     }));
-  }, [songs, search, filterLanguage, filterGenre, filterType, orderSongs]);
+  }, [songs, search, filterLanguage, filterGenre, filterType, formatFilter, orderSongs]);
 
   const familyKey = (slug: string) => musicEdition.get(slug)?.family ?? slug;
   const families = recordingGroups(orderReleases(filteredSongs, s => s.slug, s => s.createdAt), s => musicEdition.get(s.slug));
   const groups = orderReleases(families, g => familyKey(g.item.slug), g => g.newest.createdAt,
     [...new Set(favorites?.songs.map(familyKey))]);
   const activeEditions = songs.flatMap(s => musicEdition.get(s.slug) ?? []);
-  const hasActiveFilters = search || filterLanguage !== "all" || filterGenre !== "all" || filterType !== "all";
+  const hasActiveFilters = search || filterLanguage !== "all" || filterGenre !== "all" || filterType !== "all" || formatFilter !== "all";
 
   const clearFilters = () => {
     setSearch("");
     setFilterLanguage("all");
     setFilterGenre("all");
     setFilterType("all");
+    setFormatFilter("all");
   };
 
   // Play All: set the queue to filteredSongs and play the first
@@ -352,7 +373,16 @@ export default function Music() {
         <GooglePlayReviewLink />
       </div>
 
-      {isAndroidReader() ? <Link href="/music/purchases" className="text-sm underline">My Music Purchases</Link> : <FiveSongCollection />}
+      <nav className="flex flex-wrap gap-3 text-sm font-semibold" aria-label="Music shop categories">
+        {!androidReader && <>
+          <a className="underline" href="#music-library" onClick={() => setFormatFilter("mp3")}>Individual MP3 Songs</a>
+          <a className="underline" href="#music-library" onClick={() => setFormatFilter("mp4")}>Individual MP4 Music Videos</a>
+          <a className="underline" href="#music-albums">Music Albums</a>
+        </>}
+        {featured && <a className="underline" href="#weekly-song">Weekly Song</a>}
+        <Link href="/music/purchases" className="underline">My Music Purchases</Link>
+      </nav>
+      {!androidReader && <FiveSongCollection />}
       <MusicAlbums />
 
       {/* Continue Listening */}
@@ -372,7 +402,7 @@ export default function Music() {
 
       {/* Song of the Week */}
       {featured && (
-        <div className="space-y-2">
+        <div id="weekly-song" className="space-y-2">
           <h2 className="font-serif text-lg font-semibold text-foreground flex items-center gap-2">
             <span className="w-2 h-2 rounded-full bg-amber-500 inline-block animate-pulse" />
             Song of the Week
@@ -468,11 +498,11 @@ export default function Music() {
       )}
 
       {/* Music Library */}
-      <div className="space-y-3">
+      <div id="music-library" className="space-y-3">
         {/* Library header */}
         <div className="flex items-center gap-3 flex-wrap">
           <h2 className="font-serif text-lg font-semibold text-foreground flex-1 min-w-0">
-            Music Library
+            {formatFilter === "mp3" ? "Individual MP3 Songs" : formatFilter === "mp4" ? "Individual MP4 Music Videos" : "Music Library"}
             {filteredSongs.length > 0 && (
               <span className="ml-2 text-sm font-normal text-muted-foreground">
                 ({groups.length}{" "}
@@ -621,6 +651,7 @@ export default function Music() {
                 isActive={currentSong?.id === song.id}
                 isPlaying={isPlaying}
                 onPlay={handleSongClick}
+                purchaseLabels={pricesFor(song)}
               />
               <RecordingLanguages editions={editions} />
               </div>

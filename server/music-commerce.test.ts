@@ -468,3 +468,12 @@ test("album orders keep their 12-track revision and edition after unpublication"
   assert.deepEqual(f.signed.map(call => call[2]), [...Array(12).fill("mp3"), ...Array(12).fill("mp4")]);
   assert.deepEqual(downloads, ["cs_test_1", "cs_test_2"]);
 });
+
+test("checkout never opens a payment session for an unavailable MP4 file", async () => {
+  const f = fixture({
+    getSong: async (slug: string) => ({ slug, title: slug, isActive: true, videoUrl: archive }),
+    verifyAlbumFile: async () => false,
+  });
+  assert.equal((await f.checkout("video:track")).status, 409);
+  assert.equal(f.created.length, 0);
+});

@@ -64,10 +64,11 @@ export function useDeviceMusicCountry() {
 
 export function useMusicCatalog() {
   const { deviceCountry, locationResolved, retryDeviceLocation } = useDeviceMusicCountry();
-  const query = useQuery<MusicCatalog>({ queryKey: ["/api/music-commerce/catalog", "device-location-v2", deviceCountry], enabled: !!deviceCountry, staleTime: 0, retry: false,
+  const query = useQuery<MusicCatalog>({ queryKey: ["/api/music-commerce/catalog", "device-location-v2", deviceCountry], enabled: locationResolved && !isAndroidReader(), staleTime: 0, retry: false,
     refetchOnMount: "always", refetchOnWindowFocus: "always", refetchOnReconnect: "always", refetchInterval: 60000,
     queryFn: async () => {
-      const params = new URLSearchParams({ localPriceVersion: "4", country: deviceCountry });
+      const params = new URLSearchParams({ localPriceVersion: "5" });
+      if (deviceCountry) params.set("country", deviceCountry);
       const response = await fetch("/api/music-commerce/catalog?" + params.toString(), {cache: "no-store"});
       const result = await response.json();
       if (!response.ok) throw new Error(result.message ?? "Purchase options could not be loaded.");
@@ -89,7 +90,7 @@ export default function MusicPurchasePanel({ productId, songTitle }: { productId
   useEffect(() => { setConfirmedEmail(user?.email ?? ""); setPolicyAccepted(false); }, [user?.uid, user?.email, productId]);
   async function changeAccount() {
     await signUserOut();
-    setLocation(`/sign-in?return=${encodeURIComponent(window.location.pathname)}`);
+    setLocation(`/signin?return=${encodeURIComponent(window.location.pathname)}`);
   }
   const { data: access } = useQuery<{ lifetimeFreeDownloads: boolean }>({
     queryKey: ["music-download-access", user?.uid], enabled: !!user,
@@ -108,12 +109,12 @@ export default function MusicPurchasePanel({ productId, songTitle }: { productId
   const product = five
     ? (getMusicProduct(productId) ? { ...getMusicProduct(productId)!, ...catalog?.fiveSongOffer, ready: catalog?.fiveSongOffer?.ready === true } : undefined)
     : catalogProduct ?? (getMusicProduct(productId) ? { ...getMusicProduct(productId)!, ...singleOffer, title: songTitle ?? productId, ready: singleOffer?.ready === true } : undefined);
-  const priceLabel = catalog && product ? (product.cents == null || (video && !singleOffer) ? "Price unavailable" : formatMusicPrice(product.cents, catalog.currency)) : deviceCountry ? "Loading price…" : "Enable location to see local price";
+  const priceLabel = catalog && product ? (product.cents == null || (video && !singleOffer) ? "Price unavailable" : formatMusicPrice(product.cents, catalog.currency)) : isLoading ? "Loading price…" : "Local price unavailable";
   const [downloads, setDownloads] = useState<{ title: string; url: string }[]>([]);
   async function buy() {
     if (androidReader && !freeAccess) return;
-    if (!user) { setLocation(`/sign-in?return=${encodeURIComponent(window.location.pathname)}`); return; }
-    if (!emailVerified) { setLocation(`/sign-in?return=${encodeURIComponent(window.location.pathname)}`); return; }
+    if (!user) { setLocation(`/signin?return=${encodeURIComponent(window.location.pathname)}`); return; }
+    if (!emailVerified) { setLocation(`/signin?return=${encodeURIComponent(window.location.pathname)}`); return; }
     const accountEmail = androidReader ? user.email ?? "" : confirmedEmail.trim();
     if (!accountEmail || accountEmail.toLowerCase() !== user.email?.toLowerCase()) {
       toast({ title: "Confirm your email", description: "Enter the email of your signed-in account, or choose Use another account.", variant: "destructive" });
@@ -128,7 +129,7 @@ export default function MusicPurchasePanel({ productId, songTitle }: { productId
       const token = await auth.currentUser?.getIdToken(true);
       if (!token) {
         await signUserOut();
-        setLocation(`/sign-in?return=${encodeURIComponent(window.location.pathname)}`);
+        setLocation(`/signin?return=${encodeURIComponent(window.location.pathname)}`);
         return;
       }
       const response = await fetch("/api/music-commerce/checkout", { method: "POST",
@@ -137,7 +138,7 @@ export default function MusicPurchasePanel({ productId, songTitle }: { productId
       if (response.status === 401) {
         await signUserOut();
         toast({ title: "Please sign in again", description: "Your selected songs have been saved." });
-        setLocation(`/sign-in?return=${encodeURIComponent(window.location.pathname)}`);
+        setLocation(`/signin?return=${encodeURIComponent(window.location.pathname)}`);
         return;
       }
       const result = await response.json();
@@ -154,7 +155,7 @@ export default function MusicPurchasePanel({ productId, songTitle }: { productId
       if (code === "auth/user-token-expired" || code === "auth/invalid-user-token" || code === "auth/user-disabled") {
         await signUserOut();
         toast({ title: "Please sign in again", description: "Your selected songs have been saved." });
-        setLocation(`/sign-in?return=${encodeURIComponent(window.location.pathname)}`);
+        setLocation(`/signin?return=${encodeURIComponent(window.location.pathname)}`);
       } else {
         toast({ title: "Checkout unavailable", description: (err as Error).message, variant: "destructive" });
       }

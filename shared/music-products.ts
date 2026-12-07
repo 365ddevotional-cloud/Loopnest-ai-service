@@ -29,7 +29,7 @@ export function getMusicProduct(id: string) {
 // Every published song is sold through verified checkout; no song slug may use
 // the legacy unauthenticated download redirects.
 export function isPaidMusicSlug(slug: string) {
-  return /^[a-z0-9](?:[a-z0-9-]{0,98}[a-z0-9])?$/.test(slug);
+  return slug === "-rivers-of-living-water" || /^[a-z0-9](?:[a-z0-9-]{0,98}[a-z0-9])?$/.test(slug);
 }
 
 // Approved mix-and-match offer: five distinct tracks, including bundle tracks.
