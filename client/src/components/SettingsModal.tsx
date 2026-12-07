@@ -1,3 +1,4 @@
+import { READING_LANGUAGES } from "@/utils/i18n";
 import { translateAppText as tx } from "@/utils/i18n";
 import { useI18n } from "@/hooks/useI18n";
 import { GooglePlayReviewLink } from "@/components/GooglePlayReviewLink";
@@ -46,7 +47,6 @@ const themeOptions = [
   { value: "system" as const, label: "Follow device", icon: Monitor },
 ];
 
-const readerLanguages=[['en','English'],['es','Español'],['fr','Français'],['yo','Èdè Yorùbá'],['pcm','Naijá Pidgin'],['ha','Hausa'],['ig','Igbo']] as const;
 const voiceSamples:Record<string,string>={
   en:'The Lord is my shepherd, I shall not want.',
   es:'Bienvenido. Escucha el devocional de hoy.',
@@ -281,7 +281,7 @@ export function SettingsModal({voiceOnly=false}:{voiceOnly?:boolean}) {
             <p className="text-xs text-muted-foreground">{t('ui_freeDeviceVoices')}</p>
             <label className="block text-sm">{t('ui_voiceLanguage')}
               <select value={voiceLanguage} onChange={e=>{audio.stop();setVoiceLanguage(e.target.value);}} className="mt-1 w-full rounded border bg-background p-2" data-testid="select-voice-language">
-                {readerLanguages.map(([code,name])=><option key={code} value={code}>{name}</option>)}
+                {READING_LANGUAGES.map(({code,label})=><option key={code} value={code}>{label}</option>)}
               </select>
             </label>
 

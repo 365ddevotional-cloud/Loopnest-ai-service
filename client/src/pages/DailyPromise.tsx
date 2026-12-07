@@ -1,3 +1,4 @@
+import { useChristmasBackground } from "@/hooks/useChristmasBackground";
 import { useQuery } from "@tanstack/react-query";
 import { Loader2, Sparkles, RefreshCw } from "lucide-react";
 import PromiseCard3D, { getRandomThemeIndex } from "@/components/PromiseCard3D";
@@ -11,6 +12,7 @@ interface PromiseResponse {
 }
 
 export default function DailyPromise() {
+  const christmas = useChristmasBackground();
   const { data, isLoading } = useQuery<PromiseResponse>({
     queryKey: ["/api/promise/current"],
     staleTime: 5 * 60 * 1000,
@@ -35,7 +37,7 @@ export default function DailyPromise() {
   return (
     <div className="min-h-screen bg-gradient-to-b from-amber-50/50 via-white to-amber-50/30 dark:from-gray-900 dark:via-gray-950 dark:to-gray-900">
       <div className="max-w-lg mx-auto px-4 py-8">
-        <div className="text-center mb-8">
+        <div className={`text-center mb-8 ${christmas.className}`} style={christmas.style}>
           <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-amber-100/80 dark:bg-amber-900/30 text-amber-800 dark:text-amber-300 text-sm font-medium mb-4">
             <Sparkles className="w-4 h-4" />
             Daily Promise

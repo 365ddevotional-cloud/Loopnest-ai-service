@@ -1,5 +1,5 @@
 import { useI18n } from "@/hooks/useI18n";
-import { applyAppLanguage, getCurrentLang, type AppLanguage } from "@/utils/i18n";
+import { applyAppLanguage, getCurrentLang, READING_LANGUAGES as LANGUAGES, type AppLanguage } from "@/utils/i18n";
 import { useEffect } from "react";
 import { Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -12,16 +12,6 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
-
-const LANGUAGES = [
-  { code: "en", label: "English" },
-  { code: "es", label: "Español" },
-  { code: "fr", label: "Français" },
-  { code: "yo", label: "Èdè Yorùbá" },
-  { code: "pcm", label: "Naijá Pidgin" },
-  { code: "ha", label: "Hausa" },
-  { code: "ig", label: "Igbo" },
-] as const;
 
 export function useLanguageAutoApply() {
   useEffect(()=>{applyAppLanguage(getCurrentLang());},[]);
@@ -71,7 +61,7 @@ export function LanguageSwitcher() {
           <GlobeIcon />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-44">
+      <DropdownMenuContent align="end" className="max-h-[min(24rem,70vh)] w-56 overflow-y-auto">
         <DropdownMenuLabel className="text-center font-semibold">
           {t("ui_language")}
         </DropdownMenuLabel>
