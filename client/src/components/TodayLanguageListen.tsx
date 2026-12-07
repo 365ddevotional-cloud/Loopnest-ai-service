@@ -7,7 +7,7 @@ import {api} from '@shared/routes';
 import {PreparedAudioPlayer} from './PreparedAudioPlayer';
 
 type Result={state:'ready'|'preparing'|'quota'|'review';hash:string;textReady:boolean};
-export function TodayLanguageListen({source,language,onPlay,onStarted,kind='devotional'}:{kind?:'devotional'|'school';source:any;language:string;onPlay:()=>void;onStarted?:()=>void}){
+export function TodayLanguageListen({source,language,onPlay,onStarted,kind='devotional',toolbar=false}:{toolbar?:boolean;kind?:'devotional'|'school';source:any;language:string;onPlay:()=>void;onStarted?:()=>void}){
  const {t}=useI18n(), client=useQueryClient();
  const endpoint=`/api/${kind==='school'?'sunday-school':'devotionals'}/${source.id}/listen/${language}`;
  const [result,setResult]=useState<Result|null>(null),[error,setError]=useState(''),[sending,setSending]=useState(false);
@@ -55,10 +55,10 @@ export function TodayLanguageListen({source,language,onPlay,onStarted,kind='devo
   onStarted?.();
   void fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({event:'play',timezoneOffset:new Date().getTimezoneOffset()})}).catch(()=>{});
  }
- return <div className="space-y-1">
-  <Button type="button" size="sm" className="rounded-full" disabled={waiting} aria-busy={waiting} onClick={()=>void listen()} data-testid={kind==='school'?'button-listen-lesson':'button-listen-devotional'}><Volume2 className="mr-1 h-4 w-4"/>{t('listen')}</Button>
-  <div role="status" className={waiting?"rounded-lg border bg-background p-3 text-sm shadow-sm":"text-sm"}>{error || (waiting?notice:result?.state==='quota'?'Your request is saved. Audio preparation will resume when capacity returns.':result?.state==='review'?'This edition needs a language review before it can be heard.':'')}</div>
-  {hash&&<PreparedAudioPlayer ref={audio} kind={kind} language={language} source={{...source,_preparationSourceHash:hash}} autoStart={result?.state==='ready'} onPlay={onPlay} onPlaying={playbackStarted}/>}
+ return <div className={toolbar ? "contents" : "space-y-1"}>
+  <Button type="button" size="sm" className={toolbar ? "row-start-1 min-h-9 w-9 rounded-full px-0 text-[11px] font-bold sm:w-auto sm:gap-1 sm:px-2" : "rounded-full"} aria-label={toolbar ? t("listen") : undefined} disabled={waiting} aria-busy={waiting} onClick={()=>void listen()} data-testid={kind==='school'?'button-listen-lesson':'button-listen-devotional'}><Volume2 className={toolbar ? "size-3.5" : "mr-1 h-4 w-4"}/><span className={toolbar ? "hidden sm:inline" : undefined}>{t('listen')}</span></Button>
+  <div role="status" className={`${toolbar ? "col-span-full empty:hidden" : ""} ${waiting?"rounded-lg border bg-background p-3 text-sm shadow-sm":"text-sm"}`}>{error || (waiting?notice:result?.state==='quota'?'Your request is saved. Audio preparation will resume when capacity returns.':result?.state==='review'?'This edition needs a language review before it can be heard.':'')}</div>
+  {hash&&<div className={toolbar ? "col-span-full" : undefined}><PreparedAudioPlayer ref={audio} kind={kind} language={language} source={{...source,_preparationSourceHash:hash}} autoStart={result?.state==='ready'} onPlay={onPlay} onPlaying={playbackStarted}/></div>}
  </div>;
 }
 

@@ -13,9 +13,10 @@ interface ShareButtonProps {
   className?: string;
   variant?: "ghost" | "default" | "accent";
   compact?: boolean;
+  toolbar?: boolean;
 }
 
-export function ShareButton({ title, text, url, className = "", variant = "ghost", compact = false }: ShareButtonProps) {
+export function ShareButton({ title, text, url, className = "", variant = "ghost", compact = false, toolbar = false }: ShareButtonProps) {
   const buttonVariant = variant === "accent" ? "default" : variant;
   const [optionsOpen, setOptionsOpen] = useState(false);
   const [sharing, setSharing] = useState(false);
@@ -59,8 +60,8 @@ export function ShareButton({ title, text, url, className = "", variant = "ghost
   return (
     <span className={`inline-flex items-center gap-1 ${compact ? "relative flex-nowrap" : "flex-wrap"}`}>
       <Button size="sm" variant={buttonVariant} onClick={() => handleNativeShare()} disabled={sharing} aria-busy={sharing}
-        className={className} title={url ? "Share a quick link; full text is under More sharing options" : "Share"} data-testid="button-share">
-        <Share2 className={`h-4 w-4 ${compact ? "" : "mr-1"}`} />{sharing ? (compact ? "Sharing…" : "Opening share…") : "Share"}
+        className={toolbar ? `${className} min-h-9 w-9 !px-0 sm:w-auto sm:!px-2` : className} aria-label={toolbar ? "Share" : undefined} title={url ? "Share a quick link; full text is under More sharing options" : "Share"} data-testid="button-share">
+        <Share2 className={`h-4 w-4 ${compact ? "" : "mr-1"}`} /><span className={toolbar ? "hidden sm:inline" : undefined}>{sharing ? (compact ? "Sharing…" : "Opening share…") : "Share"}</span>
       </Button>
       <DropdownMenu open={optionsOpen} onOpenChange={setOptionsOpen}>
         <DropdownMenuTrigger asChild>
