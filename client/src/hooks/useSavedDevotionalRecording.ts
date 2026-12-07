@@ -1,11 +1,11 @@
 import { getLocalDateString } from "@/lib/date-utils";
 import {useQuery} from '@tanstack/react-query';
-import {devotionalRecordingSnapshot, naturalNarrationLanguages, type RecordingText} from '@shared/devotional-recording';
+import {devotionalRecordingSnapshot, scheduledNarrationLanguages, type RecordingText} from '@shared/devotional-recording';
 
 export function useSavedDevotionalRecording(devotional:RecordingText, language:string) {
   const snapshot=devotionalRecordingSnapshot(devotional,language);
   return useQuery<{available:boolean;audioPath?:string}>({
-    refetchInterval: (query) => naturalNarrationLanguages.some(code => code === language) &&
+    refetchInterval: (query) => scheduledNarrationLanguages.some(code => code === language) &&
       devotional.date === getLocalDateString() && !query.state.data?.available ? 60_000 : false,
     queryKey:['saved-devotional-recording',snapshot], retry:false, staleTime:60_000,
     queryFn:async()=>{

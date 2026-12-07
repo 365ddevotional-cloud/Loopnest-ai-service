@@ -129,6 +129,8 @@ export function useTodayDevotional() {
         throw e;
       }
     },
+    refetchInterval: query => lang && query.state.data &&
+      (query.state.data as { _translatedTo?: string })._translatedTo !== lang ? 60_000 : false,
     staleTime: 5 * 60 * 1000,
     retry: (failureCount, error) => {
       if (error instanceof Error && error.message === "offline_no_data") return false;
