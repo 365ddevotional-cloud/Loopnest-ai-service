@@ -25,10 +25,12 @@ interface Props {
 export function BibleVerseTools({ book, chapter, translation, verse, verses, bold, highlight, onBold, onHighlight, onClose }: Props) {
   const id = useId();
   const { toast } = useToast();
-  const selectionInput = useRef<HTMLTextAreaElement>(null);
+  const wordPicker = useRef<HTMLDivElement>(null);
   const [rangeStart, setRangeStart] = useState(verse.verse);
   const [rangeEnd, setRangeEnd] = useState(verse.verse);
   const [selection, setSelection] = useState<TextRange>();
+  const [firstWord, setFirstWord] = useState<TextRange>();
+  const [selectionHint, setSelectionHint] = useState("");
   const [manualCopy, setManualCopy] = useState("");
   const [color, setColor] = useState(highlight?.color ?? "#e8a500");
   const [endColor, setEndColor] = useState(highlight?.endColor ?? "#ed6097");
@@ -36,11 +38,26 @@ export function BibleVerseTools({ book, chapter, translation, verse, verses, bol
   const [strength, setStrength] = useState(highlight?.strength ?? 65);
   const style = { color, endColor: gradient ? endColor : undefined, strength };
   const hasWholeBold = bold.some(range => range.start === 0 && range.end === verse.text.length);
-  const currentSelection = () => {
-    const field = selectionInput.current;
-    if (field && field.selectionStart < field.selectionEnd) return { start: field.selectionStart, end: field.selectionEnd };
-    return selection;
-  };
+  const words = [...verse.text.matchAll(/\S+/g)];
+  function selectWord(word: TextRange) {
+    if (firstWord) {
+      setSelection({ start: Math.min(firstWord.start, word.start), end: Math.max(firstWord.end, word.end) });
+      setFirstWord(undefined);
+    } else {
+      setSelection(word);
+      setFirstWord(word);
+    }
+    setSelectionHint("");
+  }
+
+  function withSelection(action: (range: TextRange) => void) {
+    if (selection) {
+      action(selection);
+      return;
+    }
+    setSelectionHint("Tap a word to select it. Tap another word to select the words between them.");
+    wordPicker.current?.focus();
+  }
 
   async function copy(items: ChapterVerse[]) {
     const text = formatVerseCopy(book, chapter, translation, items);
@@ -83,21 +100,32 @@ export function BibleVerseTools({ book, chapter, translation, verse, verses, bol
 
       <section className="space-y-2 border-t pt-3" aria-labelledby={id + "-bold"}>
         <h3 id={id + "-bold"} className="font-semibold">Bold text</h3>
-        <label htmlFor={id + "-selection"} className="text-sm text-muted-foreground">Select words here to bold or copy them.</label>
-        <textarea id={id + "-selection"} ref={selectionInput} value={verse.text} readOnly rows={3}
-          className="block w-full select-text rounded-md border bg-background p-2 text-base"
-          onSelect={event => {
-            const { selectionStart: start, selectionEnd: end } = event.currentTarget;
-            setSelection(start < end ? { start, end } : undefined);
-          }} />
+        <p id={id + "-selection-help"} className="text-sm text-muted-foreground">
+          Tap one word, then tap the last word if you want a phrase.
+        </p>
+        <div ref={wordPicker} role="group" aria-label="Choose words" aria-describedby={id + "-selection-help"} tabIndex={-1}
+          className="flex flex-wrap gap-1 rounded-md border bg-background p-2 text-base focus-visible:outline focus-visible:outline-ring">
+          {words.map(word => {
+            const start = word.index;
+            const end = start + word[0].length;
+            const active = !!selection && selection.start <= start && selection.end >= end;
+            const isBold = bold.some(range => range.start < end && range.end > start);
+            return <button key={start} type="button" aria-pressed={active}
+              className={`min-h-8 touch-manipulation rounded px-1.5 py-1 hover:bg-muted aria-pressed:bg-primary aria-pressed:text-primary-foreground ${isBold ? "font-bold" : ""}`}
+              onClick={() => selectWord({ start, end })}>{word[0]}</button>;
+          })}
+        </div>
+        {selection && <Button variant="ghost" size="sm" onClick={() => {
+          setSelection(undefined);
+          setFirstWord(undefined);
+          setSelectionHint("");
+        }}>Clear selection</Button>}
+        {selectionHint && <p role="status" className="text-sm text-primary">{selectionHint}</p>}
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" size="sm" onClick={() => onBold({ start: 0, end: verse.text.length })}>
             {hasWholeBold ? "Unbold whole verse" : "Bold whole verse"}
           </Button>
-          <Button variant="outline" size="sm" disabled={!selection} onClick={() => {
-            const range = currentSelection();
-            if (range) onBold(range);
-          }}>{selection && bold.some(range => range.start <= selection.start && range.end >= selection.end) ? "Unbold selection" : "Bold selection"}</Button>
+          <Button variant="outline" size="sm" onClick={() => withSelection(onBold)}>{selection && bold.some(range => range.start <= selection.start && range.end >= selection.end) ? "Unbold selection" : "Bold selection"}</Button>
         </div>
       </section>
 
@@ -105,12 +133,17 @@ export function BibleVerseTools({ book, chapter, translation, verse, verses, bol
         <h3 id={id + "-copy"} className="font-semibold">Copy to clipboard</h3>
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" size="sm" onClick={() => copy([verse])}>Copy verse</Button>
-          <Button variant="outline" size="sm" disabled={!selection} onClick={() => {
-            const range = currentSelection();
-            if (range) void copy([{ ...verse, text: verse.text.slice(range.start, range.end) }]);
-          }}>Copy selection</Button>
-          <Button variant="outline" size="sm" disabled={!bold.length}
-            onClick={() => copy([{ ...verse, text: bold.map(range => verse.text.slice(range.start, range.end)).join(" … ") }])}>
+          <Button variant="outline" size="sm" onClick={() => withSelection(range => {
+            void copy([{ ...verse, text: verse.text.slice(range.start, range.end) }]);
+          })}>Copy selection</Button>
+          <Button variant="outline" size="sm" onClick={() => {
+            if (bold.length) {
+              void copy([{ ...verse, text: bold.map(range => verse.text.slice(range.start, range.end)).join(" … ") }]);
+              return;
+            }
+            setSelectionHint("Bold the whole verse or selected words first, then tap Copy bold text.");
+            wordPicker.current?.focus();
+          }}>
             Copy bold text
           </Button>
         </div>
