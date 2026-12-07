@@ -422,7 +422,7 @@ export function regionalMusicPrice(country: string, count: number, prices: Music
   if (video && country !== "US" && configured.video === undefined) {
     return {currency: region.currency, cents: null, ready: false, message: "A local MP4 price is unavailable."};
   }
-  if (video) {
+  if (product && video) {
     return {
       currency: region.currency,
       cents: country === "US" ? product.cents : configured.video!,
