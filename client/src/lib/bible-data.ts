@@ -90,6 +90,7 @@ export function getBookByName(name: string): BibleBook | undefined {
 export interface BiblePosition {
   bookId: string;
   chapter: number;
+  verse?: number;
   translation: string;
 }
 

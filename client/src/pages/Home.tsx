@@ -1,3 +1,4 @@
+import { getContinueReading } from "@/lib/continue-reading";
 import { useTodayDevotional } from "@/hooks/use-devotionals";
 import { DevotionalCard } from "@/components/DevotionalCard";
 import { DailyBibleVerse } from "@/components/DailyBibleVerse";
@@ -17,6 +18,7 @@ export default function Home() {
   useI18n();
   const { className: christmasBackground, style: christmasStyle } = useChristmasBackground();
   const { data: devotional, isLoading, error } = useTodayDevotional();
+  const continuation = getContinueReading();
 
   if (isLoading) {
     return (
@@ -83,6 +85,14 @@ export default function Home() {
             <Globe2 className="h-4 w-4 text-primary" aria-hidden="true" />
             <span>{tx("Try a translation")}</span>
             <span className="text-[10px] font-bold leading-tight sm:text-xs">Read in your language.</span>
+        </Link>
+      </div>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+        {continuation && <Link href={continuation.href} className="py-2 font-semibold text-primary underline" data-testid="continue-reading">
+          Continue Reading · {continuation.label}
+        </Link>}
+        <Link href="/reading-plans/learning-to-pray" className="py-2 font-semibold text-primary underline">
+          Learning to Pray · 7-day plan
         </Link>
       </div>
       <div className="grid grid-cols-2 items-start gap-2" data-testid="home-compact-tools">

@@ -1,3 +1,4 @@
+import { ReadingAudioAvailability } from "@/components/ReadingAudioAvailability";
 import { READING_LANGUAGES } from "@/utils/i18n";
 import {ReadingLanguageNotice} from "./ReadingLanguageNotice";
 import {useListeningStats} from "@/hooks/useListeningStats";
@@ -252,6 +253,7 @@ export function DevotionalCard({ devotional, showNotes = false, today = false, h
               <span className="hidden sm:inline">{resolvedTheme === "dark" ? t("lightMode") : t("darkMode")}</span>
             </Button>
           </div>
+          <ReadingAudioAvailability requested={lang} available={contentLanguage} />
           {!demandListen && <PreparedAudioPlayer ref={preparedRef} kind="devotional" onPlaying={()=>track(contentLanguage)} source={devotional} language={contentLanguage} onPlay={()=>audio.stop()}/>}
           {savedRecording.data?.available && <audio key={savedRecording.data.audioPath} ref={recordingRef} controls preload="none"
             onPlaying={()=>track(contentLanguage)} src={savedRecording.data.audioPath} className="mb-4 w-full" data-testid="saved-devotional-audio"
