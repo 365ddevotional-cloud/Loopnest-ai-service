@@ -1,3 +1,4 @@
+import { registerDevotionalReadAloud } from "./devotional-read-aloud";
 import measuredSongDurations from "./song-durations.json";
 import { ensureMusicAlbumsTable, musicAlbumStorage } from "./music-album-storage";
 import { musicEdition, recordingTitle } from "../shared/song-editions";
@@ -212,6 +213,7 @@ export async function registerRoutes(
   contentPreparation.start();
   readingPreparation.registerReadingStatus(app,requireAdmin);
   readingPreparation.start();
+  registerDevotionalReadAloud(app, { today: getTodayDateString, read: id => storage.getDevotional(id), translate: applyTranslation });
   registerDevotionalRecordings(app, {
     requireAdmin, store: privateRecordingStore(),
     readSource: id => storage.getDevotional(id), translate: applyTranslation, today: getTodayDateString,
