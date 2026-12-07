@@ -1,3 +1,4 @@
+import { ensureMusicAlbumsTable, musicAlbumStorage } from "./music-album-storage";
 import { musicEdition, recordingTitle } from "../shared/song-editions";
 import { christmasPreview } from "../shared/christmas-2026-releases";
 import {createContentPreparation,privatePreparationStore} from './content-preparation';
@@ -168,9 +169,19 @@ export async function registerRoutes(
   app: Express,
 ): Promise<Server> {
   await ensureMusicOrdersTable();
+  await ensureMusicAlbumsTable();
   await ensureAudienceAnalyticsTables();
   registerMusicCommerceRoutes(app, {
     ...musicOrderStorage,
+    albums: musicAlbumStorage,
+    verifyAlbumFile: async (path, format) => {
+      try {
+        const url = await getMusicDownloadUrl(path, "Album verification", format, 30);
+        const response = await fetch(url, { headers: {Range: "bytes=0-31"}, signal: AbortSignal.timeout(10000) });
+        await response.body?.cancel();
+        return response.status === 206;
+      } catch { return false; }
+    },
     verifyToken: async token => (await import("./firebase-admin")).auth.verifyIdToken(token),
     getSong: slug => storage.getSongBySlug(slug),
     getArchive: () => storage.getGlobalGivingSetting("music_heaven_bundle_archive_v1"),
