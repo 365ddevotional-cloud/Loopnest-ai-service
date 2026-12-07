@@ -1,3 +1,4 @@
+import { featureTileClass } from "./homeFeatureTile";
 import { translateAppText as tx } from "@/utils/i18n";
 import { useI18n } from "@/hooks/useI18n";
 import { useEffect, useState } from "react";
@@ -8,7 +9,7 @@ import { getShopFeature } from "@/lib/shop-feature";
 
 type FeatureProduct = { id: string; title: string; artworkUrl?: string; image?: string; kind: string };
 
-export function ShopFeature() {
+export function ShopFeature({ compact = false }: { compact?: boolean } = {}) {
   useI18n();
   const [now, setNow] = useState(Date.now);
   const { data: products } = useQuery<FeatureProduct[]>({
@@ -18,9 +19,17 @@ export function ShopFeature() {
     const timer = window.setInterval(() => setNow(Date.now()), 60 * 1000);
     return () => window.clearInterval(timer);
   }, []);
-  if (!products) return null;
-  const feature = getShopFeature(now, new Set(products.filter(p => p.kind === "Book").map(p => p.id)));
-  const book = products.find(p => p.id === feature?.id);
+
+  const feature = getShopFeature(now, new Set((products ?? []).filter(p => p.kind === "Book").map(p => p.id)));
+  const book = products?.find(p => p.id === feature?.id);
+  if (compact) {
+    return (
+      <Link href={book ? `/shop/${book.id}` : "/shop"} className={featureTileClass} data-testid="home-shop-feature">
+        <ShoppingBag className="h-4 w-4 text-primary" aria-hidden="true" />
+        {tx("Discover our books")}
+      </Link>
+    );
+  }
   if (!feature || !book) return null;
   return (
     <aside aria-label={tx("Featured book from our shop")} data-testid="home-shop-feature" className="overflow-hidden rounded-xl border border-orange-400/30 bg-gradient-to-r from-orange-50 to-amber-50 dark:from-slate-900 dark:to-orange-950/30">

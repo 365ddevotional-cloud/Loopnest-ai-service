@@ -2,14 +2,22 @@ import { useTodayDevotional } from "@/hooks/use-devotionals";
 import { DevotionalCard } from "@/components/DevotionalCard";
 import { DailyBibleVerse } from "@/components/DailyBibleVerse";
 import { SongOfTheWeek, SongMiniCard } from "@/components/SongOfTheWeek";
-import { Loader2, BookX, WifiOff } from "lucide-react";
+import { Loader2, BookX, WifiOff, Globe2 } from "lucide-react";
 import { GameConsoleIcon } from "@/interactive/GameConsoleIcon";
 import { Button } from "@/components/ui/button";
 import { Link } from "wouter";
 import { motion } from "framer-motion";
 import { ShopFeature } from "@/components/ShopFeature";
+import { ReadingLanguageNotice } from "@/components/ReadingLanguageNotice";
+import { Dialog, DialogTrigger, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { featureTileClass } from "@/components/homeFeatureTile";
+import { useChristmasBackground } from "@/hooks/useChristmasBackground";
+import { translateAppText as tx } from "@/utils/i18n";
+import { useI18n } from "@/hooks/useI18n";
 
 export default function Home() {
+  useI18n();
+  const christmasBackground = useChristmasBackground();
   const { data: devotional, isLoading, error } = useTodayDevotional();
 
   if (isLoading) {
@@ -69,8 +77,21 @@ export default function Home() {
   }
 
   return (
-    <div className="pb-12 space-y-3 sm:space-y-4">
-      <ShopFeature />
+    <div className={`pb-12 space-y-3 sm:space-y-4 ${christmasBackground}`}>
+      <div className="grid grid-cols-3 divide-x overflow-hidden rounded-xl border border-border/70" data-testid="home-feature-strip">
+        <SongMiniCard compact />
+        <ShopFeature compact />
+        <Dialog>
+          <DialogTrigger className={featureTileClass}>
+            <Globe2 className="h-4 w-4 text-primary" aria-hidden="true" />
+            {tx("Try a translation")}
+          </DialogTrigger>
+          <DialogContent aria-describedby={undefined} className="w-[calc(100%-2rem)] max-w-md rounded-xl">
+            <DialogTitle>{tx("Try a translation")}</DialogTitle>
+            <ReadingLanguageNotice />
+          </DialogContent>
+        </Dialog>
+      </div>
       <div className="grid grid-cols-2 items-start gap-2" data-testid="home-compact-tools">
       <details className="rounded-lg border border-primary/20 bg-primary/5 px-3 py-2.5 text-xs" data-testid="home-quick-help">
         <summary className="cursor-pointer font-semibold text-foreground">New here? Quick guide</summary>
@@ -107,19 +128,12 @@ export default function Home() {
       >
         <DailyBibleVerse />
       </motion.div>
-      <motion.div
-        initial={{ opacity: 0, y: 16 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.4, ease: "easeOut", delay: 0.12 }}
-      >
-        <SongMiniCard />
-      </motion.div>
       <motion.div 
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.5, ease: "easeOut", delay: 0.15 }}
       >
-        <DevotionalCard devotional={devotional} today />
+        <DevotionalCard devotional={devotional} today hideLanguageNotice />
       </motion.div>
       <motion.div
         initial={{ opacity: 0, y: 20 }}

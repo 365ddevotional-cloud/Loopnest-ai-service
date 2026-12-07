@@ -53,9 +53,10 @@ interface DevotionalCardProps {
   devotional: DevotionalResponse;
   showNotes?: boolean;
   today?: boolean;
+  hideLanguageNotice?: boolean;
 }
 
-export function DevotionalCard({ devotional, showNotes = false, today = false }: DevotionalCardProps) {
+export function DevotionalCard({ devotional, showNotes = false, today = false, hideLanguageNotice = false }: DevotionalCardProps) {
   const { translation } = useTranslation();
   const { fontSize } = useFontSize();
   const { resolvedTheme, setTheme } = useTheme();
@@ -169,13 +170,13 @@ export function DevotionalCard({ devotional, showNotes = false, today = false }:
 
   return (
     <article className="max-w-4xl mx-auto bg-card shadow-xl shadow-primary/10 rounded-none md:rounded-xl overflow-hidden border border-card-border">
-      <ReadingLanguageNotice/>
+      {!hideLanguageNotice && <ReadingLanguageNotice />}
       {/* Header Section with gradient */}
       <div className="relative bg-gradient-to-br from-primary/10 via-accent/5 to-secondary/10 px-3 py-4 sm:p-6 md:p-8 text-center border-b border-primary/10">
         <div className="absolute inset-0 bg-[url('data:image/svg+xml,%3Csvg%20width%3D%2220%22%20height%3D%2220%22%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%3E%3Cpath%20d%3D%22M0%200h20v20H0z%22%20fill%3D%22none%22%2F%3E%3Cpath%20d%3D%22M10%2010m-1%200a1%201%200%201%200%202%200a1%201%200%201%200-2%200%22%20fill%3D%22%237C3A2A%22%20fill-opacity%3D%220.03%22%2F%3E%3C%2Fsvg%3E')]" />
         <div className="relative">
-          <div className="mb-4 grid grid-cols-[minmax(0,1fr)_auto_auto_auto_auto] items-center gap-1 sm:gap-2" data-testid="devotional-compact-actions">
-            <time dateTime={devotional.date} className="row-start-1 min-w-0 truncate text-left text-[11px] font-bold uppercase tracking-wide text-primary sm:text-xs">
+          <div className="mb-4 grid grid-cols-[minmax(0,max-content)_auto_auto_auto_auto] items-center justify-center gap-1 sm:gap-2" data-testid="devotional-compact-actions">
+            <time dateTime={devotional.date} className="row-start-1 mr-1 min-w-0 truncate text-left sm:mr-2 text-[11px] font-bold uppercase tracking-wide text-primary sm:text-xs">
               <span className="sm:hidden">{format(parseISO(devotional.date), "MMM d, yyyy")}</span>
               <span className="hidden sm:inline">{format(parseISO(devotional.date), "MMMM d, yyyy")}</span>
             </time>

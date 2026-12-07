@@ -1,3 +1,4 @@
+import { useChristmasBackground } from "@/hooks/useChristmasBackground";
 import {ReadingLanguageNotice} from "@/components/ReadingLanguageNotice";
 import { ShopFeature } from "@/components/ShopFeature";
 import { GooglePlayReviewLink } from "@/components/GooglePlayReviewLink";
@@ -60,6 +61,7 @@ async function fetchLessonsWithFallback(lang:string): Promise<any[]> {
 }
 
 export default function SundaySchool() {
+  const christmasBackground = useChristmasBackground();
   const { t,lang } = useI18n();
   const { isOnline } = useConnectionStatus();
   const { user } = useUser();
@@ -201,7 +203,7 @@ export default function SundaySchool() {
         <meta property="og:type" content="website" />
       </Helmet>
 
-      <div className="max-w-4xl mx-auto space-y-10">
+      <div className={`max-w-4xl mx-auto space-y-10 ${christmasBackground}`}>
         <ShopFeature />
         <ReadingLanguageNotice/>
         <div className="text-center space-y-3">
