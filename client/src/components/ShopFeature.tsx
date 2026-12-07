@@ -1,4 +1,4 @@
-import { featureTileClass } from "./homeFeatureTile";
+import { featureCoverClass, featureTileClass, featureTitleClass } from "./homeFeatureTile";
 import { translateAppText as tx } from "@/utils/i18n";
 import { useI18n } from "@/hooks/useI18n";
 import { useEffect, useState } from "react";
@@ -25,8 +25,14 @@ export function ShopFeature({ compact = false }: { compact?: boolean } = {}) {
   if (compact) {
     return (
       <Link href={book ? `/shop/${book.id}` : "/shop"} className={featureTileClass} data-testid="home-shop-feature">
-        <ShoppingBag className="h-4 w-4 text-primary" aria-hidden="true" />
-        {tx("Discover our books")}
+
+        {book?.artworkUrl || book?.image ? (
+          <img src={book?.artworkUrl || book?.image} alt="" className={featureCoverClass} />
+        ) : <ShoppingBag className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />}
+        <span className="min-w-0">
+          <span className="block">{tx("Discover our books")}</span>
+          {book?.title && <span className={featureTitleClass} title={book?.title}>{book?.title}</span>}
+        </span>
       </Link>
     );
   }

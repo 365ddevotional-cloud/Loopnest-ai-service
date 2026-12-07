@@ -54,9 +54,10 @@ interface DevotionalCardProps {
   showNotes?: boolean;
   today?: boolean;
   hideLanguageNotice?: boolean;
+  headerClassName?: string;
 }
 
-export function DevotionalCard({ devotional, showNotes = false, today = false, hideLanguageNotice = false }: DevotionalCardProps) {
+export function DevotionalCard({ devotional, showNotes = false, today = false, hideLanguageNotice = false, headerClassName = "" }: DevotionalCardProps) {
   const { translation } = useTranslation();
   const { fontSize } = useFontSize();
   const { resolvedTheme, setTheme } = useTheme();
@@ -172,7 +173,7 @@ export function DevotionalCard({ devotional, showNotes = false, today = false, h
     <article className="max-w-4xl mx-auto bg-card shadow-xl shadow-primary/10 rounded-none md:rounded-xl overflow-hidden border border-card-border">
       {!hideLanguageNotice && <ReadingLanguageNotice />}
       {/* Header Section with gradient */}
-      <div className="relative bg-gradient-to-br from-primary/10 via-accent/5 to-secondary/10 px-3 py-4 sm:p-6 md:p-8 text-center border-b border-primary/10">
+      <div className={`relative bg-gradient-to-br from-primary/10 via-accent/5 to-secondary/10 px-3 py-4 sm:p-6 md:p-8 text-center border-b border-primary/10 ${headerClassName}`}>
         <div className="absolute inset-0 bg-[url('data:image/svg+xml,%3Csvg%20width%3D%2220%22%20height%3D%2220%22%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%3E%3Cpath%20d%3D%22M0%200h20v20H0z%22%20fill%3D%22none%22%2F%3E%3Cpath%20d%3D%22M10%2010m-1%200a1%201%200%201%200%202%200a1%201%200%201%200-2%200%22%20fill%3D%22%237C3A2A%22%20fill-opacity%3D%220.03%22%2F%3E%3C%2Fsvg%3E')]" />
         <div className="relative">
           <div className="mb-4 grid grid-cols-[minmax(0,max-content)_auto_auto_auto_auto] items-center justify-center gap-1 sm:gap-2" data-testid="devotional-compact-actions">

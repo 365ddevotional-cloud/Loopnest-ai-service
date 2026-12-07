@@ -1,4 +1,4 @@
-import { featureTileClass } from "./homeFeatureTile";
+import { featureCoverClass, featureTileClass, featureTitleClass } from "./homeFeatureTile";
 import { ChristmasInstrumentalLink } from "@/components/ChristmasInstrumentalLink";
 import { musicEdition } from "@shared/song-editions";
 import { RecordingLanguages } from "./RecordingLanguages";
@@ -711,7 +711,14 @@ export function SongMiniCard({ compact = false }: { compact?: boolean } = {}) {
   };
 
   if (compact) {
-    const label = <><Music2 className="h-4 w-4 text-primary" aria-hidden="true" />Song of the Week</>;
+    const label = <>
+        {song?.coverImageUrl ? (
+          <img src={song?.coverImageUrl} alt="" className={featureCoverClass} />
+        ) : <Music2 className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />}
+        <span className="min-w-0">
+          <span className="block">{"Song of the Week"}</span>
+          {song?.title && <span className={featureTitleClass} title={song?.title}>{song?.title}</span>}
+        </span></>;
     return song ? (
       <button type="button" className={featureTileClass} onClick={handlePlayPause} aria-pressed={miniIsPlaying}>
         {label}

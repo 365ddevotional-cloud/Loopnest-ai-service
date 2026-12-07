@@ -82,9 +82,10 @@ export default function Home() {
         <SongMiniCard compact />
         <ShopFeature compact />
         <Dialog>
-          <DialogTrigger className={featureTileClass}>
+          <DialogTrigger className={`${featureTileClass} flex-col gap-0.5 text-center`}>
             <Globe2 className="h-4 w-4 text-primary" aria-hidden="true" />
-            {tx("Try a translation")}
+            <span>{tx("Try a translation")}</span>
+            <span className="text-[10px] font-bold leading-tight sm:text-xs">Read in your language.</span>
           </DialogTrigger>
           <DialogContent aria-describedby={undefined} className="w-[calc(100%-2rem)] max-w-md rounded-xl">
             <DialogTitle>{tx("Try a translation")}</DialogTitle>
@@ -133,7 +134,7 @@ export default function Home() {
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.5, ease: "easeOut", delay: 0.15 }}
       >
-        <DevotionalCard devotional={devotional} today hideLanguageNotice />
+        <DevotionalCard devotional={devotional} today hideLanguageNotice headerClassName={christmasBackground} />
       </motion.div>
       <motion.div
         initial={{ opacity: 0, y: 20 }}
