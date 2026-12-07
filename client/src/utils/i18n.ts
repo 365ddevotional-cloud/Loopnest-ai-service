@@ -7,9 +7,45 @@ import ha from "@/locales/ha.json";
 import ig from "@/locales/ig.json";
 
 export type LocaleKeys = keyof typeof en;
-export const APP_LANGUAGE_CODES = ["en", "es", "fr", "yo", "pcm", "ha", "ig"] as const;
+export const READING_LANGUAGES = [
+  { code: "en", label: "English" },
+  { code: "es", label: "Español" },
+  { code: "fr", label: "Français" },
+  { code: "yo", label: "Èdè Yorùbá" },
+  { code: "pcm", label: "Naijá Pidgin" },
+  { code: "ha", label: "Hausa" },
+  { code: "ig", label: "Igbo" },
+  { code: "he", label: "עברית (Hebrew)" },
+  { code: "hi", label: "हिन्दी (Hindi)" },
+  { code: "ar", label: "العربية (Arabic)" },
+  { code: "zh", label: "中文 (Mandarin Chinese)" },
+  { code: "ko", label: "한국어 (Korean)" },
+] as const;
+export const APP_LANGUAGE_CODES = READING_LANGUAGES.map(({ code }) => code);
 export type AppLanguage = typeof APP_LANGUAGE_CODES[number];
-const locales: Record<string, Record<string, string>> = { en, es, fr, yo, pcm, ha, ig };
+const locales: Record<AppLanguage, Partial<Record<LocaleKeys, string>>> = {
+  en, es, fr, yo, pcm, ha, ig,
+  he: {
+    ui_language: "שפה", ui_back: "חזרה", listen: "האזנה", title: "כותרת", scripture: "כתבי הקודש", prayerPoints: "נושאים לתפילה",
+    ui_originalContent: "הטקסט מוצג בשפת המקור. עדיין אין תרגום שעבר בדיקה.",
+  },
+  hi: {
+    ui_language: "भाषा", ui_back: "वापस", listen: "सुनें", title: "शीर्षक", scripture: "पवित्र शास्त्र", prayerPoints: "प्रार्थना के विषय",
+    ui_originalContent: "यह पाठ मूल भाषा में दिखाया गया है। समीक्षा किया हुआ अनुवाद अभी उपलब्ध नहीं है।",
+  },
+  ar: {
+    ui_language: "اللغة", ui_back: "رجوع", listen: "استمع", title: "العنوان", scripture: "الكتاب المقدس", prayerPoints: "مواضيع للصلاة",
+    ui_originalContent: "يُعرض هذا النص بلغته الأصلية. لم تتوفر بعد ترجمة خضعت للمراجعة.",
+  },
+  zh: {
+    ui_language: "语言", ui_back: "返回", listen: "聆听", title: "标题", scripture: "经文", prayerPoints: "祷告事项",
+    ui_originalContent: "此处显示原文。经审核的译文尚未提供。",
+  },
+  ko: {
+    ui_language: "언어", ui_back: "뒤로", listen: "듣기", title: "제목", scripture: "성경 말씀", prayerPoints: "기도 제목",
+    ui_originalContent: "이 글은 원문으로 표시됩니다. 검토를 마친 번역은 아직 제공되지 않습니다.",
+  },
+};
 
 export function isAppLanguage(value: unknown): value is AppLanguage {
   return typeof value === "string" && APP_LANGUAGE_CODES.includes(value as AppLanguage);

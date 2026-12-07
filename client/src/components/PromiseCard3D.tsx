@@ -1,3 +1,5 @@
+import { Sparkles } from "lucide-react";
+import { useChristmasBackground } from "@/hooks/useChristmasBackground";
 import { useState, useEffect } from "react";
 import { Share2, Heart, BookOpen, X, UserCircle } from "lucide-react";
 import { useLocation } from "wouter";
@@ -39,6 +41,7 @@ export default function PromiseCard3D({
   userPictureUrl,
   showUserPicture = false,
 }: PromiseCard3DProps) {
+  const { className: christmasSeason, style: christmasStyle } = useChristmasBackground();
   const [amenClicked, setAmenClicked] = useState(false);
   const [logoError, setLogoError] = useState(false);
   const [userPicError, setUserPicError] = useState(false);
@@ -47,8 +50,8 @@ export default function PromiseCard3D({
   const randomBackground = devotionalBackgrounds[bgIndex];
 
   useEffect(() => {
-    preloadAhead(themeIndex, 5);
-  }, [themeIndex]);
+    if (!christmasSeason) preloadAhead(themeIndex, 5);
+  }, [christmasSeason, themeIndex]);
 
   const { data: amenData } = useQuery<{ totalAmens: number }>({
     queryKey: ["/api/promise/amen-count", promiseId],
@@ -85,11 +88,15 @@ export default function PromiseCard3D({
         data-testid="promise-card-3d"
         className="relative overflow-hidden shadow-2xl transform transition-all duration-500 hover:scale-[1.02] flex items-center justify-center"
         style={{
+          ...christmasStyle,
           borderRadius: "18px",
           minHeight: "420px",
-          backgroundImage: `linear-gradient(rgba(0,0,0,0.50), rgba(0,0,0,0.50)), url(${randomBackground})`,
-          backgroundSize: "cover",
-          backgroundPosition: "center",
+          backgroundImage: christmasSeason
+            ? "linear-gradient(to bottom, rgba(20,48,37,.60), rgba(27,49,39,.84) 105px, #243e33 180px), var(--christmas-reading-image)"
+            : `linear-gradient(rgba(0,0,0,0.50), rgba(0,0,0,0.50)), url(${randomBackground})`,
+          backgroundSize: christmasSeason ? "100% 100%, 100% 180px" : "cover",
+          backgroundColor: christmasSeason ? "#243e33" : undefined,
+          backgroundPosition: christmasSeason ? "top center" : "center",
           backgroundRepeat: "no-repeat",
         }}
       >
@@ -171,7 +178,7 @@ export default function PromiseCard3D({
                   onClick={() => onClose ? onClose() : navigate("/")}
                   className="flex items-center justify-center gap-2 w-full px-5 py-3 rounded-full text-sm font-semibold transition-all mb-3"
                   style={{
-                    background: [
+                    background: christmasSeason ? "linear-gradient(120deg, #184d38, #287447)" : [
                       "linear-gradient(135deg, #c2410c 0%, #fb923c 100%)",
                       "linear-gradient(135deg, #1d4ed8 0%, #60a5fa 100%)",
                       "linear-gradient(135deg, #15803d 0%, #4ade80 100%)",
@@ -182,11 +189,13 @@ export default function PromiseCard3D({
                     ][Math.floor(Date.now() / 604800000) % 7],
                     color: "#fff",
                     boxShadow: "0 4px 14px rgba(0,0,0,0.25)",
+                    border: christmasSeason ? "1px solid #bd9a59" : undefined,
                     letterSpacing: "0.02em",
                   }}
                 >
                   <BookOpen className="w-4 h-4" />
                   Go To Today's Devotional
+                  {christmasSeason && <Sparkles className="h-4 w-4 shrink-0 text-amber-200" aria-hidden="true" />}
                 </button>
               </>
             )}

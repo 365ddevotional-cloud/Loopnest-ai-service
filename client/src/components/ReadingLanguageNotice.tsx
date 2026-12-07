@@ -1,7 +1,8 @@
+import { READING_LANGUAGES, type AppLanguage } from "@/utils/i18n";
 import { LanguageSwitcher } from "./LanguageSwitcher";
 import { useI18n } from "@/hooks/useI18n";
 
-const copy = {
+const copy: Partial<Record<AppLanguage, [string, string, string]>> & { en: [string, string, string] } = {
   en: ["Try a translation", "Choose a language to read. Tap Listen to hear it where audio is available. We’re improving the wording and pronunciation, and we welcome corrections.", "When you listen while signed in, administrators can see your account and the language you played. Guest plays are counted together."],
   pcm: ["Try another language", "Choose the language wey you wan read. Tap Listen to hear am if audio dey. We dey improve the words and pronunciation. Tell us if anything need correction.", "If you sign in and listen, admins fit see your account and the language wey you play. We count guest plays together."],
   yo: ["Gbìyànjú ìtumọ̀ kan", "Yan èdè tí o fẹ́ kà. Tẹ Gbọ́ láti fetí sí i níbi tí ohùn bá wà. A ń mú ọ̀rọ̀ àti bí a ṣe ń pè é sunwọ̀n sí i. A gba àtúnṣe.", "Bí o bá wọlé kí o sì fetí sí i, àwọn alábòójútó lè rí àkọọ́lẹ̀ rẹ àti èdè tí o gbọ́. A ka ìgbọ́ àwọn àlejò pọ̀."],
@@ -15,6 +16,6 @@ export function ReadingLanguageNotice({ showSwitcher = true }: { showSwitcher?: 
   const [title, invitation, privacy] = copy[lang] ?? copy.en;
   return <aside className="rounded-lg border bg-card px-4 py-3 text-sm">
     <div className="flex items-center justify-between gap-2"><strong>{title}</strong>{showSwitcher && <LanguageSwitcher />}</div>
-    <p className="text-xs font-medium">Yorùbá · Hausa · Igbo · Naijá Pidgin · English · Español · Français</p><p>{invitation}</p><p className="mt-1 text-xs text-muted-foreground">{privacy}</p>
+    <p className="text-xs font-medium">{READING_LANGUAGES.map(({ label }) => label).join(" · ")}</p><p>{invitation}</p><p className="mt-1 text-xs text-muted-foreground">{privacy}</p>
   </aside>;
 }

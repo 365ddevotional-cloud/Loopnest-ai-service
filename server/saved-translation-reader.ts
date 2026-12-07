@@ -1,5 +1,6 @@
 export const APP_LANGUAGES = {
   en: "English", es: "Spanish", fr: "French", yo: "Yoruba", pcm: "Nigerian Pidgin", ha: "Hausa", ig: "Igbo",
+  he: "Hebrew", hi: "Hindi", ar: "Arabic", zh: "Mandarin Chinese", ko: "Korean",
 } as const;
 
 // No spending has been approved for new content translations.

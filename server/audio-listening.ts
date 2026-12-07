@@ -3,7 +3,7 @@ import { z } from "zod";
 
 const playback = z.object({
   kind: z.enum(["devotional", "school"]),
-  language: z.enum(["en", "es", "fr", "yo", "ha", "ig", "pcm"]),
+  language: z.enum(["en", "es", "fr", "yo", "ha", "ig", "pcm", "he", "hi", "ar", "zh", "ko"]),
 }).strict();
 
 // Aggregate by account and day. Guests share one anonymous bucket per language.

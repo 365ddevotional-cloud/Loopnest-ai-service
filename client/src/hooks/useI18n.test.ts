@@ -12,10 +12,11 @@ const {useI18n}=await import('./useI18n');
 const {ContentLanguageNotice}=await import('../components/ContentLanguageNotice');
 
 test('reader translations have complete keys and preserve interpolation placeholders',()=>{
- const locales=Object.fromEntries(APP_LANGUAGE_CODES.map(code=>[code,JSON.parse(readFileSync(new URL(`../locales/${code}.json`,import.meta.url),'utf8'))]));
+ const completeLocales=["en","es","fr","yo","pcm","ha","ig"] as const;
+ const locales=Object.fromEntries(completeLocales.map(code=>[code,JSON.parse(readFileSync(new URL(`../locales/${code}.json`,import.meta.url),'utf8'))]));
  const keys=Object.keys(locales.en).filter(key=>key.startsWith('ui_'));
  assert.ok(keys.length>=87);
- for(const code of APP_LANGUAGE_CODES)for(const key of keys){
+ for(const code of completeLocales)for(const key of keys){
   assert.equal(typeof locales[code][key],'string',`${code}.${key}`);
   assert.ok(locales[code][key].trim(),`${code}.${key}`);
   assert.deepEqual(locales[code][key].match(/\{\w+\}/g)||[],locales.en[key].match(/\{\w+\}/g)||[],`${code}.${key}`);
@@ -93,4 +94,16 @@ test('an in-flight English request cannot overwrite the newly selected language 
   await act(async()=>applyAppLanguage('en'));
   assert.equal(container.textContent,'Original teaching');
  }finally{await act(async()=>root.unmount());client.clear();container.remove();globalThis.fetch=originalFetch;}
+});
+
+test("new reading languages persist and localize the original-language notice", () => {
+ for (const code of ["he", "hi", "ar", "zh", "ko"]) {
+  assert.ok(APP_LANGUAGE_CODES.some(language => language === code));
+  assert.ok(isAppLanguage(code));
+  applyAppLanguage(code);
+  assert.equal(getCurrentLang(), code);
+  assert.equal(document.documentElement.lang, code);
+  assert.notEqual(getUIText("ui_originalContent", code), getUIText("ui_originalContent", "en"));
+ }
+ applyAppLanguage("en");
 });
