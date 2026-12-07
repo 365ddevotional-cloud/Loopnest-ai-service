@@ -836,3 +836,18 @@
 @media (prefers-reduced-motion: reduce) {
   .music-playback-bar { animation: none !important; }
 }
+
+.christmas-reading-background {
+  background-image:
+    linear-gradient(hsl(var(--background) / 0.45), hsl(var(--background)) 230px),
+    url("/branding/christmas-reading.webp");
+  background-position: center top;
+  background-repeat: no-repeat;
+  background-size: 100% 230px;
+}
+
+.dark .christmas-reading-background {
+  background-image:
+    linear-gradient(hsl(var(--background) / 0.77), hsl(var(--background)) 230px),
+    url("/branding/christmas-reading.webp");
+}

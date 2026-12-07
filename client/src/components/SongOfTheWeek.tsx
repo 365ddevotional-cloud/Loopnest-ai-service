@@ -1,3 +1,4 @@
+import { featureTileClass } from "./homeFeatureTile";
 import { ChristmasInstrumentalLink } from "@/components/ChristmasInstrumentalLink";
 import { musicEdition } from "@shared/song-editions";
 import { RecordingLanguages } from "./RecordingLanguages";
@@ -693,7 +694,7 @@ export function SongOfTheWeek() {
 
 // ── Mini Preview Card (placed above the devotional) ───────────────────────────
 
-export function SongMiniCard() {
+export function SongMiniCard({ compact = false }: { compact?: boolean } = {}) {
   const { data: song } = useQuery<Song>({
     queryKey: ["/api/songs/featured"],
     staleTime: 10 * 60 * 1000,
@@ -709,6 +710,14 @@ export function SongMiniCard() {
     document.getElementById("song-of-the-week-full")?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
+  if (compact) {
+    const label = <><Music2 className="h-4 w-4 text-primary" aria-hidden="true" />Song of the Week</>;
+    return song ? (
+      <button type="button" className={featureTileClass} onClick={handlePlayPause} aria-pressed={miniIsPlaying}>
+        {label}
+      </button>
+    ) : <Link href="/music" className={featureTileClass}>{label}</Link>;
+  }
   if (!song) return null;
 
   return (
