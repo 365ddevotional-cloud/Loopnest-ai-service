@@ -201,7 +201,11 @@ export default function SundaySchoolLessonPage() {
               onClick={() => {
                 if (!lesson) return;
                 if(preparedRef.current){audio.stop();void preparedRef.current.play().catch(()=>toast({title:"Tap the saved audio player to listen."}));return;}
-                const listenText = [
+                const language = (lesson as any)._translatedTo || 'en';
+                const listenText = language !== 'en' ? [
+                  lesson.title, lesson.scriptureText, lesson.lessonContent,
+                  ...lesson.discussionQuestions, lesson.prayerFocus, lesson.weeklyAssignment,
+                ].filter(Boolean).join("\n\n") : [
                   `${lesson.title}.`,
                   `Scripture: ${lesson.scriptureReferences}.`,
                   lesson.scriptureText + ".",
@@ -212,7 +216,6 @@ export default function SundaySchoolLessonPage() {
                   `Prayer Focus: ${lesson.prayerFocus}.`,
                   `Weekly Assignment: ${lesson.weeklyAssignment}.`,
                 ].join(" ");
-                const language = (lesson as any)._translatedTo || 'en';
                 audio.play(listenText, lesson.title, {language, onStarted:()=>track(language)});
               }}
               variant="outline"

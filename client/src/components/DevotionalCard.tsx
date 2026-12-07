@@ -1,3 +1,4 @@
+import { READING_LANGUAGES } from "@/utils/i18n";
 import {ReadingLanguageNotice} from "./ReadingLanguageNotice";
 import {useListeningStats} from "@/hooks/useListeningStats";
 import {TodayLanguageListen} from './TodayLanguageListen';
@@ -66,6 +67,7 @@ export function DevotionalCard({ devotional, showNotes = false, today = false, h
   const track = useListeningStats("devotional", devotional.id);
   const demandListen=today && ['yo','ha','ig','pcm'].includes(lang);
   const contentLanguage = (devotional as DevotionalResponse & {_translatedTo?:string})._translatedTo || 'en';
+  const readingLanguageLabel = READING_LANGUAGES.find(({code}) => code === contentLanguage)?.label ?? contentLanguage;
   const savedRecording=useSavedDevotionalRecording(devotional,contentLanguage);
   const recordingRef=useRef<HTMLAudioElement>(null);
   const preparedRef=useRef<HTMLAudioElement>(null);
@@ -190,7 +192,10 @@ export function DevotionalCard({ devotional, showNotes = false, today = false, h
                   void recordingRef.current.play().catch(()=>setRecordingError(true));
                   return;
                 }
-                const listenText = [
+                const listenText = contentLanguage !== "en" ? [
+                  devotional.title, stripRedLetterMarkers(scriptureText), message,
+                  ...devotional.prayerPoints, ...faithItems, ...quoteItems, ...propheticItems,
+                ].filter(Boolean).join("\n\n") : [
                   `${t("title")}: ${devotional.title}.`,
                   `${t("scripture")}: ${stripRedLetterMarkers(scriptureText)}.`,
                   `${devotional.scriptureReference}.`,
@@ -290,7 +295,7 @@ export function DevotionalCard({ devotional, showNotes = false, today = false, h
                 — {devotional.scriptureReference}
               </p>
               <Badge variant="outline" className="text-xs font-bold no-default-active-elevate" data-testid="badge-translation">
-                {scriptureEdition || (preparedScripture ? (contentLanguage==='ha'?'Hausa — translated quotation':'Nigerian Pidgin — translated quotation') : (isFallback ? "KJV" : translation))}
+                {scriptureEdition || (preparedScripture ? `${readingLanguageLabel} — translated quotation` : (isFallback ? "KJV" : translation))}
               </Badge>
             </div>
           </div>

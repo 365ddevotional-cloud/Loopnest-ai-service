@@ -257,3 +257,23 @@ test('a playback start counts once across speech segments', () => {
   assert.equal(starts, 1);
   reader().stop();
 });
+
+test("the five added languages use device voices in the selected language, including on retry", () => {
+  for (const [language, voiceTag] of [["he", "iw-IL"], ["hi", "hi-IN"], ["ar", "ar-SA"], ["zh", "cmn-CN"], ["ko", "ko-KR"]]) {
+    setup();
+    const voice = {name: language, voiceURI: language, lang: voiceTag} as SpeechSynthesisVoice;
+    availableVoices = [{name:"English",voiceURI:"en",lang:"en-US"}, {name:"Cantonese",voiceURI:"yue",lang:"zh-HK"}, voice] as SpeechSynthesisVoice[];
+    reader().play("Test passage.", language, { language });
+    assert.equal(spoken[0].voice, voice);
+    reader().retryDefaultVoice();
+    assert.equal(spoken[1].voice, voice);
+    reader().stop();
+  }
+});
+
+test("long Mandarin passages are split without dropping text", () => {
+  const text = "愿你在平安中成长。".repeat(85);
+  const chunks = splitIntoSegments(text);
+  assert.equal(chunks.join(""), text);
+  assert.ok(chunks.every(chunk => chunk.length <= 340));
+});

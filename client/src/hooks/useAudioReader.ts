@@ -156,7 +156,13 @@ function speechLanguage(language = 'en') {
 }
 function voicesForLanguage(language: string) {
   const base = language.split('-')[0];
-  const matches = cachedVoices.filter(v => v.lang.toLowerCase().replace('_', '-').split('-')[0] === base);
+  const matches = cachedVoices.filter(voice => {
+    const tag = voice.lang.toLowerCase().replaceAll('_', '-');
+    const code = tag.split('-')[0];
+    if (base === 'he') return code === 'he' || code === 'iw';
+    if (base === 'zh') return code === 'cmn' || (code === 'zh' && !/(?:^|-)hk(?:-|$)/.test(tag) && !/cantonese|粤语|粵語/i.test(voice.name));
+    return code === base;
+  });
   // Pidgin can use a Nigerian English voice when no dedicated Pidgin voice exists.
   if (!matches.length && base === 'pcm') {
     const nigerian = cachedVoices.filter(v => /^en[-_]NG$/i.test(v.lang));
@@ -202,6 +208,14 @@ export function splitIntoSegments(text: string): string[] {
         segments.push(chunk); chunk = "";
       }
       chunk = chunk ? `${chunk} ${word}` : word;
+      // Mandarin passages can run for hundreds of characters without spaces.
+      while (chunk.length > 340) {
+        const boundary = chunk.slice(0, 340).search(/[。！？；，、](?=[^。！？；，、]*$)/u);
+        let end = boundary >= 0 ? boundary + 1 : 340;
+        if (/[\uD800-\uDBFF]/u.test(chunk[end - 1])) end--;
+        segments.push(chunk.slice(0, end));
+        chunk = chunk.slice(end);
+      }
     }
     if (chunk) segments.push(chunk);
   }
@@ -260,7 +274,11 @@ function speakFromSegment(startIndex: number, session = playbackSession) {
       utterance.rate = getEffectiveRate();
       utterance.pitch = 1;
       utterance.volume = 1;
-      const voice = useDefaultVoice ? null : preferredVoice(globalLanguage);
+      const english = globalLanguage === 'en-US';
+      const matchingVoices = english ? [] : voicesForLanguage(globalLanguage);
+      const voice = useDefaultVoice
+        ? matchingVoices.find(candidate => candidate.default) ?? matchingVoices.find(candidate => candidate.localService) ?? matchingVoices[0]
+        : preferredVoice(globalLanguage);
       if (voice) { utterance.voice = voice; utterance.lang = voice.lang; }
       utterance.onstart = () => {
         if (session !== playbackSession || activeUtterance !== utterance) return;
@@ -316,7 +334,7 @@ function doPlay(text: string, label: string, options?: AudioReaderOptions) {
   try { cachedVoices = window.speechSynthesis.getVoices(); }
   catch { cachedVoices = []; } // Voice discovery must not prevent default speech.
   if (cachedVoices.length) voicesLoaded = true;
-  if (!useDefaultVoice && globalLanguage !== 'en-US' && cachedVoices.length && !preferredVoice(globalLanguage)) {
+  if (globalLanguage !== 'en-US' && cachedVoices.length && !preferredVoice(globalLanguage)) {
     failSpeech(`This device has no usable voice for ${globalLanguage}. Try an installed voice or the English original.`, 'voice-unavailable');
     return;
   }

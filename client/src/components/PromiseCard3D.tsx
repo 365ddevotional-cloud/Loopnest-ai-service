@@ -41,7 +41,7 @@ export default function PromiseCard3D({
   userPictureUrl,
   showUserPicture = false,
 }: PromiseCard3DProps) {
-  const { className: christmasSeason, style: christmasStyle } = useChristmasBackground();
+  const { className: christmasSeason } = useChristmasBackground();
   const [amenClicked, setAmenClicked] = useState(false);
   const [logoError, setLogoError] = useState(false);
   const [userPicError, setUserPicError] = useState(false);
@@ -88,13 +88,12 @@ export default function PromiseCard3D({
         data-testid="promise-card-3d"
         className="relative overflow-hidden shadow-2xl transform transition-all duration-500 hover:scale-[1.02] flex items-center justify-center"
         style={{
-          ...christmasStyle,
           borderRadius: "18px",
           minHeight: "420px",
           backgroundImage: christmasSeason
-            ? "linear-gradient(to bottom, rgba(20,48,37,.60), rgba(27,49,39,.84) 105px, #243e33 180px), var(--christmas-reading-image)"
+            ? "linear-gradient(rgba(16,40,30,.12), rgba(16,40,30,.12)), url(/branding/christmas-promise-border.webp)"
             : `linear-gradient(rgba(0,0,0,0.50), rgba(0,0,0,0.50)), url(${randomBackground})`,
-          backgroundSize: christmasSeason ? "100% 100%, 100% 180px" : "cover",
+          backgroundSize: christmasSeason ? "100% 100%, 100% 100%" : "cover",
           backgroundColor: christmasSeason ? "#243e33" : undefined,
           backgroundPosition: christmasSeason ? "top center" : "center",
           backgroundRepeat: "no-repeat",
