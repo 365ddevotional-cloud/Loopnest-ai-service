@@ -12,6 +12,12 @@ const readings = [
   { date: "2026-11-26", title: "Anointed Purpose | Thanksgiving Day", reflection: "Name three things for which you can thank God." },
 ] as const;
 
+const prayerBooks = [
+  { id: "6cd8c9e3280740b09b8d03051bca95d8", title: "Let’s Pray Ahead", detail: "2,000 prayers for the year ahead and what comes next" },
+  { id: "3ac26146b37f4f5090cd08848cbf2156", title: "5,000 Targeted Prayers — Volume I", detail: "Faith, family, work, and everyday life" },
+  { id: "01473b3527d7449990da4a7f345e8871", title: "5,000 Targeted Prayers — Volume II", detail: "Protection, freedom, restoration, and legacy" },
+] as const;
+
 const storageKey = "reading-plan-learning-to-pray";
 
 function readProgress(): string[] | null {
@@ -53,6 +59,22 @@ export default function PrayerReadingPlan() {
           </li>
         ))}
       </ol>
+      <section aria-labelledby="prayer-plan-books">
+        <h2 id="prayer-plan-books" className="mb-3 font-serif text-xl font-bold text-primary">Books for Your Prayer Life</h2>
+        <ul className="grid gap-2 sm:grid-cols-3">
+          {prayerBooks.map(({ id, title, detail }) => (
+            <li key={id}>
+              <Link href={`/shop/${id}`} className="flex h-full items-center gap-3 rounded-lg border bg-card p-3 hover:bg-accent focus-visible:ring-2 focus-visible:ring-primary">
+                <img src={`/api/ministry-shop/art/${id}`} alt="" width={42} height={56} loading="lazy" className="h-14 w-[42px] shrink-0 rounded object-cover" />
+                <span className="min-w-0">
+                  <span className="block text-sm font-semibold">{title}</span>
+                  <span className="block text-xs text-muted-foreground">{detail}</span>
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </section>
     </section>
   );
 }
