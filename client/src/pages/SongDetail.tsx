@@ -50,9 +50,10 @@ export default function SongDetail() {
   const isSignedIn = !!user && emailVerified;
   const [showLyrics, setShowLyrics] = useState(false);
   const [showMusicSettings, setShowMusicSettings] = useState(false);
+  const [videoDuration, setVideoDuration] = useState<{ slug: string; seconds: number }>();
   const [localFav, setLocalFav] = useState(false);
 
-  const { data: song, isLoading, error } = useQuery<Song>({
+  const { data: song, isLoading, error } = useQuery<Song & { durationSeconds?: number }>({
     queryKey: ["/api/songs/by-slug", slug],
     queryFn: () => fetch(`/api/songs/by-slug/${slug}`).then((r) => r.json()),
     enabled: !!slug,
@@ -135,6 +136,7 @@ export default function SongDetail() {
   const isPlaying = isCurrentSong && playerIsPlaying;
   const displayTime = isCurrentSong ? currentTime : 0;
   const displayDuration = isCurrentSong ? duration : 0;
+  const recordingDuration = song?.durationSeconds ?? (videoDuration?.slug === slug ? videoDuration?.seconds : undefined);
   const displayVolume = isCurrentSong ? volume : 1;
   const displayLoading = isCurrentSong && audioLoading;
 
@@ -337,6 +339,10 @@ export default function SongDetail() {
         </div>
       </div>
 
+      {!!recordingDuration && (
+        <p className="text-sm text-muted-foreground">Duration {formatTime(recordingDuration)}</p>
+      )}
+
       {/* Audio player */}
       {song.audioUrl && (
         <div className="rounded-xl border border-border/40 bg-card p-4 space-y-3" data-testid="section-audio-player">
@@ -538,6 +544,10 @@ export default function SongDetail() {
             className="w-full aspect-video rounded-lg bg-black object-contain"
             onPlay={() => {
               if (playerIsPlaying) togglePlay();
+            }}
+            onLoadedMetadata={(event) => {
+              const seconds = event.currentTarget.duration;
+              if (Number.isFinite(seconds) && seconds > 0) setVideoDuration({ slug: song.slug, seconds });
             }}
             data-testid="video-song"
           />

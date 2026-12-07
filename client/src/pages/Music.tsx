@@ -49,6 +49,7 @@ import {
 } from "@/lib/offlineDb";
 
 const CUSTOM_LANG = "__custom__";
+type CatalogSong = Song & { durationSeconds?: number };
 
 const SongCard = memo(function SongCard({
   song,
@@ -58,7 +59,7 @@ const SongCard = memo(function SongCard({
   onPlay,
   purchaseLabels,
 }: {
-  song: Song;
+  song: CatalogSong;
   isFeatured?: boolean;
   isActive?: boolean;
   isPlaying?: boolean;
@@ -118,6 +119,7 @@ const SongCard = memo(function SongCard({
         )}
         <p className="text-xs text-muted-foreground truncate">
           {song.labelName} · {song.scriptureReference}
+          {!!song.durationSeconds && <> · {Math.floor(song.durationSeconds / 60)}:{String(song.durationSeconds % 60).padStart(2, "0")}</>}
         </p>
         {!!purchaseLabels?.length && <p className="mt-1 text-xs font-medium">{purchaseLabels.join(" · ")}</p>}
         {song.shortDescription && (
