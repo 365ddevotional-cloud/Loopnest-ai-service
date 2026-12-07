@@ -82,7 +82,7 @@ test("God Got Me and other catalog singles require their own verified payment", 
   }) });
   const result = await f.checkout("single:god-got-me");
   assert.equal(result.status, 200);
-  assert.equal(f.created[0].line_items[0].price_data.unit_amount, 89);
+  assert.equal(f.created[0].line_items[0].price_data.unit_amount, 50);
   assert.equal(f.created[0].line_items[0].price_data.product_data.name, "God Got Me");
   assert.equal((await f.post("download", { sessionId: "cs_test_1" })).status, 403);
   f.pay();
@@ -99,7 +99,7 @@ test("MP4 appears as its own purchase and requires verified payment before a bra
     videoDownloadStatus: "enabled",
   }) });
   assert.equal((await f.checkout("video:god-got-me")).status, 200);
-  assert.equal(f.created[0].line_items[0].price_data.unit_amount, 89);
+  assert.equal(f.created[0].line_items[0].price_data.unit_amount, 125);
   assert.equal(f.created[0].line_items[0].price_data.product_data.name, "God Got Me — Video (MP4)");
   assert.equal((await f.post("download", { sessionId: "cs_test_1" })).status, 403);
   f.pay();
@@ -409,5 +409,29 @@ test("Android readers can download an existing purchase but cannot start paid ch
   f.pay();
   assert.equal((await f.post("download", { sessionId: "cs_test_1" }).set("User-Agent", android)).status, 200);
   assert.equal((await f.checkout("heaven-reigns-original", "owner").set("User-Agent", android)).status, 200);
+  assert.equal(f.created.length, 1);
+});
+
+test("MP4 quotes distinguish standard, release-specific, and unconfigured regional video prices", async () => {
+  const f = fixture({
+    getSong: async (slug: string) => ({ slug, title: slug, isActive: true, audioUrl: archive, videoUrl: archive }),
+  });
+  const us = await request(f.app).get("/api/music-commerce/catalog?country=US");
+  assert.equal(us.body.singleSongOffer.cents, 50);
+  assert.equal(us.body.videoSongOffer.cents, 125);
+  assert.equal(us.body.products.find((p: any) => p.id === "video:heaven-reigns-original").cents, 164);
+  assert.equal((await f.checkout("video:heaven-reigns-original")).status, 200);
+  assert.equal(f.orders.get("cs_test_1")?.amountCents, 164);
+
+  const ng = await request(f.app).get("/api/music-commerce/catalog?country=NG");
+  assert.equal(ng.body.singleSongOffer.cents, 20000);
+  assert.equal(ng.body.videoSongOffer.cents, null);
+  assert.equal(ng.body.videoSongOffer.ready, false);
+  assert.equal((await f.post("checkout", {
+    productId: "video:heaven-reigns-original",
+    email: "fixture@example.test",
+    downloadPolicyAccepted: true,
+    selectedCountry: "NG",
+  })).status, 409);
   assert.equal(f.created.length, 1);
 });

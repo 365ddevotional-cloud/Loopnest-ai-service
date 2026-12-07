@@ -147,11 +147,20 @@ export function registerMusicCommerceRoutes(app: Express, services: MusicCommerc
         const songs = await Promise.all(product.slugs.map(services.getSong));
         const filesReady = songs.every(s => s?.isActive && s.audioUrl) &&
           (product.id !== heavenBundleId || validBundleArchive(archive));
-        const price = regionalMusicPrice(country, product.slugs.length, prices);
+        const price = regionalMusicPrice(country, product.slugs.length, prices, product);
         return { ...product, ...price, ready: price.ready && credentialsReady && storageReady && filesReady };
       }));
       const five = regionalMusicPrice(country, 5, prices), single = regionalMusicPrice(country, 1, prices);
-      res.json({ country, countryName: musicRegions[country].name, fiveSongOffer: { ...five, ready: five.ready && credentialsReady && storageReady }, singleSongOffer: { ...single, ready: single.ready && credentialsReady && storageReady }, currency: five.currency, mode: live ? "live" : key ? "test" : "unconfigured", products });
+      const video = regionalMusicPrice(country, 1, prices, getMusicProduct("video:standard"));
+      const fixedVideos = await Promise.all(musicProducts.filter(item => item.slugs.length === 1).map(async product => {
+        const videoProduct = getMusicProduct(`video:${product.id}`)!;
+        const song = await services.getSong(product.slugs[0]);
+        const price = regionalMusicPrice(country, 1, prices, videoProduct);
+        const filesReady = song?.isActive && song.videoDownloadStatus !== "disabled" && !!videoDownloadPath(song.videoUrl);
+        return { ...videoProduct, ...price, ready: price.ready && credentialsReady && storageReady && filesReady };
+      }));
+      products.push(...fixedVideos);
+      res.json({ country, countryName: musicRegions[country].name, fiveSongOffer: { ...five, ready: five.ready && credentialsReady && storageReady }, singleSongOffer: { ...single, ready: single.ready && credentialsReady && storageReady }, videoSongOffer: { ...video, ready: video.ready && credentialsReady && storageReady }, currency: five.currency, mode: live ? "live" : key ? "test" : "unconfigured", products });
     } catch (err) { respondError(res, err); }
   });
 
@@ -199,8 +208,8 @@ export function registerMusicCommerceRoutes(app: Express, services: MusicCommerc
       }
       const country = localCountry(req, req.body.selectedCountry);
       if (req.body.expectedCountry && req.body.expectedCountry !== country) return res.status(409).json({message: "Your location changed. Refresh to see your current local price before paying."});
-      const price = regionalMusicPrice(country, product.slugs.length, prices);
-      if (!price.ready) return res.status(409).json({ message: price.message });
+      const price = regionalMusicPrice(country, product.slugs.length, prices, product);
+      if (!price.ready || price.cents === null) return res.status(409).json({ message: price.message });
       const pending = orders.filter(o => o.productId === product.id && o.amountCents === price.cents && (o.currency ?? "USD") === price.currency && o.status === "pending" && o.downloadWindowHours === 2);
       // Reuse an open checkout to avoid duplicate sessions on mobile double-taps/retries.
       for (const order of pending.slice(0, 3)) {

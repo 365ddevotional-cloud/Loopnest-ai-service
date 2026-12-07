@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { standardMusicAudioCents, musicVideoPremiumCents } from "./music-products";
 
 // Store prices in minor currency units to avoid floating-point rounding.
 export const musicPricingSchema = z.object({
@@ -10,8 +11,8 @@ export const musicPricingSchema = z.object({
 
 export type MusicPricing = z.infer<typeof musicPricingSchema>;
 export const defaultMusicPricing: MusicPricing = {
-  usdAudioCents: 50,
-  usdVideoCents: 50,
+  usdAudioCents: standardMusicAudioCents,
+  usdVideoCents: standardMusicAudioCents + musicVideoPremiumCents,
   ngnAudioKobo: 20000,
   ngnVideoKobo: 20000,
 };
