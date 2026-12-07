@@ -133,6 +133,13 @@ function chooseVoice(englishVoices: SpeechSynthesisVoice[], language = 'en'): Sp
     if (saved) return saved;
   }
 
+  if (speechLanguage(language) === 'en-US') {
+    const preferredFemale = englishVoices.find(v =>
+      v.localService && /\b(?:female|ava|samantha|sonia|karen|moira|zira|victoria|allison|serena)\b/i.test(v.name)
+    );
+    if (preferredFemale) return preferredFemale;
+  }
+
   // Prefer the device's working default/local voice before optional network voices.
   const defaultVoice = englishVoices.find((v) => v.default);
   if (defaultVoice) return defaultVoice;
