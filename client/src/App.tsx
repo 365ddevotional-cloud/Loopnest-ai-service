@@ -204,6 +204,7 @@ const Router = memo(function Router() {
       {/* Smart gateway: members see ChurchHome, visitors see ChurchPublicHome */}
       <Route path="/church/:slug" component={ChurchGateway} />
       <Route path="/church" component={() => <Suspense fallback={<ChurchPageFallback />}><ChurchLanding /></Suspense>} />
+      <Route path="/today/translation"><SundaySchoolTranslation today /></Route>
       <Route path="/" component={Home} />
       <Route path="/archive" component={Archive} />
       {/* Keep the admin component identity stable across parent renders and upload notifications. */}
