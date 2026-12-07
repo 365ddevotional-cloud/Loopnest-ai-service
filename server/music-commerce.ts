@@ -3,8 +3,10 @@ import { regionalMusicPrice, musicRegions, readMusicPrices } from "./music-regio
 import { musicCountryFromRequest } from "./music-location";
 import type { Express, Request, Response, NextFunction } from "express";
 import Stripe from "stripe";
-import { createHash } from "crypto";
+import { createHash, randomUUID } from "crypto";
 import { getMusicProduct, musicProducts, heavenBundleId, fiveSongCollectionPriceCents } from "../shared/music-products";
+import { albumProductId, musicAlbumSchema, parseAlbumProductId, type AlbumFormat, type StoredMusicAlbum } from "../shared/music-albums";
+import type { musicAlbumStorage } from "./music-album-storage";
 import { getDownloadAccess } from "./download-access";
 
 export type MusicOrder = {
@@ -22,6 +24,8 @@ export type MusicCommerceServices = {
   getArchive: () => Promise<string | null>;
   setArchive: (path: string) => Promise<void>;
   signDownload: (path: string, title: string, extension: "mp3" | "mp4" | "zip", expiresInSeconds?: number) => Promise<string>;
+  albums?: typeof musicAlbumStorage;
+  verifyAlbumFile?: (path: string, format: AlbumFormat) => Promise<boolean>;
   recordDownloadLinks?: (req: Request, songs: any[], kind: "audio_download" | "video_download") => Promise<void>;
   requireAdmin: (req: Request, res: Response, next: NextFunction) => void;
   env?: Record<string, string | undefined>;
@@ -137,6 +141,74 @@ export function registerMusicCommerceRoutes(app: Express, services: MusicCommerc
     return services.signDownload(path, title, extension, seconds);
   };
 
+  const albumPrice = (album: StoredMusicAlbum, format: AlbumFormat, country: string) => {
+    const cents = album[format][country] ?? null;
+    return { cents, currency: musicRegions[country].currency,
+      ready: cents !== null && musicRegions[country].stripe,
+      message: cents === null ? "An album price is unavailable for your location." : undefined };
+  };
+  const albumFor = async (id: string, forCheckout: boolean) => {
+    const parsed = parseAlbumProductId(id);
+    if (!parsed || !services.albums) return null;
+    const album = await services.albums.get(parsed.revision, forCheckout);
+    if (!album || (forCheckout && (!album.published || !Object.keys(album[parsed.format]).length))) {
+      throw Object.assign(new Error("This album edition is unavailable."), { status: 409 });
+    }
+    const files = album.tracks.map(track => ({ title: track.title, path: parsed.format === "mp4" ? track.video : track.audio }));
+    if (files.some(file => !validBundleArchive(file.path))) throw Object.assign(new Error("This album edition is incomplete."), { status: 409 });
+    if (forCheckout && services.verifyAlbumFile) {
+      const ready = await Promise.all(files.map(file => services.verifyAlbumFile!(file.path!, parsed.format)));
+      if (ready.some(value => !value)) throw Object.assign(new Error("Some album files are temporarily unavailable."), { status: 409 });
+    }
+    return { album, files, format: parsed.format,
+      product: { id, title: `${album.title} — ${parsed.format.toUpperCase()} album`, slugs: album.slugs, cents: 0 } };
+  };
+  if (services.albums) {
+    const albums = services.albums;
+    app.get("/api/music-albums", async (_req, res) => {
+      try {
+        res.json((await albums.list()).filter(album => album.published).map(album => ({
+          slug: album.slug, title: album.title, description: album.description, cover: album.cover,
+          tracks: album.tracks.map(({ slug, title }) => ({ slug, title })),
+          editions: (["mp3", "mp4"] as const).filter(format => Object.keys(album[format]).length)
+            .map(format => ({ format, productId: albumProductId(album.revision, format) })),
+        })));
+      } catch (e) { respondError(res, e); }
+    });
+    app.get("/api/admin/music-albums", services.requireAdmin, async (_req, res) => {
+      try { res.json({ albums: await albums.list(), stats: await albums.stats() }); }
+      catch (e) { respondError(res, e); }
+    });
+    app.put("/api/admin/music-albums", services.requireAdmin, async (req, res) => {
+      const parsed = musicAlbumSchema.safeParse(req.body);
+      if (!parsed.success) return res.status(400).json({ message: parsed.error.issues[0]?.message ?? "Check album details." });
+      const album = parsed.data;
+      try {
+        const songs = await Promise.all(album.slugs.map(services.getSong));
+        if (songs.some(song => !song?.isActive)) return res.status(409).json({ message: "Choose active songs from the catalog." });
+        const tracks = songs.map((song, index) => ({
+          slug: album.slugs[index], title: song.title,
+          audio: validBundleArchive(song.audioUrl) ? song.audioUrl : null,
+          video: song.videoDownloadStatus !== "disabled" ? videoDownloadPath(song.videoUrl) : null,
+        }));
+        for (const format of ["mp3", "mp4"] as const) {
+          if (Object.keys(album[format]).some(country => !musicRegions[country]?.stripe)) {
+            return res.status(400).json({ message: "Choose regions with configured Stripe support." });
+          }
+          if (!album.published || !Object.keys(album[format]).length) continue;
+          const paths = tracks.map(track => format === "mp4" ? track.video : track.audio);
+          if (paths.some(path => !path) || !services.verifyAlbumFile ||
+              (await Promise.all(paths.map(path => services.verifyAlbumFile!(path!, format)))).some(ready => !ready)) {
+            return res.status(409).json({ message: `Every ${format.toUpperCase()} file must be available before publication.` });
+          }
+        }
+        const revision = randomUUID().replaceAll("-", "");
+        await albums.save({ ...album, revision, tracks });
+        res.json({ revision });
+      } catch (e) { respondError(res, e); }
+    });
+  }
+
   app.get("/api/music-commerce/catalog", async (req, res) => {
     res.setHeader("Cache-Control", "private, no-store, max-age=0");
     res.setHeader("Vary", "X-Forwarded-For");
@@ -160,6 +232,15 @@ export function registerMusicCommerceRoutes(app: Express, services: MusicCommerc
         return { ...videoProduct, ...price, ready: price.ready && credentialsReady && storageReady && filesReady };
       }));
       products.push(...fixedVideos);
+      for (const album of await services.albums?.list() ?? []) {
+        if (!album.published) continue;
+        for (const format of ["mp3", "mp4"] as const) {
+          if (!Object.keys(album[format]).length) continue;
+          const price = albumPrice(album, format, country);
+          products.push({ id: albumProductId(album.revision, format), title: `${album.title} — ${format.toUpperCase()} album`,
+            slugs: album.slugs, ...price, ready: price.ready && credentialsReady && storageReady });
+        }
+      }
       res.json({ country, countryName: musicRegions[country].name, fiveSongOffer: { ...five, ready: five.ready && credentialsReady && storageReady }, singleSongOffer: { ...single, ready: single.ready && credentialsReady && storageReady }, videoSongOffer: { ...video, ready: video.ready && credentialsReady && storageReady }, currency: five.currency, mode: live ? "live" : key ? "test" : "unconfigured", products });
     } catch (err) { respondError(res, err); }
   });
@@ -181,8 +262,14 @@ export function registerMusicCommerceRoutes(app: Express, services: MusicCommerc
       if (!getDownloadAccess(claims).lifetimeFreeDownloads && req.body.downloadPolicyAccepted !== true) {
         return res.status(400).json({ message: "Please confirm the two-hour download policy before paying." });
       }
-      const { product } = await materialFor(req.body.productId);
+      const edition = await albumFor(req.body.productId, true);
+      const { product } = edition ?? await materialFor(req.body.productId);
       if (getDownloadAccess(claims).lifetimeFreeDownloads) {
+        if (edition) {
+          const downloads = await Promise.all(edition.files.map(file => services.signDownload(file.path!, file.title, edition.format)
+            .then(url => ({ title: file.title, url }))));
+          return res.json({ downloads });
+        }
         const { songs } = await materialFor(product.id);
         if (product.id.startsWith("five:")) {
           const downloads = await Promise.all(songs.map(async s => ({ title: s.title, url: await services.signDownload(s.audioUrl, s.title, "mp3") })));
@@ -208,7 +295,7 @@ export function registerMusicCommerceRoutes(app: Express, services: MusicCommerc
       }
       const country = localCountry(req, req.body.selectedCountry);
       if (req.body.expectedCountry && req.body.expectedCountry !== country) return res.status(409).json({message: "Your location changed. Refresh to see your current local price before paying."});
-      const price = regionalMusicPrice(country, product.slugs.length, prices, product);
+      const price = edition ? albumPrice(edition.album, edition.format, country) : regionalMusicPrice(country, product.slugs.length, prices, product);
       if (!price.ready || price.cents === null) return res.status(409).json({ message: price.message });
       const pending = orders.filter(o => o.productId === product.id && o.amountCents === price.cents && (o.currency ?? "USD") === price.currency && o.status === "pending" && o.downloadWindowHours === 2);
       // Reuse an open checkout to avoid duplicate sessions on mobile double-taps/retries.
@@ -226,7 +313,7 @@ export function registerMusicCommerceRoutes(app: Express, services: MusicCommerc
         metadata: { app: "365-music-v1", uid: claims.uid, productId: product.id, country, download_window_hours: "2" },
         payment_intent_data: { metadata: { app: "365-music-v1", uid: claims.uid, productId: product.id, country, download_window_hours: "2" } },
         line_items: [{ quantity: 1, price_data: { currency: price.currency.toLowerCase(), unit_amount: price.cents,
-          product_data: { name: product.title, description: product.id.startsWith("video:") ? "One MP4 video. One-time purchase." : product.slugs.length === 5 ? "Five selected MP3 tracks. One-time purchase." : product.slugs.length === 3 ? "Original, Instrumental, and Remix MP3s in one ZIP. One-time purchase." : "One MP3 track. One-time purchase." } } }],
+          product_data: { name: product.title, description: edition ? `${edition.files.length} ${edition.format.toUpperCase()} tracks. One-time purchase.` : product.id.startsWith("video:") ? "One MP4 video. One-time purchase." : product.slugs.length === 5 ? "Five selected MP3 tracks. One-time purchase." : product.slugs.length === 3 ? "Original, Instrumental, and Remix MP3s in one ZIP. One-time purchase." : "One MP3 track. One-time purchase." } } }],
         success_url: `${base}/music/purchases?session_id={CHECKOUT_SESSION_ID}`,
         cancel_url: `${base}/music/purchases?cancelled=1`,
       }, { idempotencyKey: `365-music-${idempotencyKey}` });
@@ -242,7 +329,7 @@ export function registerMusicCommerceRoutes(app: Express, services: MusicCommerc
       const { uid } = await uidOf(req);
       const orders = await services.listOrders(uid);
       res.json(await Promise.all(orders.filter(order => !downloadExpired(order)).map(async order => {
-        const product = getMusicProduct(order.productId);
+        const product = (await albumFor(order.productId, false))?.product ?? getMusicProduct(order.productId);
         const title = product?.slugs.length === 1 && !musicProducts.some(p => p.id === order.productId)
           ? ((await services.getSong(product.slugs[0]))?.title ?? product.slugs[0]) + (order.productId.startsWith("video:") ? " — Video (MP4)" : "")
           : product?.title ?? "Music purchase";
@@ -272,6 +359,13 @@ export function registerMusicCommerceRoutes(app: Express, services: MusicCommerc
       if (downloadExpired(order)) requireDownloadWindow(order);
       const paidOrder = await confirm(order); // Re-check refunds/disputes before issuing download URLs.
       requireDownloadWindow(paidOrder);
+      const edition = await albumFor(order.productId, false);
+      if (edition) {
+        const downloads = await Promise.all(edition.files.map(file => signedDownload(paidOrder, file.path!, file.title, edition.format)
+          .then(url => ({ title: file.title, url }))));
+        await services.albums?.recordDownload(order.sessionId);
+        return res.json({ downloads, downloadExpiresAt: paidOrder.downloadExpiresAt ?? null });
+      }
       const { product, songs } = await materialFor(order.productId);
       if (product.id.startsWith("five:")) {
         const downloads = await Promise.all(songs.map(async s => ({ title: s.title, url: await signedDownload(paidOrder, s.audioUrl, s.title, "mp3") })));

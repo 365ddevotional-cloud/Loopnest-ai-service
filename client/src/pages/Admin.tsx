@@ -1,3 +1,4 @@
+import MusicAlbumAdmin from "@/components/MusicAlbumAdmin";
 import { FeedbackAdmin } from "@/components/FeedbackAdmin";
 import { ContentTranslationReview } from "@/components/ContentTranslationReview";
 import MinistryShopAdmin from "@/components/MinistryShopAdmin";
@@ -3888,6 +3889,7 @@ function SongsAdmin() {
         </CardContent>
       </Card>
       <MusicPricingAdmin />
+      <MusicAlbumAdmin songs={songs ?? []} />
       {/* Batch Upload Panel */}
       {batchMode && (
         <Card className="border-primary/10 shadow-lg shadow-primary/5">

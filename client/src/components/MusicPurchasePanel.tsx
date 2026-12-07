@@ -100,6 +100,7 @@ export default function MusicPurchasePanel({ productId, songTitle }: { productId
     },
   });
   const freeAccess = access?.lifetimeFreeDownloads === true;
+  const album = productId.startsWith("album:");
   const five = productId.startsWith("five:");
   const video = productId.startsWith("video:");
   const catalogProduct = catalog?.products.find(p => p.id === productId);
@@ -167,8 +168,8 @@ export default function MusicPurchasePanel({ productId, songTitle }: { productId
   </div>;
   return <section className="rounded-xl border border-primary/20 bg-primary/5 p-4 space-y-3" data-testid={`purchase-${productId}`}>
     {catalog && <p className="text-sm text-muted-foreground">Local price for {catalog.countryName}</p>}
-    <h3 className="font-semibold">{five ? "Download your five songs" : productId === "heaven-reigns-bundle" ? "Download all three tracks" : video ? `Download ${songTitle ?? "this song"} video (MP4)` : `Download ${songTitle ?? product?.title ?? "this track"}`} — {priceLabel}</h3>
-    <p className="text-sm text-muted-foreground">{five ? "Five distinct tracks of your choice, including tracks from bundles." : productId === "heaven-reigns-bundle" ? "Original, Instrumental, and Remix MP3s in one ZIP." : video ? "One MP4 video." : "One MP3 track."} One-time purchase{catalog ? ` in ${catalog.currency}` : ""}. No subscription.</p>
+    <h3 className="font-semibold">{album ? product?.title ?? "Music album" : five ? "Download your five songs" : productId === "heaven-reigns-bundle" ? "Download all three tracks" : video ? `Download ${songTitle ?? "this song"} video (MP4)` : `Download ${songTitle ?? product?.title ?? "this track"}`} — {priceLabel}</h3>
+    <p className="text-sm text-muted-foreground">{album ? `${product?.slugs.length ?? ""} tracks in the selected format.` : five ? "Five distinct tracks of your choice, including tracks from bundles." : productId === "heaven-reigns-bundle" ? "Original, Instrumental, and Remix MP3s in one ZIP." : video ? "One MP4 video." : "One MP3 track."} One-time purchase{catalog ? ` in ${catalog.currency}` : ""}. No subscription.</p>
     {user ? <div className="space-y-2">
       <label htmlFor={emailInputId} className="block text-sm font-semibold">Confirm your account email</label>
       <input id={emailInputId} type="email" autoComplete="email" required value={confirmedEmail} onChange={e => setConfirmedEmail(e.target.value)} className="w-full rounded-md border bg-background p-3 text-foreground" />
@@ -185,7 +186,7 @@ export default function MusicPurchasePanel({ productId, songTitle }: { productId
     {freeAccess && <p className="text-sm">Your verified account has lifetime free download access.</p>}
     <div className="flex flex-wrap items-center gap-3">
       <Button disabled={loading || busy || (!product?.ready && !freeAccess) || (!!user && emailVerified && !freeAccess && !policyAccepted)} onClick={buy} data-testid={`buy-${productId}`}>
-        {busy ? "Preparing…" : !user ? "Sign In to Buy" : !emailVerified ? "Verify Email Before Buying" : freeAccess ? "Download Free" : `Buy ${five ? "Five Songs" : productId === "heaven-reigns-bundle" ? "Bundle" : video ? "MP4" : "Track"} — ${priceLabel}`}
+        {busy ? "Preparing…" : !user ? "Sign In to Buy" : !emailVerified ? "Verify Email Before Buying" : freeAccess ? "Download Free" : `Buy ${album ? "Album" : five ? "Five Songs" : productId === "heaven-reigns-bundle" ? "Bundle" : video ? "MP4" : "Track"} — ${priceLabel}`}
       </Button>
       <Link href="/music/purchases" className="text-sm underline">My Music Purchases</Link>
     </div>

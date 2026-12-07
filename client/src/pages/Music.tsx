@@ -1,3 +1,4 @@
+import MusicAlbums from "@/components/MusicAlbums";
 import { ChristmasInstrumentalLink } from "@/components/ChristmasInstrumentalLink";
 import { musicEdition, recordingGroups } from "@shared/song-editions";
 import { RecordingLanguages } from "@/components/RecordingLanguages";
@@ -352,6 +353,7 @@ export default function Music() {
       </div>
 
       {isAndroidReader() ? <Link href="/music/purchases" className="text-sm underline">My Music Purchases</Link> : <FiveSongCollection />}
+      <MusicAlbums />
 
       {/* Continue Listening */}
       {continueListening.length > 0 && (

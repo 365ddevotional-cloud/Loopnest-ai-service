@@ -435,3 +435,36 @@ test("MP4 quotes distinguish standard, release-specific, and unconfigured region
   })).status, 409);
   assert.equal(f.created.length, 1);
 });
+
+test("album orders keep their 12-track revision and edition after unpublication", async () => {
+  const revision = "0".repeat(32);
+  const tracks = Array.from({ length: 12 }, (_, index) => ({
+    slug: `track-${index}`, title: `Track ${index}`, audio: archive, video: archive,
+  }));
+  const album = { slug: "fixture-album", revision, title: "Fixture Album", description: "Fixture", cover: archive,
+    slugs: tracks.map(track => track.slug), tracks, mp3: { US: 550 }, mp4: { US: 1025 }, published: true };
+  let current = true;
+  const downloads: string[] = [];
+  const f = fixture({
+    albums: {
+      list: async () => current ? [album] : [],
+      get: async (id: string, currentOnly: boolean) => id === revision && (!currentOnly || current) ? album : undefined,
+      recordDownload: async (sessionId: string) => { downloads.push(sessionId); },
+    },
+    verifyAlbumFile: async () => true,
+  });
+  const audio = `album:mp3:${revision}`, video = `album:mp4:${revision}`;
+  assert.equal((await f.checkout(audio)).status, 200);
+  assert.equal((await f.checkout(video)).status, 200);
+  assert.equal(f.orders.get("cs_test_1")?.amountCents, 550);
+  assert.equal(f.orders.get("cs_test_2")?.amountCents, 1025);
+  assert.equal((await f.post("download", { sessionId: "cs_test_1" })).status, 403);
+  f.pay(); f.pay("cs_test_2");
+  current = false;
+  assert.equal((await f.checkout(audio)).status, 409);
+  assert.equal((await f.post("download", { sessionId: "cs_test_1" }, "other-buyer")).status, 404);
+  assert.equal((await f.post("download", { sessionId: "cs_test_1" })).body.downloads.length, 12);
+  assert.equal((await f.post("download", { sessionId: "cs_test_2" })).body.downloads.length, 12);
+  assert.deepEqual(f.signed.map(call => call[2]), [...Array(12).fill("mp3"), ...Array(12).fill("mp4")]);
+  assert.deepEqual(downloads, ["cs_test_1", "cs_test_2"]);
+});
