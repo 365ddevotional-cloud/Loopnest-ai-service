@@ -263,7 +263,14 @@ export function registerMusicCommerceRoutes(app: Express, services: MusicCommerc
         return res.status(400).json({ message: "Please confirm the two-hour download policy before paying." });
       }
       const edition = await albumFor(req.body.productId, true);
-      const { product } = edition ?? await materialFor(req.body.productId);
+      const material = edition ? null : await materialFor(req.body.productId);
+      const product = edition?.product ?? material!.product;
+      if (material && product.id.startsWith("video:") && services.verifyAlbumFile) {
+        const path = videoDownloadPath(material.songs[0].videoUrl);
+        if (!path || !await services.verifyAlbumFile(path, "mp4")) {
+          return res.status(409).json({ message: "This MP4 file is temporarily unavailable." });
+        }
+      }
       if (getDownloadAccess(claims).lifetimeFreeDownloads) {
         if (edition) {
           const downloads = await Promise.all(edition.files.map(file => services.signDownload(file.path!, file.title, edition.format)

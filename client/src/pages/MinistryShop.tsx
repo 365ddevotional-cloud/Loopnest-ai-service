@@ -568,6 +568,7 @@ function ShopCatalog() {
             <ShoppingBag size={17} className="shrink-0 text-orange-300" aria-hidden="true" /> 365 Ministry Shop
           </h1>
 
+          {!isAndroidReader() && <Link href="/music#music-albums" className="inline-flex min-h-9 items-center rounded-md px-1.5 text-xs font-semibold text-white underline decoration-white/40 underline-offset-4 hover:bg-white/10 sm:text-sm">Music albums and singles</Link>}
           <Link href="/shop/purchases" className="inline-flex min-h-9 items-center rounded-md px-1.5 text-xs font-semibold text-white underline decoration-white/40 underline-offset-4 hover:bg-white/10 sm:text-sm">{tx("Shop purchases")}</Link>
         </div>
         {prices && !Object.values(prices.products).some(price => price.ready) && (
