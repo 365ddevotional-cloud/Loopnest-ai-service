@@ -215,6 +215,8 @@ export async function registerRoutes(
   readingPreparation.start();
   startNaturalDevotionalNarration({
     store: privateRecordingStore(),
+    translations: preparationSources.store,
+    onTranslationReady: (source, language) => contentPreparation.invalidate("devotional", source, language),
     today: getTodayDateString,
     read: date => storage.getDevotionalByDate(date),
     translate: applyTranslation,

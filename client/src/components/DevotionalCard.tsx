@@ -66,10 +66,10 @@ export function DevotionalCard({ devotional, showNotes = false, today = false, h
   const audio = useAudioReader();
   const { t,lang } = useI18n();
   const track = useListeningStats("devotional", devotional.id);
-  const demandListen=today && ['yo','ha','ig','pcm'].includes(lang);
   const contentLanguage = (devotional as DevotionalResponse & {_translatedTo?:string})._translatedTo || 'en';
   const readingLanguageLabel = READING_LANGUAGES.find(({code}) => code === contentLanguage)?.label ?? contentLanguage;
   const savedRecording=useSavedDevotionalRecording(devotional,contentLanguage);
+  const demandListen=today && ['yo','ha','ig','pcm'].includes(lang) && (contentLanguage !== lang || !savedRecording.data?.available);
   const recordingRef=useRef<HTMLAudioElement>(null);
   const preparedRef=useRef<HTMLAudioElement>(null);
   const [recordingError,setRecordingError]=useState(false);
@@ -98,7 +98,7 @@ export function DevotionalCard({ devotional, showNotes = false, today = false, h
   );
 
   const scriptureEdition=(devotional as any)._scriptureTranslation;
-  const preparedScripture=!!(devotional as any)._preparationSourceHash;
+  const preparedScripture=!!(devotional as any)._preparationSourceHash && !(devotional as any)._originalScripture;
   const scriptureText=preparedScripture?devotional.scriptureText:selectedScriptureText;
   const isLoading=!preparedScripture&&scriptureLoading;
 
@@ -188,12 +188,12 @@ export function DevotionalCard({ devotional, showNotes = false, today = false, h
             {demandListen ? <TodayLanguageListen toolbar onStarted={()=>track(lang)} key={devotional.id+lang} source={devotional} language={lang} onPlay={()=>audio.stop()}/> : <Button
               size="sm"
               onClick={() => {
-                if(preparedRef.current){audio.stop();void preparedRef.current.play().catch(()=>setRecordingError(true));return;}
                 if(savedRecording.data?.available && recordingRef.current) {
                   audio.stop(); setRecordingError(false);
                   void recordingRef.current.play().catch(()=>setRecordingError(true));
                   return;
                 }
+                if(preparedRef.current){audio.stop();void preparedRef.current.play().catch(()=>setRecordingError(true));return;}
                 const listenText = contentLanguage !== "en" ? [
                   devotional.title, stripRedLetterMarkers(scriptureText), message,
                   ...devotional.prayerPoints, ...faithItems, ...quoteItems, ...propheticItems,
@@ -255,10 +255,10 @@ export function DevotionalCard({ devotional, showNotes = false, today = false, h
             </Button>
           </div>
           {!savedRecording.data?.available && <ReadingAudioAvailability requested={lang} available={contentLanguage} />}
-          {!demandListen && <PreparedAudioPlayer ref={preparedRef} kind="devotional" onPlaying={()=>track(contentLanguage)} source={devotional} language={contentLanguage} onPlay={()=>audio.stop()}/>}
+          {!demandListen && <PreparedAudioPlayer ref={preparedRef} kind="devotional" onPlaying={()=>track(contentLanguage)} source={devotional} language={contentLanguage} onPlay={()=>{recordingRef.current?.pause();audio.stop();}}/>}
           {savedRecording.data?.available && <audio key={savedRecording.data.audioPath} ref={recordingRef} controls preload="none"
             onPlaying={()=>track(contentLanguage)} src={savedRecording.data.audioPath} className="mb-4 w-full" data-testid="saved-devotional-audio"
-            onLoadedMetadata={e=>{e.currentTarget.playbackRate=contentLanguage==='ha'?.85:.92;}} onPlay={()=>{audio.stop();setRecordingError(false);}} onError={()=>setRecordingError(true)} />}
+            onLoadedMetadata={e=>{e.currentTarget.playbackRate=contentLanguage==='ha'?.85:.92;}} onPlay={()=>{audio.stop();preparedRef.current?.pause();setRecordingError(false);}} onError={()=>setRecordingError(true)} />}
           {recordingError && <p role="alert" className="mb-4 text-sm">{t('ui_audioDidNotStart')}</p>}
           {(audio.error || recordingError) && contentLanguage !== 'en' && <div className="mb-4 space-y-2" data-testid="devotional-english-audio-fallback">
             <Button size="sm" variant="outline" disabled={!englishAudio.data} onClick={() => {
