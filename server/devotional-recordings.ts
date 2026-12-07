@@ -6,7 +6,7 @@ import {z} from 'zod';
 import {GoogleNarrationError,googleVoiceConfig,createGoogleDevotionalNarrator,googleRecordingLanguages,reserveGoogleRecording,googleGenerationId,isPcmWave,type GenerationLedgerStore} from './devotional-google-voice';
 import {devotionalRecordingScript, devotionalRecordingSnapshot, type RecordingText} from '../shared/devotional-recording';
 
-const langInput = z.enum(['en','es','fr','yo','pcm','ha','ig']);
+const langInput = z.enum(['en','es','fr','yo','pcm','ha','ig','hi','he','ar','zh','ko']);
 const hashInput = z.string().regex(/^[a-f0-9]{64}$/);
 const manifestInput = z.object({audioHash:hashInput, key:z.string(), bytes:z.number().int().positive(), published:z.boolean(),format:z.enum(['mp3','wav']).optional(),provider:z.literal('google-sola').optional(),reviewMethod:z.enum(['owner-authorized-automated-review','owner-listened']).optional()});
 export type RecordingManifest = z.infer<typeof manifestInput>;

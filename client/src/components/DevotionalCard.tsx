@@ -69,32 +69,13 @@ export function DevotionalCard({ devotional, showNotes = false, today = false, h
   const demandListen=today && ['yo','ha','ig','pcm'].includes(lang);
   const contentLanguage = (devotional as DevotionalResponse & {_translatedTo?:string})._translatedTo || 'en';
   const readingLanguageLabel = READING_LANGUAGES.find(({code}) => code === contentLanguage)?.label ?? contentLanguage;
-  const standardAudio = contentLanguage === "en" || contentLanguage === "hi";
-  const [showStandardAudio, setShowStandardAudio] = useState(false);
-  const standardAudioRef = useRef<HTMLAudioElement>(null);
-  const spokenLanguage = useRef(contentLanguage);
   const savedRecording=useSavedDevotionalRecording(devotional,contentLanguage);
   const recordingRef=useRef<HTMLAudioElement>(null);
   const preparedRef=useRef<HTMLAudioElement>(null);
   const [recordingError,setRecordingError]=useState(false);
 
-  function playStandardAudio(language: string) {
-    const player = standardAudioRef.current;
-    if (!player) return;
-    audio.stop();
-    preparedRef.current?.pause();
-    recordingRef.current?.pause();
-    const path = language === contentLanguage && savedRecording.data?.available
-      ? savedRecording.data.audioPath : undefined;
-    const url = path ?? `/api/devotional-read-aloud/${devotional.id}/${language}`;
-    if (player.getAttribute("src") !== url || player.error) player.src = url;
-    spokenLanguage.current = language;
-    setShowStandardAudio(true);
-    setRecordingError(false);
-    void player.play().catch(() => setRecordingError(true));
-  }
-  useEffect(()=>{setRecordingError(false);setShowStandardAudio(false);},[devotional.id,devotional.content,contentLanguage]);
-  useEffect(()=>{if(audio.isSpeaking){recordingRef.current?.pause();preparedRef.current?.pause();standardAudioRef.current?.pause();}},[audio.isSpeaking]);
+  useEffect(()=>{setRecordingError(false);},[devotional.id,devotional.content,contentLanguage]);
+  useEffect(()=>{if(audio.isSpeaking){recordingRef.current?.pause();preparedRef.current?.pause();}},[audio.isSpeaking]);
   useEffect(()=>{const player=recordingRef.current;return()=>{player?.pause();};},[savedRecording.data?.audioPath]);
   // Preload the existing English text so fallback speech still starts inside a
   // fresh tap on iPhone. This endpoint only reads saved content; it generates none.
@@ -207,10 +188,6 @@ export function DevotionalCard({ devotional, showNotes = false, today = false, h
             {demandListen ? <TodayLanguageListen toolbar onStarted={()=>track(lang)} key={devotional.id+lang} source={devotional} language={lang} onPlay={()=>audio.stop()}/> : <Button
               size="sm"
               onClick={() => {
-                if (standardAudioRef.current) {
-                  playStandardAudio(contentLanguage);
-                  return;
-                }
                 if(preparedRef.current){audio.stop();void preparedRef.current.play().catch(()=>setRecordingError(true));return;}
                 if(savedRecording.data?.available && recordingRef.current) {
                   audio.stop(); setRecordingError(false);
@@ -277,31 +254,14 @@ export function DevotionalCard({ devotional, showNotes = false, today = false, h
               <span className="hidden sm:inline">{resolvedTheme === "dark" ? t("lightMode") : t("darkMode")}</span>
             </Button>
           </div>
-          {(!standardAudio || lang !== contentLanguage) && <ReadingAudioAvailability requested={lang} available={contentLanguage} />}
-          {standardAudio && !demandListen && <audio
-            key={`${devotional.id}:${contentLanguage}`}
-            ref={standardAudioRef}
-            preload="none"
-            controls
-            hidden={!showStandardAudio}
-            data-testid="devotional-media-read-aloud"
-            className="mb-4 w-full"
-            aria-label="Devotional Read Aloud"
-            onPlaying={() => track(spokenLanguage.current)}
-            onPlay={() => { audio.stop(); setRecordingError(false); }}
-            onError={() => { if (showStandardAudio) setRecordingError(true); }}
-          />}
-          {!demandListen && !standardAudio && <PreparedAudioPlayer ref={preparedRef} kind="devotional" onPlaying={()=>track(contentLanguage)} source={devotional} language={contentLanguage} onPlay={()=>audio.stop()}/>}
-          {!standardAudio && savedRecording.data?.available && <audio key={savedRecording.data.audioPath} ref={recordingRef} controls preload="none"
+          {!savedRecording.data?.available && <ReadingAudioAvailability requested={lang} available={contentLanguage} />}
+          {!demandListen && <PreparedAudioPlayer ref={preparedRef} kind="devotional" onPlaying={()=>track(contentLanguage)} source={devotional} language={contentLanguage} onPlay={()=>audio.stop()}/>}
+          {savedRecording.data?.available && <audio key={savedRecording.data.audioPath} ref={recordingRef} controls preload="none"
             onPlaying={()=>track(contentLanguage)} src={savedRecording.data.audioPath} className="mb-4 w-full" data-testid="saved-devotional-audio"
             onLoadedMetadata={e=>{e.currentTarget.playbackRate=contentLanguage==='ha'?.85:.92;}} onPlay={()=>{audio.stop();setRecordingError(false);}} onError={()=>setRecordingError(true)} />}
           {recordingError && <p role="alert" className="mb-4 text-sm">{t('ui_audioDidNotStart')}</p>}
           {(audio.error || recordingError) && contentLanguage !== 'en' && <div className="mb-4 space-y-2" data-testid="devotional-english-audio-fallback">
-            <Button size="sm" variant="outline" disabled={!standardAudio && !englishAudio.data} onClick={() => {
-              if (standardAudioRef.current) {
-                playStandardAudio("en");
-                return;
-              }
+            <Button size="sm" variant="outline" disabled={!englishAudio.data} onClick={() => {
               const original = englishAudio.data;
               if (!original) return;
               recordingRef.current?.pause(); setRecordingError(false);
