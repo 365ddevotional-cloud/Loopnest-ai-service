@@ -1,3 +1,4 @@
+import { useChristmasBackground } from "@/hooks/useChristmasBackground";
 import { christmasInstrumentals } from "@/lib/christmas-instrumentals";
 import { productEdition, recordingTitle, recordingGroups } from "@shared/song-editions";
 import { RecordingLanguages } from "@/components/RecordingLanguages";
@@ -12,7 +13,7 @@ import { songLanguageCategories } from "@shared/song-languages";
 import { createContext, useContext, useEffect, useState } from "react";
 import { Link, useRoute } from "wouter";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { BookOpen, Eye, Headphones, Music2, Search, ShoppingBag, Sparkles } from "lucide-react";
+import { Bell, BookOpen, Eye, Headphones, Music2, Search, ShoppingBag, Sparkles, TreePine } from "lucide-react";
 import { Helmet } from "react-helmet-async";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -561,7 +562,19 @@ function ShopCatalog() {
         <meta name="description" content="Browse books, worship music and digital resources from 365 Daily Devotional." />
       </Helmet>
 
-      <header className="rounded-xl bg-gradient-to-br from-slate-950 to-teal-950 px-4 py-3 text-white sm:px-5 sm:py-4">
+      <header className={`rounded-xl px-4 py-3 text-white sm:px-5 sm:py-4 ${christmas
+        ? "relative mt-4 border border-[#17603d] bg-[#103b2a] pt-7 sm:pt-7"
+        : "bg-gradient-to-br from-slate-950 to-teal-950"}`}>
+        {christmas && <div aria-hidden="true" className="pointer-events-none absolute -top-5 left-1/2 flex -translate-x-1/2 items-center gap-1 rounded-full border border-[#e2b95e] bg-[#fff2c9] px-2 py-0.5" data-testid="shop-christmas-decoration">
+          <span className="mt-1 size-2 rounded-full bg-[#b4233b]" />
+          <span className="relative">
+            <TreePine className="size-7 fill-[#17603d] text-[#17603d]" />
+            <span className="absolute left-[9px] top-[13px] size-1 rounded-full bg-[#e84354]" />
+            <span className="absolute left-[16px] top-[17px] size-1 rounded-full bg-[#e84354]" />
+          </span>
+          <span className="mt-1 size-2 rounded-full bg-[#b4233b]" />
+          <Bell className="ml-0.5 size-4 fill-[#17603d] text-[#17603d]" />
+        </div>}
         <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
           <Link href="/shop/sOkZu" className="inline-flex w-full justify-center sm:w-auto min-h-10 items-center gap-2 rounded-lg bg-amber-300 px-3 text-sm font-bold text-slate-950 hover:bg-amber-200"><Sparkles size={16} aria-hidden="true" />{tx("SpiritTone Gold membership")}</Link>
           <h1 className="flex items-center gap-2 font-sans text-lg font-bold tracking-tight text-white sm:text-2xl">
@@ -583,7 +596,7 @@ function ShopCatalog() {
               <h2 id="shop-romans-series" className="font-serif text-lg font-bold">{romansSeriesTitle}</h2>
               <p className="text-sm text-muted-foreground">Moses Afolabi · Romans 1–16</p>
             </div>
-            <Button asChild size="sm"><Link href={romansSeriesPath}>{tx("Browse the five-volume series")}</Link></Button>
+            <Button asChild size="sm" className={christmas ? "bg-[#a51f32] text-white hover:bg-[#8f1928]" : undefined}><Link href={romansSeriesPath}>{tx("Browse the five-volume series")}</Link></Button>
           </section>
         )}
 
@@ -598,7 +611,7 @@ function ShopCatalog() {
         </div>
         <div className="my-2 flex flex-wrap items-center gap-1.5" aria-label={tx("Product categories")}>
           {filters.map(value => (
-            <Button type="button" key={value} size="sm" className="px-2.5 text-xs sm:text-sm" variant={filter === value ? "default" : "outline"} aria-pressed={filter === value} onClick={() => { setFilter(value); setTopic(""); }}>
+            <Button type="button" key={value} size="sm" className={`px-2.5 text-xs sm:text-sm ${christmas && filter === value ? "bg-[#17603d] text-white hover:bg-[#134e33]" : ""}`} variant={filter === value ? "default" : "outline"} aria-pressed={filter === value} onClick={() => { setFilter(value); setTopic(""); }}>
               {value === "Book" ? tx("Books") : tx(value)}
             </Button>
           ))}
@@ -691,6 +704,7 @@ function ShopCatalog() {
 }
 
 export default function MinistryShop() {
+  const christmas = Boolean(useChristmasBackground().className);
   useI18n();
   const catalog = useQuery<CatalogProduct[]>({ queryKey: ["/api/ministry-shop/catalog"], staleTime: 30000 });
   const [purchases] = useRoute("/shop/purchases");
