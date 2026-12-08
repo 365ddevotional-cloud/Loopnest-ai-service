@@ -12,6 +12,7 @@ import { ShopFeature } from "@/components/ShopFeature";
 import { featureTileClass } from "@/components/homeFeatureTile";
 import { useChristmasBackground } from "@/hooks/useChristmasBackground";
 import { translateAppText as tx } from "@/utils/i18n";
+import { BibleCardAnnouncement } from "@/components/BibleCardAnnouncement";
 import { useI18n } from "@/hooks/useI18n";
 
 export default function Home() {
@@ -87,6 +88,7 @@ export default function Home() {
             <span className="text-[10px] font-bold leading-tight sm:text-xs">Read in your language.</span>
         </Link>
       </div>
+      <BibleCardAnnouncement seasonal={!!christmasBackground} />
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
         {continuation && <Link href={continuation.href} className="py-2 font-semibold text-primary underline" data-testid="continue-reading">
           Continue Reading · {continuation.label}

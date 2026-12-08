@@ -33,6 +33,7 @@ import {
   removeNote,
 } from "@/lib/bible-storage";
 import { getBookById } from "@/lib/bible-data";
+import { getChristmasBackground } from "@/hooks/useChristmasBackground";
 import { VerseCardDialog } from "@/components/VerseCardDialog";
 
 interface BibleVerseActionsProps {
@@ -313,7 +314,10 @@ export function BibleVerseActions({
                   ) : (
                     <Icon className="h-4 w-4" />
                   )}
-                  {label}
+                  <span className="flex-1 text-left">{label}</span>
+                  {shareOpen && id !== "text" && getChristmasBackground() && (
+                    <span className="rounded bg-primary/10 px-1 text-[10px] font-semibold text-primary">New</span>
+                  )}
                 </Button>
               ))}
             </div>

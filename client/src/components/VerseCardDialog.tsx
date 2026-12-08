@@ -16,16 +16,18 @@ interface Props {
   verseText: string;
   reference: string;
   translation: string;
+  initialTheme?: string;
+  initialTitle?: CardTitle;
   onClose: () => void;
 }
 
-export function VerseCardDialog({ mode, verseText, reference, translation, onClose }: Props) {
+export function VerseCardDialog({ mode, verseText, reference, translation, initialTheme = "sunrise", initialTitle = "", onClose }: Props) {
   const { toast } = useToast();
   const greeting = mode === "card";
-  const [theme, setTheme] = useState("sunrise");
+  const [theme, setTheme] = useState(initialTheme);
   const [photo, setPhoto] = useState<File>();
   const [fileError, setFileError] = useState("");
-  const [title, setTitle] = useState<CardTitle>("");
+  const [title, setTitle] = useState<CardTitle>(initialTitle);
   const [recipientName, setRecipientName] = useState("");
   const [senderName, setSenderName] = useState("");
   const [fontSize, setFontSize] = useState(62);
