@@ -5,7 +5,6 @@ export type CardTheme = VerseCardTheme;
 export type CardTitle = "" | "Be Encouraged" | "God's Word for You" | "Daily Promise" | "Merry Christmas" | "Happy Birthday" | "Congratulations";
 export interface ShareCardOptions extends VerseCardArtworkOptions {
   theme: CardTheme;
-  title?: CardTitle;
 }
 
 export function generateGreetingCard(options: ShareCardOptions) {

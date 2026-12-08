@@ -1,3 +1,7 @@
+import { useQuery } from "@tanstack/react-query";
+import { useI18n } from "@/hooks/useI18n";
+import { READING_LANGUAGES, type AppLanguage } from "@/utils/i18n";
+import { CARD_TITLES, CARD_LABELS, CHRISTMAS_CARD_VERSES } from "@/share/cardLanguages";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link2, Download, Loader2, Share2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -11,7 +15,7 @@ import { BIBLE_STORY_COLLECTIONS, VERSE_CARD_COLLECTIONS, type CardTheme } from 
 
 const layerLabels: Record<CardLayer, string> = { panel: "Text background", writeup: "Verse text", recipient: "Recipient name", sender: "Sender name" };
 
-const titles: CardTitle[] = ["", "Be Encouraged", "God's Word for You", "Daily Promise", "Happy Birthday", "Congratulations", "Merry Christmas"];
+const titles = CARD_TITLES;
 
 interface Props {
   mode: "image" | "card";
@@ -25,6 +29,27 @@ interface Props {
 
 export function VerseCardDialog({ mode, verseText, reference, translation, initialTheme = "sunrise", initialTitle = "", onClose }: Props) {
   const { toast } = useToast();
+  const { lang } = useI18n();
+  const [language, setLanguage] = useState<AppLanguage>(lang);
+  const labels = CARD_LABELS[language];
+  const seasonalVerse = language !== "en" && reference === "Luke 2:11" ? CHRISTMAS_CARD_VERSES[language] : undefined;
+  const translated = useQuery({
+    queryKey: ["bible-card-translation", language, reference, verseText],
+    enabled: language !== "en" && !seasonalVerse,
+    retry: false,
+    staleTime: Infinity,
+    queryFn: async ({ signal }): Promise<{ verse: string; edition?: string; attribution?: string }> => {
+      const response = await fetch("/api/bible/cards/translation", {
+        method: "POST", signal, headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reference, verse: verseText, language }),
+      });
+      if (!response.ok) throw new Error("Verse translation unavailable.");
+      return response.json();
+    },
+  });
+  const cardVerse = language === "en" ? verseText : seasonalVerse ?? translated.data?.verse;
+  const cardEdition = language === "en" ? translation
+    : translated.data?.edition ?? `${READING_LANGUAGES.find(item => item.code === language)?.label} · ${seasonalVerse ? "Card translation" : "AI translation"}`;
   const greeting = mode === "card";
   const [theme, setTheme] = useState(initialTheme);
   const [photo, setPhoto] = useState<File>();
@@ -49,15 +74,19 @@ export function VerseCardDialog({ mode, verseText, reference, translation, initi
   const [dragPoint, setDragPoint] = useState<CardPoint>();
   const drag = useRef<{ pointer: number; start: CardPoint; origin: CardPoint; width: number; height: number }>();
   const options = useMemo(() => ({
-    verseText, reference, translation, theme, photo, title, fontSize, isBold, isItalic, textColor, textOutline,
+    verseText: cardVerse ?? "", reference, translation: cardEdition, theme, photo,
+    title: title ? labels[titles.indexOf(title) - 1] : "", fontSize, isBold, isItalic, textColor, textOutline,
+    recipientLabel: labels[6], senderLabel: labels[7], attribution: translated.data?.attribution,
+    direction: language === "ar" || language === "he" ? "rtl" as const : "ltr" as const,
     recipientName: recipientName.trim(), senderName: senderName.trim(),
     recipientPosition, senderPosition, panelColor, panelOpacity: panelOpacity / 100,
     layoutPositions, panelScale: panelScale / 100, writeupScale: writeupScale / 100,
-  }), [verseText, reference, translation, theme, photo, title, fontSize, isBold, isItalic, textColor, textOutline, recipientName, senderName, recipientPosition, senderPosition, panelColor, panelOpacity, layoutPositions, panelScale, writeupScale]);
+  }), [cardVerse, reference, cardEdition, labels, language, translated.data?.attribution, theme, photo, title, fontSize, isBold, isItalic, textColor, textOutline, recipientName, senderName, recipientPosition, senderPosition, panelColor, panelOpacity, layoutPositions, panelScale, writeupScale]);
   const [result, setResult] = useState<{ options: typeof options; blob?: Blob; url?: string; error?: string; layout?: CardLayout }>();
   const preview = result?.options === options ? result : undefined;
 
   useEffect(() => {
+    if (!cardVerse) return;
     let active = true;
     const timer = window.setTimeout(async () => {
       try {
@@ -75,7 +104,7 @@ export function VerseCardDialog({ mode, verseText, reference, translation, initi
       active = false;
       window.clearTimeout(timer);
     };
-  }, [options]);
+  }, [options, cardVerse]);
 
   useEffect(() => {
     const url = result?.url;
@@ -124,8 +153,18 @@ export function VerseCardDialog({ mode, verseText, reference, translation, initi
           <DialogDescription>{reference} ({translation})</DialogDescription>
         </DialogHeader>
         <div className="space-y-4">
+          <label className="block text-sm font-semibold">
+            Card language
+            <select className="ml-2 rounded border bg-background p-2" value={language}
+              onChange={event => { setLanguage(event.target.value as AppLanguage); setActiveLayer(undefined); }}>
+              {READING_LANGUAGES.map(({ code, label }) => <option value={code} key={code}>{label}</option>)}
+            </select>
+          </label>
+          {!cardVerse && (translated.isError
+            ? <p role="alert" className="text-sm">This verse is unavailable in the selected language right now. Choose another language or <button type="button" className="underline" onClick={() => void translated.refetch()}>try again</button>.</p>
+            : <p role="status" className="text-sm">Translating verse…</p>)}
           <div className="flex min-h-36 items-center justify-center rounded-lg bg-muted p-2" aria-busy={!preview}>
-            {result?.url && result.layout ? (
+            {cardVerse && result?.url && result.layout && result.options.direction === options.direction && result.options.verseText === options.verseText ? (
               <div className="relative">
                 <img src={result.url} draggable={false} className="block max-h-80 max-w-full" alt={`Card preview for ${reference}`} />
                 {(["panel", "writeup", "recipient", "sender"] as const).map(layer => {
@@ -255,7 +294,7 @@ export function VerseCardDialog({ mode, verseText, reference, translation, initi
             </div>
             <label className="block text-sm font-semibold">Title (optional)
               <select className="mt-1 w-full rounded-md border bg-background p-2 text-sm" value={title} onChange={event => setTitle(event.target.value as CardTitle)}>
-                {titles.map(item => <option key={item} value={item}>{item || "None"}</option>)}
+                {titles.map(item => <option key={item} value={item}>{item ? labels[titles.indexOf(item) - 1] : "None"}</option>)}
               </select>
             </label>
             <details className="rounded-md border p-3">
