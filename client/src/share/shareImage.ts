@@ -1,4 +1,4 @@
-import { renderVerseCard, type VerseCardTheme } from "./verseCardArtwork";
+import { CARD_WEBSITE_URL, renderVerseCard, type VerseCardTheme } from "./verseCardArtwork";
 
 export type ImageTheme = VerseCardTheme;
 export interface ShareImageOptions {
@@ -16,7 +16,7 @@ export async function shareCardFile(blob: Blob, filename: string, title: string,
   const file = new File([blob], filename, { type: "image/png" });
   if (navigator.share && navigator.canShare?.({ files: [file] })) {
     try {
-      await navigator.share({ title, text, files: [file] });
+      await navigator.share({ title, text: text ? `${text}\n\n${CARD_WEBSITE_URL}` : CARD_WEBSITE_URL, files: [file] });
       return { success: true, method: "share" };
     } catch (error) {
       if ((error as Error).name === "AbortError") return { success: false, method: "share" };
