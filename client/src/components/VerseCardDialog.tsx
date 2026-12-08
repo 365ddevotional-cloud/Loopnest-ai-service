@@ -6,7 +6,8 @@ import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { generateGreetingCard, shareAsCard, type CardTitle } from "@/share/shareCard";
 import { generateVerseImage, shareAsImage } from "@/share/shareImage";
-import { BIBLE_STORY_THEMES, CARD_PHOTO_MAX_BYTES, VERSE_CARD_THEMES, type VerseCardTheme } from "@/share/verseCardArtwork";
+import { CARD_PHOTO_MAX_BYTES, NAME_POSITIONS, type NamePosition } from "@/share/verseCardArtwork";
+import { BIBLE_STORY_COLLECTIONS, VERSE_CARD_COLLECTIONS, type CardTheme } from "@/share/verseCardThemes";
 
 const titles: CardTitle[] = ["", "Be Encouraged", "God's Word for You", "Daily Promise", "Happy Birthday", "Congratulations", "Merry Christmas"];
 
@@ -21,7 +22,7 @@ interface Props {
 export function VerseCardDialog({ mode, verseText, reference, translation, onClose }: Props) {
   const { toast } = useToast();
   const greeting = mode === "card";
-  const [theme, setTheme] = useState<VerseCardTheme>("sunrise");
+  const [theme, setTheme] = useState("sunrise");
   const [photo, setPhoto] = useState<File>();
   const [fileError, setFileError] = useState("");
   const [title, setTitle] = useState<CardTitle>("");
@@ -30,13 +31,18 @@ export function VerseCardDialog({ mode, verseText, reference, translation, onClo
   const [fontSize, setFontSize] = useState(62);
   const [isBold, setBold] = useState(true);
   const [isItalic, setItalic] = useState(false);
-  const [textColor, setTextColor] = useState("#fffaf0");
+  const [textColor, setTextColor] = useState<string>();
+  const [panelColor, setPanelColor] = useState("#0f1519");
+  const [panelOpacity, setPanelOpacity] = useState(88);
+  const [recipientPosition, setRecipientPosition] = useState<NamePosition>("top-center");
+  const [senderPosition, setSenderPosition] = useState<NamePosition>("bottom-center");
   const [textOutline, setOutline] = useState(false);
   const [busy, setBusy] = useState(false);
   const options = useMemo(() => ({
     verseText, reference, translation, theme, photo, title, fontSize, isBold, isItalic, textColor, textOutline,
     recipientName: recipientName.trim(), senderName: senderName.trim(),
-  }), [verseText, reference, translation, theme, photo, title, fontSize, isBold, isItalic, textColor, textOutline, recipientName, senderName]);
+    recipientPosition, senderPosition, panelColor, panelOpacity: panelOpacity / 100,
+  }), [verseText, reference, translation, theme, photo, title, fontSize, isBold, isItalic, textColor, textOutline, recipientName, senderName, recipientPosition, senderPosition, panelColor, panelOpacity]);
   const [result, setResult] = useState<{ options: typeof options; blob?: Blob; url?: string; error?: string }>();
   const preview = result?.options === options ? result : undefined;
 
@@ -74,12 +80,17 @@ export function VerseCardDialog({ mode, verseText, reference, translation, onClo
     }
   }
 
-  function themeButtons(items: readonly (typeof VERSE_CARD_THEMES)[number][]) {
+  function themeButtons(items: CardTheme[]) {
     return items.map(item => (
       <button key={item.id} type="button" aria-pressed={theme === item.id} onClick={() => setTheme(item.id)}
         className="overflow-hidden rounded-lg border bg-card text-xs font-semibold aria-pressed:ring-2 aria-pressed:ring-primary"
         data-testid={`${mode}-theme-${item.id}`}>
-        <img src={item.image} alt="" className="h-12 w-full object-cover" loading="lazy" />
+        {item.tile === undefined
+          ? <img src={item.image} alt="" className="aspect-square w-full object-cover" loading="lazy" />
+          : <span aria-hidden="true" className="block aspect-square w-full" style={{
+              backgroundImage: `url(${item.image})`, backgroundSize: "500% 500%",
+              backgroundPosition: `${item.tile % 5 * 25}% ${Math.floor(item.tile / 5) * 25}%`,
+            }} />}
         <span className="block px-1 py-2">{item.label}</span>
       </button>
     ));
@@ -100,15 +111,35 @@ export function VerseCardDialog({ mode, verseText, reference, translation, onClo
           </div>
           <fieldset>
             <legend className="mb-2 text-sm font-semibold">Background</legend>
-            <div className="grid grid-cols-3 gap-2">
-              {themeButtons(VERSE_CARD_THEMES.slice(0, -BIBLE_STORY_THEMES.length))}
-            </div>
-            <details className="mt-3 rounded-md border p-3">
-              <summary className="cursor-pointer text-sm font-semibold">Bible Stories</summary>
-              <div className="mt-3 grid grid-cols-2 gap-2">
-                {themeButtons(BIBLE_STORY_THEMES)}
-              </div>
+            {VERSE_CARD_COLLECTIONS.map(({label, themes}, index) => (
+              <details key={label} className="mb-2 rounded-md border p-2" open={index === 0 ? true : undefined}>
+                <summary className="cursor-pointer px-1 text-sm font-semibold">{label} ({themes.length})</summary>
+                <div className="mt-2 grid max-h-52 grid-cols-3 gap-2 overflow-y-auto p-1 sm:grid-cols-4">{themeButtons(themes)}</div>
+              </details>
+            ))}
+            <details className="rounded-md border p-2">
+              <summary className="cursor-pointer px-1 text-sm font-semibold">Bible Stories (52)</summary>
+              {BIBLE_STORY_COLLECTIONS.map(({label, themes}) => (
+                <details key={label} className="mt-2 border-t p-2">
+                  <summary className="cursor-pointer text-sm font-medium">{label} ({themes.length})</summary>
+                  <div className="mt-2 grid max-h-64 grid-cols-3 gap-2 overflow-y-auto p-1 sm:grid-cols-4">{themeButtons(themes)}</div>
+                </details>
+              ))}
             </details>
+          </fieldset>
+          <fieldset className="space-y-2 rounded-md border p-3">
+            <legend className="px-1 text-sm font-semibold">Text background</legend>
+            <div className="flex flex-wrap items-center gap-2">
+              <label className="flex items-center gap-2 text-sm">Panel color
+                <input type="color" value={panelColor} onChange={e => setPanelColor(e.target.value)} />
+              </label>
+              <Button type="button" variant="outline" size="sm" aria-pressed={panelOpacity === 0} onClick={() => setPanelOpacity(0)}>Transparent</Button>
+              <Button type="button" variant="outline" size="sm" aria-pressed={panelOpacity === 100} onClick={() => setPanelOpacity(100)}>Solid</Button>
+            </div>
+            <label className="flex items-center gap-2 text-sm">Panel opacity
+              <input type="range" className="min-w-0 flex-1 accent-primary" min={0} max={100} value={panelOpacity} onChange={e => setPanelOpacity(Number(e.target.value))} />
+              <output>{panelOpacity}%</output>
+            </label>
           </fieldset>
           {greeting && <>
             <div className="space-y-2">
@@ -130,14 +161,6 @@ export function VerseCardDialog({ mode, verseText, reference, translation, onClo
                 {titles.map(item => <option key={item} value={item}>{item || "None"}</option>)}
               </select>
             </label>
-            <div className="grid grid-cols-2 gap-2">
-              <label className="text-sm font-semibold">To (optional)
-                <Input className="mt-1" value={recipientName} maxLength={72} onChange={e => setRecipientName(e.target.value)} placeholder="Recipient name" />
-              </label>
-              <label className="text-sm font-semibold">From (optional)
-                <Input className="mt-1" value={senderName} maxLength={72} onChange={e => setSenderName(e.target.value)} placeholder="Your name" />
-              </label>
-            </div>
             <details className="rounded-md border p-3">
               <summary className="cursor-pointer text-sm font-semibold">Text settings</summary>
               <div className="mt-3 space-y-3">
@@ -148,11 +171,31 @@ export function VerseCardDialog({ mode, verseText, reference, translation, onClo
                   <label><input type="checkbox" checked={isBold} onChange={e => setBold(e.target.checked)} /> Bold</label>
                   <label><input type="checkbox" checked={isItalic} onChange={e => setItalic(e.target.checked)} /> Italic</label>
                   <label><input type="checkbox" checked={textOutline} onChange={e => setOutline(e.target.checked)} /> Outline</label>
-                  <label className="flex items-center gap-1">Color <input type="color" value={textColor} onChange={e => setTextColor(e.target.value)} /></label>
+                  <label className="flex items-center gap-1">Color <input type="color" value={textColor ?? "#fffaf0"} onChange={e => setTextColor(e.target.value)} /></label>
+                  {textColor && <button type="button" className="underline" onClick={() => setTextColor(undefined)}>Use automatic color</button>}
                 </div>
               </div>
             </details>
           </>}
+          <fieldset className="grid grid-cols-2 gap-2 rounded-md border p-3">
+            <legend className="px-1 text-sm font-semibold">Names (optional)</legend>
+            <label className="text-sm font-semibold">To
+              <Input className="mt-1" value={recipientName} maxLength={72} onChange={e => setRecipientName(e.target.value)} placeholder="Recipient name" />
+            </label>
+            <label className="text-sm font-semibold">From
+              <Input className="mt-1" value={senderName} maxLength={72} onChange={e => setSenderName(e.target.value)} placeholder="Your name" />
+            </label>
+            <label className="text-sm">To position
+              <select className="mt-1 w-full rounded border bg-background p-2" value={recipientPosition} onChange={e => setRecipientPosition(e.target.value as NamePosition)}>
+                {NAME_POSITIONS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+              </select>
+            </label>
+            <label className="text-sm">From position
+              <select className="mt-1 w-full rounded border bg-background p-2" value={senderPosition} onChange={e => setSenderPosition(e.target.value as NamePosition)}>
+                {NAME_POSITIONS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+              </select>
+            </label>
+          </fieldset>
           <div className="flex flex-wrap justify-end gap-2">
             <Button variant="outline" disabled={!preview?.url || busy} asChild={!!preview?.url}>
               {preview?.url ? <a href={preview.url} download={`${greeting ? "greeting-" : ""}${reference.replace(/[:\s]/g, "-")}.png`}><Download className="mr-1 size-4" />Download</a> :
