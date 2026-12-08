@@ -17,10 +17,10 @@ import { BibleCardAnnouncement } from "@/components/BibleCardAnnouncement";
 import { useI18n } from "@/hooks/useI18n";
 
 const readingTypography = [
-  "[&_.text-xs]:text-sm [&_.text-sm]:text-base",
+  "[&_.text-xs]:text-[0.9375rem] [&_.text-sm]:text-[1.0625rem]",
   "[&_.font-normal]:font-medium [&_.font-medium]:font-semibold",
   "[&_:where(p,li,button,summary)]:font-semibold",
-  "[&_.prose_:where(p,li)]:text-[1.0625em]",
+  "[&_.prose_:where(p,li)]:text-[1.125em]",
   "[&_.grid:has(>button[data-testid=button-lyrics])]:max-sm:grid-cols-2",
 ].join(" ");
 
@@ -88,7 +88,7 @@ export default function Home() {
   }
 
   return (
-    <div className={`pb-12 space-y-3 sm:space-y-4 text-[1.0625rem] font-medium ${readingTypography} ${christmasBackground}`} style={christmasStyle}>
+    <div className={`pb-12 space-y-3 sm:space-y-4 text-lg font-medium ${readingTypography} ${christmasBackground}`} style={christmasStyle}>
       <div className="grid grid-cols-3 divide-x overflow-hidden rounded-xl border border-border/70" data-testid="home-feature-strip">
         <SongMiniCard compact />
         <ShopFeature compact christmas={christmas} />
