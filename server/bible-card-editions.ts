@@ -120,3 +120,17 @@ export async function findPublishedCardVerse(edition: Edition, location: NonNull
     sourceUrl: `https://ebible.org/${edition.id}/copyright.htm`,
   } : null;
 }
+
+export function allCanonicalCardVerses() {
+  return books.flatMap((_, index) => {
+    const verses: { key: string; text: string; reference: string }[] = [];
+    for (let chapter = 1; chapter <= 150; chapter++) {
+      const data = getAsvChapter(index + 1, chapter) as { book: string; verses: { verse: number; text: string }[] } | null;
+      if (!data) break;
+      for (const { verse, text } of data.verses) {
+        verses.push({ key: `${codes[index]} ${chapter}:${verse}`, reference: `${data.book} ${chapter}:${verse}`, text });
+      }
+    }
+    return verses;
+  });
+}
