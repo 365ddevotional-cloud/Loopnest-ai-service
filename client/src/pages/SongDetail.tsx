@@ -229,7 +229,6 @@ export default function SongDetail() {
     );
   }
 
-  const hasCover = !!song.coverImageUrl;
   const paidRelease = isPaidMusicSlug(song.slug);
 
   return (
@@ -242,102 +241,22 @@ export default function SongDetail() {
         </button>
       </Link>
 
-      {/* Hero card */}
-      <div
-        className="relative rounded-2xl overflow-hidden flex flex-col items-center justify-center text-center"
-        style={{
-          minHeight: "300px",
-          background: hasCover
-            ? "#0a0602"
-            : "linear-gradient(145deg, #120400 0%, #3b1000 22%, #7c3200 48%, #c07c0a 76%, #d9a818 100%)",
-        }}
-      >
-        {/* Cover image — object-contain so artwork edges are never cropped */}
-        {hasCover && (
+      <header className="overflow-hidden rounded-2xl border border-border/40 bg-card text-center">
+        {song.coverImageUrl && (
           <img
-            src={song.coverImageUrl!}
-            alt={song.title}
-            className={`absolute inset-0 w-full h-full ${song.slug === "god-got-me" ? "object-cover object-right" : "object-contain"}`}
-            onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }}
+            src={song.coverImageUrl}
+            alt=""
+            className="block h-auto max-h-[32rem] w-full bg-muted object-contain"
+            data-testid="song-detail-poster"
+            onError={(event) => { event.currentTarget.style.display = "none"; }}
           />
         )}
-
-        {/* Depth overlay */}
-        <div
-          className="absolute inset-0"
-          style={{
-            background: hasCover
-              ? "linear-gradient(to bottom, rgba(0,0,0,0.12) 0%, rgba(0,0,0,0.72) 100%)"
-              : "radial-gradient(ellipse 80% 70% at 50% 45%, rgba(220,165,30,0.14) 0%, rgba(0,0,0,0.48) 100%)",
-          }}
-        />
-
-        {/* Inset decorative border — placeholder only */}
-        {!hasCover && (
-          <div
-            className="absolute pointer-events-none"
-            style={{
-              inset: "14px",
-              border: "1px solid rgba(205,155,25,0.28)",
-              borderRadius: "10px",
-            }}
-          />
-        )}
-
-        {/* Content */}
-        <div className="relative z-10 pointer-events-none select-none px-10 py-10 flex flex-col items-center gap-4 w-full">
-
-          {/* Musical note icon — placeholder only */}
-          {!hasCover && (
-            <svg width="34" height="34" viewBox="0 0 24 24" fill="rgba(210,158,30,0.55)" aria-hidden="true">
-              <path d="M9 3v10.55A4 4 0 1 0 11 17V7h4V3H9z"/>
-            </svg>
-          )}
-
-          {/* Song title */}
-          <div
-            className="font-serif font-black uppercase"
-            style={{
-              fontSize: "clamp(1.75rem, 7.5vw, 3.2rem)",
-              lineHeight: "1.08",
-              letterSpacing: "0.07em",
-              color: hasCover ? "#ffffff" : "#f0cc48",
-              textShadow: "0 2px 18px rgba(0,0,0,0.95), 0 5px 36px rgba(0,0,0,0.70)",
-            }}
-          >
-            {song.title}
-          </div>
-
+        <div className="space-y-2 px-4 py-4" data-testid="song-detail-heading">
+          <h1 className="break-words text-2xl font-bold leading-tight text-foreground sm:text-3xl">{song.title}</h1>
+          {song.labelName && <p className="text-sm font-semibold text-primary">{song.labelName}</p>}
           <ChristmasInstrumentalLink slug={song.slug} />
-          {/* Divider — placeholder only */}
-          {!hasCover && (
-            <div
-              style={{
-                width: "44px",
-                height: "2px",
-                background: "rgba(205,155,25,0.55)",
-                borderRadius: "1px",
-                flexShrink: 0,
-              }}
-            />
-          )}
-
-          {/* Label name */}
-          {song.labelName && (
-            <div
-              style={{
-                fontSize: "clamp(0.72rem, 2.2vw, 0.88rem)",
-                letterSpacing: "0.30em",
-                textTransform: "uppercase",
-                color: hasCover ? "rgba(255,255,255,0.65)" : "rgba(225,185,85,0.72)",
-                textShadow: "0 1px 8px rgba(0,0,0,0.85)",
-              }}
-            >
-              {song.labelName}
-            </div>
-          )}
         </div>
-      </div>
+      </header>
 
       {!!recordingDuration && (
         <p className="text-sm text-muted-foreground">Duration {formatTime(recordingDuration)}</p>
