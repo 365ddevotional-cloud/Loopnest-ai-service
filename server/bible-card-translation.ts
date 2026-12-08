@@ -1,6 +1,7 @@
 import type { Express } from "express";
 import { createHash } from "node:crypto";
 import type { Pool } from "pg";
+import { pidginCardVerses, pidginCardEdition } from "./bible-card-pidgin";
 import { canonicalCardChapter, cardEditions, findPublishedCardVerse, parseCardReference } from "./bible-card-editions";
 import { z } from "zod";
 import { googleVoiceConfig } from "./devotional-google-voice";
@@ -50,20 +51,6 @@ async function translateVerse(input: z.infer<typeof request>): Promise<Translati
   throw new Error("Free translation provider unavailable");
 }
 
-// Original card renderings for commonly shared verses, independent of provider availability.
-const pidginCards: Record<string, string> = {
-  "GEN 1:1": "For the beginning, God create heaven and earth.",
-  "JOH 1:1": "For the beginning, the Word don dey. The Word dey with God, and the Word na God.",
-  "JOH 3:16": "God love the world so much say e give im only Son, so that anybody wey believe in am no go perish but go get life wey no dey end.",
-  "PSA 3:3": "But you, Lord, na my shield. Na you be my glory, and na you dey lift my head.",
-  "PSA 23:1": "The Lord na my shepherd. I no go lack anything.",
-  "PSA 121:8": "The Lord go watch over you as you dey go out and dey come in, from now till forever.",
-  "MAT 28:18": "Jesus come meet them and tell them say, ‘Dem don give me all authority for heaven and for earth.’",
-  "ROM 8:28": "We know say God dey make everything work together for good for people wey love am, wey e call according to im purpose.",
-  "PHP 4:13": "I fit do all things through Christ wey dey give me strength.",
-};
-
-
 export function registerBibleCardTranslation(app: Express, pool: Pick<Pool, "query">) {
   const inFlight = new Map<string, Promise<Translation>>();
   let schema: Promise<unknown> | undefined;
@@ -78,6 +65,18 @@ export function registerBibleCardTranslation(app: Express, pool: Pick<Pool, "que
     )`).catch(error => { schema = undefined; throw error; });
     await schema;
   }
+
+  const preparedPidgin = Object.entries(pidginCardVerses).map(([ref, verse]) => ({
+    cache_key: `edition:v1:prepared-pcm:${ref}`,
+    translation: { verse, edition: pidginCardEdition },
+  }));
+  void table().then(() => pool.query(
+    `INSERT INTO bible_card_translations (cache_key, translation)
+     SELECT cache_key, translation FROM jsonb_to_recordset($1::jsonb) AS prepared(cache_key text, translation jsonb)
+     ON CONFLICT (cache_key) DO NOTHING`,
+    [JSON.stringify(preparedPidgin)],
+  )).catch(error => console.warn("[Bible card translation] Could not seed prepared Pidgin verses:",
+    error instanceof Error ? error.message : "unknown"));
 
   async function read(key: string): Promise<Translation | undefined> {
     await table();
@@ -117,8 +116,8 @@ export function registerBibleCardTranslation(app: Express, pool: Pick<Pool, "que
           verse: quote.text, edition: quote.edition,
           attribution: "© Biblica, Inc. · CC BY-SA 4.0", sourceUrl: `https://ebible.org/${edition.id}/copyright.htm`,
         });
-        if (language === "pcm" && pidginCards[location.key]) {
-          return save(publishedKey, { verse: pidginCards[location.key], edition: "Naijá Pidgin · Card translation" });
+        if (language === "pcm" && pidginCardVerses[location.key]) {
+          return save(publishedKey, { verse: pidginCardVerses[location.key], edition: pidginCardEdition });
         }
         if (edition) {
           try {
