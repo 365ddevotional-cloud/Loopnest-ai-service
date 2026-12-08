@@ -7,6 +7,7 @@ import { S3Client, PutObjectCommand, GetObjectCommand, HeadObjectCommand } from 
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { sql } from "drizzle-orm";
 import { z } from "zod";
+import { PDFDocument } from "pdf-lib";
 import { db } from "./db";
 import { shopBundleId } from "./ministry-shop-pricing";
 import { getShopCatalog, getShopProduct, type ShopCatalogProduct } from "./ministry-shop-catalog";
@@ -66,14 +67,64 @@ function route(handler: RequestHandler): RequestHandler {
     });
   });
 }
+const PDF_INDEX_LIMIT = 128 * 1024 * 1024;
+async function countPdfPages(bytes: Uint8Array): Promise<number> {
+  try {
+    return (await PDFDocument.load(bytes, { updateMetadata: false, throwOnInvalidObject: true })).getPageCount();
+  } catch {
+    return 0;
+  }
+}
+
 export function registerShopUploads(app: Express, requireAdmin: RequestHandler) {
   app.get("/api/ministry-shop/catalog", route(async (_req, res) => {
     res.set("Cache-Control", "no-store");
-    res.json((await getShopCatalog()).map(({ coverKey, ...item }) => item));
+    const [catalog, { rows }] = await Promise.all([getShopCatalog(), db.execute<{ product_id: string; pages: number; files: number }>(sql`
+      SELECT product_id, SUM(page_count)::integer AS pages, COUNT(*)::integer AS files
+      FROM ministry_shop_assets GROUP BY product_id
+      HAVING bool_and(content_type='application/pdf' AND COALESCE(page_count,0)>0)
+    `)]);
+    const counts = new Map(rows.map(row => [row.product_id, row]));
+    res.json(catalog.map(({ coverKey, ...item }) => {
+      const count = counts.get(item.id);
+      return item.kind === "Book" && count && count.files === (item.requiredFileCount ?? 1) ? { ...item, pageCount: count.pages } : item;
+    }));
   }));
   app.get("/api/admin/ministry-shop/products", requireAdmin, route(async (_req, res) => {
     res.set("Cache-Control", "private, no-store");
     res.json(await getShopCatalog(true));
+  }));
+  app.post("/api/admin/ministry-shop/index-book-pages", requireAdmin, route(async (req, res) => {
+    const { after } = z.object({ after: z.string().regex(/^(?:[a-f0-9]{64})?$/).default("") }).parse(req.body);
+    const { rows } = await db.execute<{ object_key: string; size_bytes: string; sha256: string }>(sql`
+      SELECT DISTINCT ON (sha256) object_key, size_bytes, sha256 FROM ministry_shop_assets
+      WHERE content_type='application/pdf' AND page_count IS NULL AND sha256 > ${after}
+      ORDER BY sha256 LIMIT 2
+    `);
+    if (!rows.length) { res.json({ next: null, counted: 0, unavailable: 0 }); return; }
+    const { client, bucket } = storage();
+    try {
+      let counted = 0, unavailable = 0;
+      for (const row of rows) {
+        try {
+          let pages = 0;
+          if (Number(row.size_bytes) <= PDF_INDEX_LIMIT) {
+            const object = await client.send(new GetObjectCommand({ Bucket: bucket, Key: row.object_key }),
+              { abortSignal: AbortSignal.timeout(10_000) });
+            if (!object.Body || object.ContentLength !== Number(row.size_bytes)) throw new Error("PDF size changed");
+            const bytes = await object.Body.transformToByteArray();
+            if (bytes.byteLength !== Number(row.size_bytes)) throw new Error("PDF size changed");
+            pages = await countPdfPages(bytes);
+          }
+          await db.execute(sql`UPDATE ministry_shop_assets SET page_count=${pages}
+            WHERE sha256=${row.sha256} AND content_type='application/pdf' AND page_count IS NULL`);
+          if (pages) counted++; else unavailable++;
+        } catch {
+          unavailable++;
+        }
+      }
+      res.json({ next: rows.length === 2 ? rows.at(-1)!.sha256 : null, counted, unavailable });
+    } finally { client.destroy(); }
   }));
   app.put("/api/admin/ministry-shop/products", requireAdmin, route(async (req, res) => {
     const input = productInput.parse(req.body);
@@ -181,10 +232,13 @@ export function registerShopUploads(app: Express, requireAdmin: RequestHandler) 
       const hash = createHash("sha256");
       let bytes = 0;
       let signature = Buffer.alloc(0);
+      const pdfChunks = upload.content_type === "application/pdf" && Number(upload.size_bytes) <= PDF_INDEX_LIMIT
+        ? [] as Buffer[] : null;
       for await (const chunk of object.Body as AsyncIterable<Uint8Array>) {
         bytes += chunk.length;
         if (bytes > Number(upload.size_bytes)) throw new Error("File too large.");
         hash.update(chunk);
+        pdfChunks?.push(Buffer.from(chunk));
         if (signature.length < 16) signature = Buffer.concat([signature, Buffer.from(chunk)]).subarray(0,16);
       }
       const validSignature = upload.content_type === "application/pdf" ? signature.subarray(0,5).toString() === "%PDF-"
@@ -194,6 +248,7 @@ export function registerShopUploads(app: Express, requireAdmin: RequestHandler) 
         : upload.content_type === "image/png" ? signature.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]))
         : signature.subarray(0,4).toString() === "RIFF" && signature.subarray(8,12).toString() === "WEBP";
       if (!validSignature || bytes !== Number(upload.size_bytes) || hash.digest("hex") !== upload.sha256) throw new Error("File verification failed.");
+      const pageCount = pdfChunks ? await countPdfPages(Buffer.concat(pdfChunks)) : null;
       const release = multilingual.find(item => item.id === upload.product_id);
       if (release && upload.slot === "download") {
         if (release.zipHash !== upload.sha256) throw new Error("Release package mismatch");
@@ -219,8 +274,8 @@ export function registerShopUploads(app: Express, requireAdmin: RequestHandler) 
           if (upload.content_type !== expected) throw new Error("Product type changed.");
           await tx.execute(sql`DELETE FROM ministry_shop_assets WHERE product_id=${upload.product_id}`);
           await tx.execute(sql`INSERT INTO ministry_shop_assets
-            (product_id,sha256,object_key,file_name,content_type,size_bytes)
-            VALUES (${upload.product_id},${upload.sha256},${upload.object_key},${upload.file_name},${upload.content_type},${upload.size_bytes})`);
+            (product_id,sha256,object_key,file_name,content_type,size_bytes,page_count)
+            VALUES (${upload.product_id},${upload.sha256},${upload.object_key},${upload.file_name},${upload.content_type},${upload.size_bytes},${pageCount})`);
           // Past orders keep immutable asset snapshots. Retain all stored old objects.
           await tx.execute(sql`INSERT INTO ministry_shop_sales_controls (product_id,paused) VALUES (${upload.product_id},true)
             ON CONFLICT (product_id) DO UPDATE SET paused=true`);

@@ -4,6 +4,7 @@ import express from "express";
 import request from "supertest";
 import { createHash } from "node:crypto";
 import { Readable } from "node:stream";
+import { PDFDocument } from "pdf-lib";
 import { PgDialect } from "drizzle-orm/pg-core";
 import { ministryShopPrice } from "./ministry-shop-pricing";
 import { S3Client, HeadObjectCommand, GetObjectCommand } from "@aws-sdk/client-s3";
@@ -44,8 +45,12 @@ test("admin upload creates private drafts, verifies bytes, publishes explicitly,
     if (q.startsWith("select completed")) return { rows:[uploads.get(p[0] as string)] };
     if (q.startsWith("select payload")) return { rows: products.has(p[0] as string) ? [products.get(p[0] as string)] : [] };
     if (q.startsWith("delete from ministry_shop_assets")) { assets.delete(p[0] as string); return { rows:[] }; }
+    if (q.startsWith("select product_id, sum(page_count)")) {
+      return { rows: [...assets].filter(([, files]) => files.every(f => f.content_type === "application/pdf" && f.page_count > 0))
+        .map(([product_id, files]) => ({ product_id, pages: files.reduce((n, f) => n + f.page_count, 0), files: files.length })) };
+    }
     if (q.startsWith("insert into ministry_shop_assets")) {
-      assets.set(p[0] as string,[{content_type:p[4],object_key:p[2],size_bytes:p[5]}]); return {rows:[]};
+      assets.set(p[0] as string,[{content_type:p[4],object_key:p[2],size_bytes:p[5],page_count:p[6]}]); return {rows:[]};
     }
     if (q.startsWith("insert into ministry_shop_sales_controls")) return {rows:[]};
     if (q.startsWith("update ministry_shop_uploads")) { uploads.get(p[0] as string).completed=true; return {rows:[]}; }
@@ -98,12 +103,15 @@ test("admin upload creates private drafts, verifies bytes, publishes explicitly,
     }
     assert.equal((await upload("download",Buffer.from("%PDF-1.7\nfixture-bad"),"application/pdf",true)).done.status,503);
     assert.equal(assets.has(id),false);
-    const first=await upload("download",Buffer.from("%PDF-1.7\nfixture"),"application/pdf");
+    const book = await PDFDocument.create();
+    book.addPage(); book.addPage();
+    const first=await upload("download",Buffer.from(await book.save()),"application/pdf");
     assert.equal(first.done.status,200);
     assert.equal((await upload("cover",Buffer.from([137,80,78,71,13,10,26,10,0]),"image/png")).done.status,200);
     assert.equal((await send("post",`/api/admin/ministry-shop/products/${id}/publish`,{rightsConfirmed:false,contentReviewed:true})).status,400);
     assert.equal((await send("post",`/api/admin/ministry-shop/products/${id}/publish`,{rightsConfirmed:true,contentReviewed:true})).status,200);
     const publicRecord=(await request(app).get("/api/ministry-shop/catalog")).body.find((p:any)=>p.id===id);
+    assert.equal(publicRecord.pageCount,2);
     assert.ok(publicRecord.artworkUrl); assert.equal(publicRecord.coverKey,undefined);
     assert.equal(publicRecord.previewText,product.previewText,"published catalog exposes only the selected excerpt");
     assert.equal(publicRecord.previewTitle,product.previewTitle);

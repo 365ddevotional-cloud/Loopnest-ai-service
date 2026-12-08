@@ -1,3 +1,5 @@
+import { getBookTopic, WEEKLY_BOOKS_PATH } from "@/lib/shop-books";
+import { useWeeklyBooks } from "@/hooks/useWeeklyBooks";
 import { useChristmasBackground } from "@/hooks/useChristmasBackground";
 import { christmasInstrumentals } from "@/lib/christmas-instrumentals";
 import { productEdition, recordingTitle, recordingGroups } from "@shared/song-editions";
@@ -22,7 +24,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useUser } from "@/contexts/UserContext";
 import { isMinistryShopAdminEmail } from "@shared/ministry-shop-access";
 import staticCatalog from "@/data/ministry-shop-catalog.json";
-type CatalogProduct = (typeof staticCatalog)[number] & { artworkUrl?: string; description?: string; author?: string; lyrics?: string; previewTitle?: string; previewText?: string; previewEnding?: string };
+type CatalogProduct = (typeof staticCatalog)[number] & { artworkUrl?: string; description?: string; author?: string; lyrics?: string; previewTitle?: string; previewText?: string; previewEnding?: string; pageCount?: number };
 const CatalogContext = createContext<CatalogProduct[]>(staticCatalog);
 import bookPreviewData from "@/data/ministry-shop-book-previews.json";
 
@@ -384,6 +386,7 @@ function ProductDetail({ id, views, sales, price }: { sales?: Record<string,numb
                   <Link href={romansSeriesPath} className="mb-2 block text-sm font-semibold text-primary underline">{tx("View all five Romans volumes")}</Link>
                 )}
                 {productEdition.has(id) && <p>{productEdition.get(id)?.flags} {productEdition.get(id)?.languages.join(" + ")}</p>}
+                <BookPageCount product={product} />
                 <ProductViews total={views?.[product.id]} />
                 {sales && <span className="ml-2 text-xs text-muted-foreground">{sales[product.id] ?? 0} paid sales</span>}
                 {price && <p className="mt-2 text-xl font-bold text-orange-800 dark:text-orange-300">{formatShopPrice(price)}</p>}
@@ -430,29 +433,9 @@ function ProductDetail({ id, views, sales, price }: { sales?: Record<string,numb
   );
 }
 
-const bookTopics: Record<string, string> = {
-  littleheartsoldtestament: "Children’s Bible",
-  littleheartsnewtestament: "Children’s Bible",
-  praywithconfidence: "Prayer & devotion",
-  OzmMJ: "Prayer & devotion",
-  dfe85b71e2614bd99676e28960a1a6a0: "Prayer & devotion",
-  practicingthanksgiving: "Prayer & devotion",
-  tKgAC: "Family & relationships",
-  "4f28ec864bd94f42a9e6730ed62cece5": "Family & relationships",
-  "97b5261326284e88bb3bb0f27bc991bf": "Family & relationships",
-  homeschoolingwithpurpose: "Family & relationships",
-  ca1b6edd72b64b469d81956f03c4b288: "Family & relationships",
-  "0183da3c54574347b827bf367643613d": "Family & relationships",
-  forgivingwithwisdom: "Family & relationships",
-  "58793ac4d8674b75a8133e2155be5369": "Work & stewardship",
-  "350fd530b3184b79a60cf6d87aea9e22": "Work & stewardship",
-  unx3y: "Personal growth",
-  servantleadershipforministryteams: "Ministry leadership",
-};
-
 const seasonalRecordings = new Set(["str8b10f8f5", "stra124aabe", "strfb6b9417", "str02fec75c"]);
 function shopTopic(item: CatalogProduct) {
-  if (item.kind === "Book") return bookTopics[item.id] ?? "Christian living";
+  if (item.kind === "Book") return getBookTopic(item);
   if (seasonalRecordings.has(item.id) || /christmas|navidad|nativity/i.test(item.title)) return "Christmas";
   if (/instrumental/i.test(item.title)) return "Instrumentals";
   if (/reloaded|reloded|reloa?ded|remix|remaster/i.test(item.title)) return "Remixes & new versions";
@@ -543,7 +526,7 @@ function ShopCatalog() {
     const name = shopTopic(item);
     topicCounts.set(name, (topicCounts.get(name) ?? 0) + 1);
   }
-  const topicNames = [...new Set([...topicCounts.keys(), ...(topic ? [topic] : [])])].sort((a, b) =>
+  const topicNames = [...new Set([...topicCounts.keys(), ...(filter === "Book" ? ["Christmas"] : []), ...(topic ? [topic] : [])])].sort((a, b) =>
     a === b ? 0 : a === "Christmas" ? -1 : b === "Christmas" ? 1 : a.localeCompare(b));
   const visibleProducts = showTopics && topic ? eligibleProducts.filter(item => shopTopic(item) === topic) : eligibleProducts;
   const newest = orderReleases(visibleProducts, p => p.id, p => p.postedAt);
@@ -670,6 +653,7 @@ function ShopCatalog() {
                   <ProductArtwork product={product} artworkUrl={spiritToneArt?.artwork[product.id]} />
                   <p className="mt-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{tx(product.kind)}</p>
                   <h3 title={title} className="mb-2 mt-0.5 break-words text-sm font-bold leading-snug text-teal-900 dark:text-teal-200 sm:text-base">{title}</h3>
+                  <BookPageCount product={product} />
                   {edition && <p className="mb-2 text-xs">{edition.flags} {edition.languages.join(" + ")}</p>}
                   <div className="mt-auto flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
                     <div className="min-w-0 space-y-1">
@@ -704,10 +688,50 @@ function ShopCatalog() {
   );
 }
 
+function BookPageCount({ product }: { product: CatalogProduct }) {
+  if (product.kind !== "Book") return null;
+  return <p className="mb-1 text-xs text-muted-foreground">{product.pageCount
+    ? tx(product.pageCount === 1 ? "{count} page" : "{count} pages", { count: product.pageCount })
+    : tx("Page count unavailable")}</p>;
+}
+
+function WeeklyBooks() {
+  const { books, isPending, isError } = useWeeklyBooks();
+  const { data: prices } = useShopPrices();
+  return (
+    <main className="mx-auto max-w-3xl space-y-4 px-4 py-6">
+      <Helmet><title>{tx("Books of the Week")} | 365 Ministry Shop</title></Helmet>
+      <Link href="/shop" className="text-sm font-semibold text-primary underline">{tx("Browse the ministry shop")}</Link>
+      <h1 className="font-serif text-3xl font-bold">{tx("Books of the Week")}</h1>
+      {isPending && <p role="status">{tx("Loading books…")}</p>}
+      {!books.length && !isPending && <p>{tx(isError ? "The featured books are temporarily unavailable." : "No books are featured this week.")}</p>}
+      <ol className="space-y-3">
+        {books.map(book => {
+          const price = prices?.products[book.id];
+          return (
+            <li key={book.id}>
+              <Link href={`/shop/${book.id}`} className="flex items-center gap-4 rounded-xl border bg-card p-3 hover:border-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
+                <img src={book.artworkUrl || book.image} alt="" width={56} height={80} className="h-20 w-14 shrink-0 rounded object-contain" />
+                <div className="min-w-0">
+                  <h2 className="break-words font-semibold text-primary">{book.title}</h2>
+                  <p className="text-sm text-muted-foreground">{book.pageCount ? tx(book.pageCount === 1 ? "{count} page" : "{count} pages", { count: book.pageCount }) : tx("Page count unavailable")}</p>
+                  <p className="mt-1 font-semibold">{price ? formatShopPrice(price) : book.sourcePrice ? `${book.sourcePrice} USD` : tx("Price unavailable")}</p>
+                </div>
+              </Link>
+            </li>
+          );
+        })}
+      </ol>
+    </main>
+  );
+}
+
 export default function MinistryShop() {
   useI18n();
   const catalog = useQuery<CatalogProduct[]>({ queryKey: ["/api/ministry-shop/catalog"], staleTime: 30000 });
   const [purchases] = useRoute("/shop/purchases");
+  const [weekly] = useRoute(WEEKLY_BOOKS_PATH);
+  if (weekly) return <WeeklyBooks />;
   return <CatalogContext.Provider value={catalog.data ?? staticCatalog}>{purchases ? <MinistryShopPurchases /> : <ShopCatalog />}</CatalogContext.Provider>;
 }
 

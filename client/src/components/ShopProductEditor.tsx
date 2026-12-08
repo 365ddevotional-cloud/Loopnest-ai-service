@@ -74,6 +74,28 @@ export default function ShopProductEditor() {
       queryClient.invalidateQueries({ queryKey: ["ministry-shop-prices"] }),
     ]);
   }
+  async function indexBookPages() {
+    setBusy(true);
+    let after = "";
+    let counted = 0;
+    let unavailable = 0;
+    try {
+      do {
+        setFeedback(`Checking book PDFs. ${counted} counted so far…`);
+        const response = await apiRequest("POST", "/api/admin/ministry-shop/index-book-pages", { after });
+        const batch: { next: string | null; counted: number; unavailable: number } = await response.json();
+        counted += batch.counted;
+        unavailable += batch.unavailable;
+        after = batch.next ?? "";
+      } while (after);
+      setFeedback(`PDF page counts updated. ${counted} files counted; ${unavailable} files could not be counted.`);
+    } catch (error) {
+      setFeedback(error instanceof Error ? error.message : "Could not finish counting book pages.");
+    } finally {
+      await refresh();
+      setBusy(false);
+    }
+  }
   async function save(event: React.FormEvent) {
     event.preventDefault(); setBusy(true); setSaved(false);
     try {
@@ -151,6 +173,7 @@ export default function ShopProductEditor() {
             <label className="block text-sm font-medium">{form.kind === "Book" ? "Book PDF" : verifiedReleaseById(id) ? "Release ZIP" : "Music MP3"} (up to 250 MB)<Input type="file" accept={form.kind === "Book" ? ".pdf,application/pdf" : verifiedReleaseById(id) ? ".zip,application/zip" : ".mp3,audio/mpeg"} onChange={e => {setDownload(e.target.files?.[0]);setSaved(false);}} /></label>
           </div>
           <Button type="submit">{busy ? "Working…" : "Save product and upload files"}</Button>
+          <Button type="button" variant="outline" disabled={busy} onClick={indexBookPages}>Count pages in existing book PDFs</Button>
         </fieldset>
       </form>
       {feedback && <p role="status" className="break-words rounded-lg bg-muted p-3 text-sm">{feedback}</p>}

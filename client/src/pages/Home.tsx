@@ -83,7 +83,7 @@ export default function Home() {
     <div className={`pb-12 space-y-3 sm:space-y-4 ${christmasBackground}`} style={christmasStyle}>
       <div className="grid grid-cols-3 divide-x overflow-hidden rounded-xl border border-border/70" data-testid="home-feature-strip">
         <SongMiniCard compact />
-        <ShopFeature compact />
+        <ShopFeature compact christmas={christmas} />
         <Link href="/today/translation" onClick={() => trackFeatureUsage("language_open")} className={`${featureTileClass} flex-col gap-0.5 text-center`}>
             <Globe2 className="h-4 w-4 text-primary" aria-hidden="true" />
             <span>{tx("Try a translation")}</span>
