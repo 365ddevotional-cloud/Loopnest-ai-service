@@ -462,6 +462,7 @@ function shopTopic(item: CatalogProduct) {
 }
 
 function ShopCatalog() {
+  const christmas = Boolean(useChristmasBackground().className);
   useI18n();
   const catalog = useContext(CatalogContext);
   const [, params] = useRoute("/shop/:productId");
@@ -704,7 +705,6 @@ function ShopCatalog() {
 }
 
 export default function MinistryShop() {
-  const christmas = Boolean(useChristmasBackground().className);
   useI18n();
   const catalog = useQuery<CatalogProduct[]>({ queryKey: ["/api/ministry-shop/catalog"], staleTime: 30000 });
   const [purchases] = useRoute("/shop/purchases");
