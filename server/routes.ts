@@ -236,7 +236,7 @@ export async function registerRoutes(
   catch { console.error("[Ministry Shop] Shop tables could not be prepared."); }
   const verifyShopToken = async (token: string) => (await import("./firebase-admin")).auth.verifyIdToken(token);
   registerMinistryShopRoutes(app, verifyShopToken);
-  registerBibleCardTranslation(app);
+  registerBibleCardTranslation(app, conversationPool);
   registerMinistryShopCommerce(app, verifyShopToken, requireAdmin);
 
   registerAsvChapters(app);

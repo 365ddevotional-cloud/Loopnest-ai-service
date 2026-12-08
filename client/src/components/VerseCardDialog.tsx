@@ -32,13 +32,13 @@ export function VerseCardDialog({ mode, verseText, reference, translation, initi
   const { lang } = useI18n();
   const [language, setLanguage] = useState<AppLanguage>(lang);
   const labels = CARD_LABELS[language];
-  const seasonalVerse = language !== "en" && reference === "Luke 2:11" ? CHRISTMAS_CARD_VERSES[language] : undefined;
+  const seasonalVerse = language === "pcm" && reference === "Luke 2:11" ? CHRISTMAS_CARD_VERSES[language] : undefined;
   const translated = useQuery({
     queryKey: ["bible-card-translation", language, reference, verseText],
     enabled: language !== "en" && !seasonalVerse,
     retry: false,
     staleTime: Infinity,
-    queryFn: async ({ signal }): Promise<{ verse: string; edition?: string; attribution?: string }> => {
+    queryFn: async ({ signal }): Promise<{ verse: string; edition?: string; attribution?: string; sourceUrl?: string }> => {
       const response = await fetch("/api/bible/cards/translation", {
         method: "POST", signal, headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ reference, verse: verseText, language }),
@@ -76,12 +76,12 @@ export function VerseCardDialog({ mode, verseText, reference, translation, initi
   const options = useMemo(() => ({
     verseText: cardVerse ?? "", reference, translation: cardEdition, theme, photo,
     title: title ? labels[titles.indexOf(title) - 1] : "", fontSize, isBold, isItalic, textColor, textOutline,
-    recipientLabel: labels[6], senderLabel: labels[7], attribution: translated.data?.attribution,
+    recipientLabel: labels[6], senderLabel: labels[7], attribution: translated.data?.attribution, sourceUrl: translated.data?.sourceUrl,
     direction: language === "ar" || language === "he" ? "rtl" as const : "ltr" as const,
     recipientName: recipientName.trim(), senderName: senderName.trim(),
     recipientPosition, senderPosition, panelColor, panelOpacity: panelOpacity / 100,
     layoutPositions, panelScale: panelScale / 100, writeupScale: writeupScale / 100,
-  }), [cardVerse, reference, cardEdition, labels, language, translated.data?.attribution, theme, photo, title, fontSize, isBold, isItalic, textColor, textOutline, recipientName, senderName, recipientPosition, senderPosition, panelColor, panelOpacity, layoutPositions, panelScale, writeupScale]);
+  }), [cardVerse, reference, cardEdition, labels, language, translated.data?.attribution, translated.data?.sourceUrl, theme, photo, title, fontSize, isBold, isItalic, textColor, textOutline, recipientName, senderName, recipientPosition, senderPosition, panelColor, panelOpacity, layoutPositions, panelScale, writeupScale]);
   const [result, setResult] = useState<{ options: typeof options; blob?: Blob; url?: string; error?: string; layout?: CardLayout }>();
   const preview = result?.options === options ? result : undefined;
 
@@ -150,7 +150,10 @@ export function VerseCardDialog({ mode, verseText, reference, translation, initi
         }}>
         <DialogHeader>
           <DialogTitle className="font-serif">{greeting ? "Create Greeting Card" : "Share as Image"}</DialogTitle>
-          <DialogDescription>{reference} ({translation})</DialogDescription>
+          <DialogDescription>{reference} ({cardVerse ? cardEdition : translation})</DialogDescription>
+          {translated.data?.sourceUrl && <a className="text-sm underline" href={translated.data.sourceUrl} target="_blank" rel="noreferrer">
+            {translated.data.attribution ?? "Bible edition source"}
+          </a>}
         </DialogHeader>
         <div className="space-y-4">
           <label className="block text-sm font-semibold">

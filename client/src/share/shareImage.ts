@@ -6,6 +6,8 @@ export interface ShareImageOptions {
   reference: string;
   translation: string;
   theme?: ImageTheme;
+  sourceUrl?: string;
+  attribution?: string;
 }
 
 export function generateVerseImage(options: ShareImageOptions) {
@@ -38,6 +40,7 @@ export async function shareAsImage(opts: ShareImageOptions, preview?: Blob) {
   const blob = preview ?? await generateVerseImage(opts);
   if (!blob) return { success: false, method: "download" as const };
   const filename = `${opts.reference.replace(/[:\s]/g, "-")}.png`;
-  const text = `"${opts.verseText}"\n\n— ${opts.reference} (${opts.translation})\n\nShared from 365 Daily Devotional`;
+  const source = opts.sourceUrl ? `\n${opts.attribution ? `${opts.attribution}\n` : ""}${opts.sourceUrl}` : "";
+  const text = `"${opts.verseText}"\n\n— ${opts.reference} (${opts.translation})${source}\n\nShared from 365 Daily Devotional`;
   return shareCardFile(blob, filename, opts.reference, text);
 }
