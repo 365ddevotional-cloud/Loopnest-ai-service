@@ -1,7 +1,7 @@
 import PrayerReadingPlan from "@/pages/PrayerReadingPlan";
 import LoopNestSeparated from "@/pages/LoopNestSeparated";
 import { useEffect, useState } from "react";
-import { Switch, Route, useLocation } from "wouter";
+import { Switch, Route, useLocation, useSearch } from "wouter";
 import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { HelmetProvider } from "react-helmet-async";
@@ -29,6 +29,8 @@ import { useMusicPlayer } from "@/contexts/MusicPlayerContext";
 import { useOfflineSync } from "@/hooks/use-offline-sync";
 import { useLanguageAutoApply } from "@/components/LanguageSwitcher";
 import Home from "@/pages/Home";
+import { HolidayWelcome } from "@/components/HolidayWelcome";
+import { getHolidayWelcome } from "@/lib/holiday-welcome";
 import Archive from "@/pages/Archive";
 import AdminLogin from "@/pages/AdminLogin";
 import About from "@/pages/About";
@@ -272,6 +274,12 @@ function AppContent() {
   const { isTransitioning, completeTransition } = useMenuTransition();
   const [location] = useLocation();
   const { currentSong } = useMusicPlayer();
+  const search = useSearch();
+  const holiday = location === "/" || location === "/sunday-school" ? getHolidayWelcome(new Date(), search) : null;
+  const holidayKey = holiday ? `${location}:${holiday}` : null;
+  const [dismissedHoliday, setDismissedHoliday] = useState<string | null>(null);
+  const showHoliday = !!holiday && dismissedHoliday !== holidayKey;
+  useEffect(() => { setDismissedHoliday(null); }, [holidayKey]);
 
   useEffect(() => {
     stopAudioOnNavigate();
@@ -328,12 +336,13 @@ function AppContent() {
         </main>
         <Footer />
         <Toaster />
-        {location !== BIBLE_CARD_EDITOR_PATH && <>
+        {location !== BIBLE_CARD_EDITOR_PATH && !showHoliday && <>
           <NotificationPrompt />
           <NotificationTrigger />
           <PromisePopup />
         </>}
-        <WalkthroughModal />
+        {!showHoliday && <WalkthroughModal />}
+        {showHoliday && holiday && <HolidayWelcome key={holidayKey} holiday={holiday} onClose={() => setDismissedHoliday(holidayKey)} />}
         <FloatingFeedbackButton />
         <AudioMiniPlayer />
         <OfflineStatusBanner />
