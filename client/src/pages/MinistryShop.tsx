@@ -397,7 +397,7 @@ function ProductDetail({ id, views, sales, price }: { sales?: Record<string,numb
                     {pairedRecording.title}
                   </Link>
                 )}
-                {product.kind !== "Membership" && <OwnerLibraryFiles key={product.id} productId={product.id} />}
+                {product.kind !== "Membership" && <OwnerLibraryFiles key={`owner-files-${product.id}`} productId={product.id} />}
                 {isSpiritTonePreview && !completePackageReady && product.spiritToneSlug && !isAndroidReader() && (
                   <Link href={`/music/${encodeURIComponent(product.spiritToneSlug)}`} className="mt-3 inline-flex min-h-11 items-center rounded-lg bg-teal-800 px-4 text-sm font-semibold text-white hover:bg-teal-900">
                     {tx("View MP3 purchase options")}
@@ -406,7 +406,7 @@ function ProductDetail({ id, views, sales, price }: { sales?: Record<string,numb
                 {product.id === "sOkZu" && <><GoldSandboxCheckout /><GoldMemberDownloads /></>}
                 {product.kind !== "Membership" && (!isSpiritTonePreview || completePackageReady) && (
                   isAndroidReader() || product.sourcePrice
-                    ? <ShopCheckout key={product.id} productId={product.id} price={price} />
+                    ? <ShopCheckout key={`checkout-${product.id}`} productId={product.id} price={price} />
                     : <p className="mt-3 text-sm font-semibold text-orange-800 dark:text-orange-300">{tx("Coming soon. Pricing and downloads are being prepared.")}</p>
                 )}
               </div>
