@@ -11,7 +11,7 @@ function hasSeenAnnouncement() {
   try { return localStorage.getItem(seenKey) !== null; } catch { return true; }
 }
 
-export function BibleCardAnnouncement({ seasonal }: { seasonal: boolean }) {
+export function BibleCardAnnouncement({ seasonal, compactClassName }: { seasonal: boolean; compactClassName?: string }) {
   const [, navigate] = useLocation();
   const [open, setOpen] = useState(false);
   const [preview, setPreview] = useState<string>();
@@ -55,7 +55,10 @@ export function BibleCardAnnouncement({ seasonal }: { seasonal: boolean }) {
   }, [preset]);
 
   return <>
-    <Link href={BIBLE_CARD_EDITOR_PATH} data-testid="today-bible-card"
+    {compactClassName ? <Link href={BIBLE_CARD_EDITOR_PATH} data-testid="today-bible-card" className={`${compactClassName} bg-card text-primary hover:bg-muted`}>
+      <ImagePlus className="size-4 shrink-0" aria-hidden="true" />
+      <span>Create a Bible Card</span>
+    </Link> : <Link href={BIBLE_CARD_EDITOR_PATH} data-testid="today-bible-card"
       className="group flex items-center gap-3 rounded-xl border border-primary/20 bg-card p-2.5 shadow-sm hover:border-primary/50 focus-visible:ring-2 focus-visible:ring-primary sm:px-4">
       <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary" aria-hidden="true"><ImagePlus className="size-5" /></span>
       <span className="min-w-0 flex-1">
@@ -63,7 +66,7 @@ export function BibleCardAnnouncement({ seasonal }: { seasonal: boolean }) {
         <span className="block text-xs text-muted-foreground">{seasonal ? "Share a little Christmas encouragement with someone you love." : "Make a verse image or a personal greeting card."}</span>
       </span>
       <ArrowRight className="size-4 shrink-0 text-primary" aria-hidden="true" />
-    </Link>
+    </Link>}
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogContent className="max-h-[90dvh] max-w-[min(92vw,30rem)] gap-4 overflow-y-auto rounded-2xl p-5 sm:p-6" data-testid="bible-card-welcome">
         <DialogHeader className="gap-1.5 pr-5">
