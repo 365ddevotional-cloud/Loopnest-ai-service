@@ -9,7 +9,7 @@ import { shareAsImage } from "@/share/shareImage";
 import { CARD_PHOTO_MAX_BYTES, NAME_POSITIONS, renderVerseCard, type CardLayer, type CardLayout, type CardPoint, type NamePosition } from "@/share/verseCardArtwork";
 import { BIBLE_STORY_COLLECTIONS, VERSE_CARD_COLLECTIONS, type CardTheme } from "@/share/verseCardThemes";
 
-const layerLabels: Record<CardLayer, string> = { panel: "Verse text and panel", recipient: "Recipient name", sender: "Sender name" };
+const layerLabels: Record<CardLayer, string> = { panel: "Text background", writeup: "Verse text", recipient: "Recipient name", sender: "Sender name" };
 
 const titles: CardTitle[] = ["", "Be Encouraged", "God's Word for You", "Daily Promise", "Happy Birthday", "Congratulations", "Merry Christmas"];
 
@@ -42,6 +42,7 @@ export function VerseCardDialog({ mode, verseText, reference, translation, initi
   const [senderPosition, setSenderPosition] = useState<NamePosition>("bottom-center");
   const [textOutline, setOutline] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [writeupScale, setWriteupScale] = useState(100);
   const [panelScale, setPanelScale] = useState(100);
   const [layoutPositions, setLayoutPositions] = useState<Partial<Record<CardLayer, CardPoint>>>({});
   const [activeLayer, setActiveLayer] = useState<CardLayer>();
@@ -51,8 +52,8 @@ export function VerseCardDialog({ mode, verseText, reference, translation, initi
     verseText, reference, translation, theme, photo, title, fontSize, isBold, isItalic, textColor, textOutline,
     recipientName: recipientName.trim(), senderName: senderName.trim(),
     recipientPosition, senderPosition, panelColor, panelOpacity: panelOpacity / 100,
-    layoutPositions, panelScale: panelScale / 100,
-  }), [verseText, reference, translation, theme, photo, title, fontSize, isBold, isItalic, textColor, textOutline, recipientName, senderName, recipientPosition, senderPosition, panelColor, panelOpacity, layoutPositions, panelScale]);
+    layoutPositions, panelScale: panelScale / 100, writeupScale: writeupScale / 100,
+  }), [verseText, reference, translation, theme, photo, title, fontSize, isBold, isItalic, textColor, textOutline, recipientName, senderName, recipientPosition, senderPosition, panelColor, panelOpacity, layoutPositions, panelScale, writeupScale]);
   const [result, setResult] = useState<{ options: typeof options; blob?: Blob; url?: string; error?: string; layout?: CardLayout }>();
   const preview = result?.options === options ? result : undefined;
 
@@ -122,7 +123,7 @@ export function VerseCardDialog({ mode, verseText, reference, translation, initi
             {result?.url && result.layout ? (
               <div className="relative">
                 <img src={result.url} draggable={false} className="block max-h-80 max-w-full" alt={`Card preview for ${reference}`} />
-                {(["panel", "recipient", "sender"] as const).map(layer => {
+                {(["panel", "writeup", "recipient", "sender"] as const).map(layer => {
                   const box = result.layout?.layers[layer];
                   if (!box) return null;
                   const position = activeLayer === layer && dragPoint ? dragPoint : box;
@@ -134,7 +135,7 @@ export function VerseCardDialog({ mode, verseText, reference, translation, initi
                   return <button key={layer} type="button" aria-label={`Move ${layerLabels[layer]}`}
                     className="absolute touch-none cursor-grab rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-white aria-pressed:border-2 aria-pressed:border-dashed aria-pressed:border-white active:cursor-grabbing"
                     aria-pressed={activeLayer === layer}
-                    style={{ left: `${position.x * 100}%`, top: `${position.y * 100}%`, width: `${box.width * 100}%`, height: `${box.height * 100}%` }}
+                    style={{ left: `${position.x * 100}%`, top: `${position.y * 100}%`, width: `${box.width * 100}%`, height: `${box.height * 100}%`, zIndex: activeLayer === layer ? 1 : undefined }}
                     onClick={() => setActiveLayer(layer)}
                     onPointerDown={event => {
                       if (event.button !== 0 || drag.current) return;
@@ -174,15 +175,29 @@ export function VerseCardDialog({ mode, verseText, reference, translation, initi
                 <p role="status" className="text-sm text-muted-foreground">Preparing preview…</p>}
           </div>
           <div className="space-y-2">
-            <p className="text-sm text-muted-foreground">Drag the verse panel or either name on the preview to move it. The logo and footer stay in place.</p>
+            <p className="text-sm text-muted-foreground">Drag a layer to move it. If layers overlap, choose the one you want to move. The logo and footer stay fixed.</p>
             <label className="flex items-center gap-2 text-sm">
-              Text panel size
+              Layer to move
+              <select className="rounded border bg-background p-2" value={activeLayer ?? ""} onChange={event => setActiveLayer((event.target.value || undefined) as CardLayer | undefined)}>
+                <option value="">Tap a layer</option>
+                {(["writeup", "panel", "recipient", "sender"] as const).filter(layer => result?.layout?.layers[layer]).map(layer =>
+                  <option key={layer} value={layer}>{layerLabels[layer]}</option>)}
+              </select>
+            </label>
+            <label className="flex items-center gap-2 text-sm">
+              Verse text size
+              <input type="range" className="min-w-0 flex-1 accent-primary" min={75} max={100} value={writeupScale} onChange={event => setWriteupScale(Number(event.target.value))} />
+              <output>{writeupScale}%</output>
+            </label>
+            <label className="flex items-center gap-2 text-sm">
+              Text background size
               <input type="range" className="min-w-0 flex-1 accent-primary" min={75} max={100} value={panelScale} onChange={event => setPanelScale(Number(event.target.value))} />
               <output>{panelScale}%</output>
             </label>
             <Button type="button" variant="outline" size="sm" onClick={() => {
               setLayoutPositions({});
               setPanelScale(100);
+              setWriteupScale(100);
               setActiveLayer(undefined);
             }}>Reset placement</Button>
           </div>
