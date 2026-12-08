@@ -1,4 +1,4 @@
-const CACHE_NAME = '365dd-v11';
+const CACHE_NAME = '365dd-v12';
 const API_CACHE_NAME = '365dd-api-v5';
 const MUSIC_CACHE_NAME = 'spirittone-music-v2';
 
@@ -205,7 +205,7 @@ self.addEventListener('fetch', (event) => {
   if (isStaticAsset(url)) {
     event.respondWith(
       fetch(event.request).then((response) => {
-        if (response.ok) {
+        if (response.ok && !response.headers.get("content-type")?.includes("text/html")) {
           const clone = response.clone();
           caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
         }
@@ -213,7 +213,7 @@ self.addEventListener('fetch', (event) => {
       }).catch(() => {
         return caches.match(event.request).then((cached) => {
           if (cached) return cached;
-          return caches.match('/offline.html');
+          return Response.error();
         });
       })
     );

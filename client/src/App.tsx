@@ -1,3 +1,4 @@
+import { getAudienceBrowserId, trackFeatureArrival } from "@/lib/feature-usage";
 import PrayerReadingPlan from "@/pages/PrayerReadingPlan";
 import LoopNestSeparated from "@/pages/LoopNestSeparated";
 import { useEffect, useState } from "react";
@@ -283,16 +284,13 @@ function AppContent() {
 
   useEffect(() => {
     stopAudioOnNavigate();
+    trackFeatureArrival(location);
   }, [location]);
 
   useEffect(() => {
     if (location.startsWith("/admin") || (window as any).Capacitor?.isNativePlatform?.()) return;
     try {
-      let browserId = localStorage.getItem("audience-browser-id");
-      if (!browserId) {
-        browserId = crypto.randomUUID();
-        localStorage.setItem("audience-browser-id", browserId);
-      }
+      const browserId = getAudienceBrowserId();
       // One browser per UTC day, regardless of how many pages it opens.
       fetch("/api/analytics/visit", {
         method: "POST", headers: { "Content-Type": "application/json" },

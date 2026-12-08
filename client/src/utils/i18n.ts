@@ -7,20 +7,8 @@ import ha from "@/locales/ha.json";
 import ig from "@/locales/ig.json";
 
 export type LocaleKeys = keyof typeof en;
-export const READING_LANGUAGES = [
-  { code: "en", label: "English" },
-  { code: "es", label: "Español" },
-  { code: "fr", label: "Français" },
-  { code: "yo", label: "Èdè Yorùbá" },
-  { code: "pcm", label: "Naijá Pidgin" },
-  { code: "ha", label: "Hausa" },
-  { code: "ig", label: "Igbo" },
-  { code: "he", label: "עברית (Hebrew)" },
-  { code: "hi", label: "हिन्दी (Hindi)" },
-  { code: "ar", label: "العربية (Arabic)" },
-  { code: "zh", label: "中文 (Mandarin Chinese)" },
-  { code: "ko", label: "한국어 (Korean)" },
-] as const;
+import { READING_LANGUAGES } from "@shared/reading-languages";
+export { READING_LANGUAGES };
 export const APP_LANGUAGE_CODES = READING_LANGUAGES.map(({ code }) => code);
 export type AppLanguage = typeof APP_LANGUAGE_CODES[number];
 const locales: Record<AppLanguage, Partial<Record<LocaleKeys, string>>> = {

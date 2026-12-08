@@ -1,3 +1,5 @@
+import { queryClient } from "@/lib/queryClient";
+import { trackFeatureUsage } from "@/lib/feature-usage";
 import { createContext, useContext, useState, useEffect, useRef, useCallback, useMemo, type ReactNode } from "react";
 import { useUser } from "@/contexts/UserContext";
 import { startMusicPlayback, supportsNativeMusicControls, usesSystemMusicVolume } from "@/lib/music-volume";
@@ -367,6 +369,9 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
             playTrackRef.current.accumulated = track.accumulated + delta;
             if (playTrackRef.current.accumulated >= 10 && !playCountedRef.current.has(song.id)) {
               playCountedRef.current.add(song.id);
+              if (queryClient.getQueryData<{ id: number }>(["/api/songs/featured"])?.id === song.id) {
+                trackFeatureUsage("weekly_song_play");
+              }
               fetch(`/api/songs/${song.id}/events`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },

@@ -21,6 +21,45 @@
   </head>
   <body>
     <div id="root"></div>
+    <section id="startup-recovery" hidden style="max-width:28rem;margin:15vh auto;padding:1.5rem;text-align:center">
+      <h1>This page couldn’t load</h1>
+      <p>Reload to return to the same page.</p>
+      <button type="button" id="startup-retry">Reload page</button>
+    </section>
+    <script>
+      (() => {
+        const root = document.getElementById("root");
+        const recovery = document.getElementById("startup-recovery");
+        const key = "devotional-startup-retry";
+        const showRecovery = () => { recovery.hidden = false; };
+        const recover = () => {
+          if (!root.hasChildNodes()) showRecovery();
+          if (navigator.onLine === false) return;
+          try {
+            const now = Date.now();
+            if (now - Number(sessionStorage.getItem(key)) < 30000) return;
+            sessionStorage.setItem(key, String(now));
+          } catch { return; }
+          location.reload();
+        };
+        document.getElementById("startup-retry").addEventListener("click", () => location.reload());
+        window.addEventListener("error", (event) => {
+          if (event.target instanceof HTMLScriptElement && event.target.type === "module") recover();
+        }, true);
+        window.addEventListener("vite:preloadError", () => recover());
+        window.addEventListener("pageshow", (event) => {
+          if (event.persisted && !root.hasChildNodes()) recover();
+        });
+        const timer = setTimeout(() => { if (!root.hasChildNodes()) showRecovery(); }, 12000);
+        const observer = new MutationObserver(() => {
+          if (!root.hasChildNodes()) return;
+          clearTimeout(timer);
+          recovery.hidden = true;
+          observer.disconnect();
+        });
+        observer.observe(root, { childList: true });
+      })();
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

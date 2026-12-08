@@ -10,10 +10,19 @@ export function serveStatic(app: Express) {
     );
   }
 
-  app.use(express.static(distPath));
+  app.use(express.static(distPath, {
+    setHeaders(res, file) {
+      if (file.endsWith(".html") || file.endsWith("/service-worker.js")) {
+        res.setHeader("Cache-Control", "no-cache");
+      }
+    },
+  }));
 
-  // fall through to index.html if the file doesn't exist
+  app.use("/assets", (_req, res) => {
+    res.set("Cache-Control", "no-store").sendStatus(404);
+  });
+
   app.use("*", (_req, res) => {
-    res.sendFile(path.resolve(distPath, "index.html"));
+    res.set("Cache-Control", "no-cache").sendFile(path.resolve(distPath, "index.html"));
   });
 }

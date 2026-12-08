@@ -1,3 +1,4 @@
+import { canViewOwnerFeatureUsage } from "../shared/feature-usage";
 import { startNaturalDevotionalNarration } from "./natural-devotional-narration";
 import measuredSongDurations from "./song-durations.json";
 import { ensureMusicAlbumsTable, musicAlbumStorage } from "./music-album-storage";
@@ -22,7 +23,7 @@ import { registerMinistryShopRoutes } from "./ministry-shop";
 import { registerBibleCardTranslation } from "./bible-card-translation";
 import { registerAdminAuth } from "./admin-auth";
 import { registerMusicCommerceRoutes } from "./music-commerce";
-import { ensureAudienceAnalyticsTables, recordBrowserVisit, recordAudienceSongEvent, getAudienceAnalytics, savePlayStoreVisit } from "./audience-analytics";
+import { ensureAudienceAnalyticsTables, recordBrowserVisit, recordAudienceSongEvent, getAudienceAnalytics, savePlayStoreVisit, recordFeatureUsage, getFeatureUsage } from "./audience-analytics";
 import { ensureMusicOrdersTable, musicOrderStorage } from "./music-commerce-storage";
 import { getMusicDownloadUrl } from "./integrations/object_storage/routes";
 import { getDownloadAccess } from "./download-access";
@@ -6053,6 +6054,36 @@ export async function registerRoutes(
       res.status(503).json({ message: "Visitor analytics unavailable" });
     }
   });
+  app.post("/api/analytics/feature", async (req, res) => {
+    const { event, language, browserId } = req.body ?? {};
+    try {
+      const accepted = await recordFeatureUsage(event, language, browserId);
+      res.status(accepted ? 204 : 400).end();
+    } catch (error) {
+      console.error("Feature usage write failed:", error);
+      res.sendStatus(503);
+    }
+  });
+
+  app.get("/api/admin/feature-usage", async (req, res) => {
+    res.set("Cache-Control", "private, no-store");
+    if (!req.session?.isAdmin) {
+      const token = req.get("authorization")?.match(/^Bearer (.+)$/i)?.[1];
+      const identity = token ? await verifyShopToken(token).catch(() => null) : null;
+      if (identity?.email_verified !== true || !canViewOwnerFeatureUsage(identity.email)) {
+        return res.sendStatus(403);
+      }
+    }
+    const days = Number(req.query.days ?? 30);
+    if (![7, 30, 90].includes(days)) return res.sendStatus(400);
+    try {
+      res.json(await getFeatureUsage(days));
+    } catch (error) {
+      console.error("Feature usage report failed:", error);
+      res.sendStatus(503);
+    }
+  });
+
   app.get("/api/admin/audience", requireAdmin, async (req, res) => {
     try {
       const days = Number(req.query.days);
