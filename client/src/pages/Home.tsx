@@ -1,3 +1,4 @@
+import { trackContinueReading, trackFeatureUsage } from "@/lib/feature-usage";
 import { getContinueReading } from "@/lib/continue-reading";
 import { useTodayDevotional } from "@/hooks/use-devotionals";
 import { DevotionalCard } from "@/components/DevotionalCard";
@@ -83,7 +84,7 @@ export default function Home() {
       <div className="grid grid-cols-3 divide-x overflow-hidden rounded-xl border border-border/70" data-testid="home-feature-strip">
         <SongMiniCard compact />
         <ShopFeature compact />
-        <Link href="/today/translation" className={`${featureTileClass} flex-col gap-0.5 text-center`}>
+        <Link href="/today/translation" onClick={() => trackFeatureUsage("language_open")} className={`${featureTileClass} flex-col gap-0.5 text-center`}>
             <Globe2 className="h-4 w-4 text-primary" aria-hidden="true" />
             <span>{tx("Try a translation")}</span>
             <span className="text-[10px] font-bold leading-tight sm:text-xs">Read in your language.</span>
@@ -91,11 +92,11 @@ export default function Home() {
       </div>
       <BibleCardAnnouncement seasonal={!!christmasBackground} />
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-        {continuation && <Link href={continuation.href} className={`py-2 font-semibold text-primary underline ${christmas ? "inline-flex items-center gap-1.5" : ""}`} data-testid="continue-reading">
+        {continuation && <Link href={continuation.href} onClick={() => trackContinueReading(continuation.href)} className={`py-2 font-semibold text-primary underline ${christmas ? "inline-flex items-center gap-1.5" : ""}`} data-testid="continue-reading">
           {christmas && <Bell aria-hidden="true" className="size-4 shrink-0 fill-[#17603d] text-[#17603d] dark:fill-[#79d7a1] dark:text-[#79d7a1]" />}
           <span>Continue Reading · {continuation.label}</span>
         </Link>}
-        <Link href="/reading-plans/learning-to-pray" className={`py-2 font-semibold text-primary underline ${christmas ? "inline-flex items-center gap-1.5" : ""}`}>
+        <Link href="/reading-plans/learning-to-pray" onClick={() => trackFeatureUsage("prayer_plan_click")} className={`py-2 font-semibold text-primary underline ${christmas ? "inline-flex items-center gap-1.5" : ""}`}>
           {christmas && <span aria-hidden="true" className="relative h-4 w-5 shrink-0">
             <span className="absolute bottom-0 left-0 size-3 rounded-full bg-[#b4233b] before:absolute before:-top-0.5 before:left-1 before:h-1 before:w-1 before:rounded-sm before:bg-[#9b651c] after:absolute after:left-0.5 after:top-0.5 after:size-1 after:rounded-full after:bg-white/60" />
             <span className="absolute right-0 top-0.5 size-2.5 rounded-full bg-[#d23a4e] before:absolute before:-top-0.5 before:left-[3px] before:h-1 before:w-1 before:rounded-sm before:bg-[#9b651c] after:absolute after:left-0.5 after:top-0.5 after:size-0.5 after:rounded-full after:bg-white/60" />

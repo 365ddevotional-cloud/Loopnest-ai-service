@@ -1,3 +1,4 @@
+import { trackFeatureUsage } from "@/lib/feature-usage";
 import { useI18n } from "@/hooks/useI18n";
 import { applyAppLanguage, getCurrentLang, READING_LANGUAGES as LANGUAGES, type AppLanguage } from "@/utils/i18n";
 import { useEffect } from "react";
@@ -45,11 +46,12 @@ export function LanguageSwitcher() {
   const {t,lang:currentLang}=useI18n();
 
   const handleSelect = (code: string) => {
+    trackFeatureUsage("language_select", code);
     applyAppLanguage(code as AppLanguage);
   };
 
   return (
-    <DropdownMenu>
+    <DropdownMenu onOpenChange={(open) => { if (open) trackFeatureUsage("language_open"); }}>
       <DropdownMenuTrigger asChild>
         <Button
           variant="ghost"
@@ -92,6 +94,7 @@ export function MobileLanguageSwitcher({ onSelect }: { onSelect?: () => void } =
   const {t,lang:currentLang}=useI18n();
 
   const handleSelect = (code: string) => {
+    trackFeatureUsage("language_select", code);
     applyAppLanguage(code as AppLanguage);
   };
 

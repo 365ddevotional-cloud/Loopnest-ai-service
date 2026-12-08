@@ -1,3 +1,4 @@
+import { trackFeatureUsage } from "@/lib/feature-usage";
 import { featureCoverClass, featureTileClass, featureTitleClass } from "./homeFeatureTile";
 import { ChristmasInstrumentalLink } from "@/components/ChristmasInstrumentalLink";
 import { musicEdition } from "@shared/song-editions";
@@ -293,6 +294,19 @@ export function SongOfTheWeek() {
   const { isPlaying, currentTime, duration, loading: audioLoading, error: audioError, togglePlay, seek, volume, isMuted, setVolume, toggleMute } =
     useAudioPlayer(song);
 
+  const playerSection = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!song || !playerSection.current || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some(entry => entry.isIntersecting)) {
+        trackFeatureUsage("weekly_song_view");
+        observer.disconnect();
+      }
+    });
+    observer.observe(playerSection.current);
+    return () => observer.disconnect();
+  }, [song?.id]);
+
   const [isFavorite, setIsFavorite] = useState(false);
   const [showLyrics, setShowLyrics] = useState(false);
   const [showTestimony, setShowTestimony] = useState(false);
@@ -353,6 +367,7 @@ export function SongOfTheWeek() {
   return (
     <>
       <div
+        ref={playerSection}
         id="song-of-the-week-full"
         className="rounded-2xl overflow-hidden shadow-xl border border-border/30"
         data-testid="section-song-of-the-week"
@@ -704,6 +719,7 @@ export function SongMiniCard({ compact = false }: { compact?: boolean } = {}) {
   const { isPlaying: miniIsPlaying, togglePlay } = useAudioPlayer(song);
 
   const handlePlayPause = () => {
+    trackFeatureUsage("weekly_song_open");
     // Start inside the tap so iPhone keeps user activation. Navigation and
     // scrolling must not delay or synthesize the audio-start gesture.
     togglePlay();
@@ -723,7 +739,7 @@ export function SongMiniCard({ compact = false }: { compact?: boolean } = {}) {
       <button type="button" className={featureTileClass} onClick={handlePlayPause} aria-pressed={miniIsPlaying}>
         {label}
       </button>
-    ) : <Link href="/music" className={featureTileClass}>{label}</Link>;
+    ) : <Link href="/music" className={featureTileClass} onClick={() => trackFeatureUsage("weekly_song_open")}>{label}</Link>;
   }
   if (!song) return null;
 

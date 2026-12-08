@@ -1,3 +1,5 @@
+import { FeatureUsageReport } from "@/components/FeatureUsageReport";
+import { canViewOwnerFeatureUsage } from "@shared/feature-usage";
 import { translateAppText as tx } from "@/utils/i18n";
 import { useI18n } from "@/hooks/useI18n";
 import { DownloadAccessCard } from "@/components/DownloadAccessCard";
@@ -212,6 +214,9 @@ export default function AccountPage() {
   return (
     <div className="max-w-lg mx-auto py-10 px-4 space-y-6">
       <DownloadAccessCard />
+      {user && emailVerified && canViewOwnerFeatureUsage(user.email) && (
+        <FeatureUsageReport owner={{ uid: user.uid, getIdToken }} />
+      )}
       <div className="flex items-center justify-between">
         <div>
           <h1 className="font-serif text-2xl font-semibold text-foreground">{tx("My Account")}</h1>

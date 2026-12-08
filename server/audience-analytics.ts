@@ -1,3 +1,5 @@
+import { featureUsageLabels } from "../shared/feature-usage";
+import { READING_LANGUAGES } from "../shared/reading-languages";
 import { createHash } from "crypto";
 import type { Request } from "express";
 import { sql } from "drizzle-orm";
@@ -5,6 +7,11 @@ import { db } from "./db";
 
 // No IP addresses, raw browser identifiers, or user agents are retained.
 export async function ensureAudienceAnalyticsTables() {
+  await db.execute(sql`CREATE TABLE IF NOT EXISTS audience_feature_usage (
+    day date NOT NULL, event text NOT NULL, language text NOT NULL,
+    visitor_hash text NOT NULL, hits integer NOT NULL DEFAULT 1,
+    PRIMARY KEY (day, event, language, visitor_hash)
+  )`);
   await db.execute(sql`CREATE TABLE IF NOT EXISTS audience_visit_days (
     day date NOT NULL, visitor_hash text NOT NULL, country text NOT NULL DEFAULT 'Unknown',
     PRIMARY KEY (day, visitor_hash)
@@ -31,7 +38,7 @@ export function requestCountry(req: Request): string {
 export async function recordBrowserVisit(req: Request, browserId: unknown): Promise<boolean> {
   if (typeof browserId !== "string" || !/^[a-f0-9-]{36}$/i.test(browserId)) throw new Error("Invalid browser ID");
   const day = new Date().toISOString().slice(0, 10);
-  const hash = createHash("sha256").update(`${day}:${process.env.SESSION_SECRET ?? process.env.DATABASE_URL}:${browserId}`).digest("hex");
+  const hash = audienceHash(day, browserId);
   const result = await db.execute(sql`
     INSERT INTO audience_visit_days(day, visitor_hash, country)
     VALUES (${day}, ${hash}, ${requestCountry(req)})
@@ -75,4 +82,32 @@ export async function savePlayStoreVisit(day: string, country: string, visitors:
   await db.execute(sql`INSERT INTO play_store_visits(day, country, visitors)
     VALUES (${day}, ${country}, ${visitors})
     ON CONFLICT (day, country) DO UPDATE SET visitors = EXCLUDED.visitors`);
+}
+
+function audienceHash(day: string, browserId: string) {
+  return createHash("sha256").update(`${day}:${process.env.SESSION_SECRET ?? process.env.DATABASE_URL}:${browserId}`).digest("hex");
+}
+
+export async function recordFeatureUsage(event: unknown, language: unknown, browserId: unknown) {
+  if (typeof event !== "string" || !Object.prototype.hasOwnProperty.call(featureUsageLabels, event)) return false;
+  if (typeof browserId !== "string" || !/^[a-f0-9-]{36}$/i.test(browserId)) return false;
+  if (event === "language_select" ? !READING_LANGUAGES.some(item => item.code === language) : language !== "") return false;
+
+  const day = new Date().toISOString().slice(0, 10);
+  await db.execute(sql`
+    INSERT INTO audience_feature_usage(day, event, language, visitor_hash)
+    VALUES (${day}, ${event}, ${language}, ${audienceHash(day, browserId)})
+    ON CONFLICT (day, event, language, visitor_hash)
+    DO UPDATE SET hits = audience_feature_usage.hits + 1
+  `);
+  return true;
+}
+
+export async function getFeatureUsage(days: number) {
+  const since = new Date(Date.now() - (days - 1) * 86400000).toISOString().slice(0, 10);
+  const { rows } = await db.execute(sql`
+    SELECT event, language, SUM(hits)::int AS total, COUNT(*)::int AS "browserDays"
+    FROM audience_feature_usage WHERE day >= ${since} GROUP BY event, language
+  `);
+  return rows;
 }

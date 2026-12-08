@@ -1,3 +1,4 @@
+import { FeatureUsageReport } from "@/components/FeatureUsageReport";
 import MusicAlbumAdmin from "@/components/MusicAlbumAdmin";
 import { FeedbackAdmin } from "@/components/FeedbackAdmin";
 import { ContentTranslationReview } from "@/components/ContentTranslationReview";
@@ -6167,6 +6168,7 @@ function AppAnalyticsAdmin() {
 
   return (
     <div className="space-y-6">
+      <FeatureUsageReport />
       <AudienceAnalyticsAdmin />
       <p className="text-xs text-muted-foreground bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
         <strong>Signed-in account metrics below:</strong> Activity records for registered users.
