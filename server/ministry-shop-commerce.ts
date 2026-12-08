@@ -27,7 +27,19 @@ const appTag = "365-ministry-shop-v1";
 const base = "https://365dailydevotional.com";
 const ephesiansKjvProductId = "1bba40cc97204b8aa57361330939018b";
 
+const earlyChurchStudyEditionId = "536bc4bfe47844c987ddf092ac569032";
+const earlyChurchSalesCountries = new Set(["US", "GB", "AU"]);
+
+function checkoutPrice(product: Parameters<typeof ministryShopPrice>[0], country: string, prices: Parameters<typeof ministryShopPrice>[2]) {
+  const price = ministryShopPrice(product, country, prices);
+  if (product.id !== earlyChurchStudyEditionId || !price) return price;
+  return { ...price, amount: 499, currency: "USD", usdFallback: true };
+}
+
 function canSellInCountry(productId: string, country: string, detectedCountry: string | null) {
+  if (productId === earlyChurchStudyEditionId) {
+    return detectedCountry === country && earlyChurchSalesCountries.has(country);
+  }
   if (productId !== ephesiansKjvProductId) return true;
   // This edition may only be sold outside the UK. Require a server-resolved
   // country so selecting a currency cannot bypass the restriction.
@@ -300,7 +312,7 @@ export function registerMinistryShopCommerce(app: Express, verifyToken: VerifyTo
         for (const [id, files] of groups) if (byId.has(id) && await canSell(id, files, byId.get(id))) purchasable.add(id);
       }
       res.json({ country, products: Object.fromEntries((await Promise.all(catalog.map(async item => {
-        const price = ministryShopPrice(item, country, local);
+        const price = checkoutPrice(item, country, local);
         const countryAllowed = canSellInCountry(item.id, country, detectedCountry);
         const edition = countryAllowed && item.kind === "Book" && audiobooks.configured() ? await audiobooks.currentEdition(item.id) : undefined;
         const audioReady = !!price && price.currency === "USD" && audiobooks.ready(edition);
@@ -320,12 +332,13 @@ export function registerMinistryShopCommerce(app: Express, verifyToken: VerifyTo
       const { productId, country, amount, currency, purchaseKind, bookSessionId } = parsed.data;
       const detected = musicCountryFromRequest(req);
       if (!canSellInCountry(productId, country, detected)) {
+        if (productId === earlyChurchStudyEditionId) issue(403, "This edition is available for purchase in the United States, United Kingdom, and Australia.");
         if (country === "GB" || detected === "GB") issue(403, "This edition is unavailable for purchase in the United Kingdom.");
         issue(409, "We couldn't verify your country for this edition. Refresh before paying.");
       }
       if (detected && detected !== country) issue(409, "Your network location differs from your displayed country. Refresh before paying.");
       const item = await getShopProduct(productId);
-      const price = item && ministryShopPrice(item, country, prices());
+      const price = item && checkoutPrice(item, country, prices());
       if (!item || !price?.stripeSupported || !countries.has(country)) issue(409, "Stripe checkout is unavailable for this product and currency.");
       if (price.usdFallback && !detected) issue(409, "We couldn't confirm your country for this price. Refresh before paying.");
       const expectedAmount = purchaseKind === "ebook" ? price.amount : audioTotal(price.amount,purchaseKind,price.currency);
