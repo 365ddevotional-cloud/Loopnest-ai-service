@@ -23,6 +23,20 @@ export async function ensureMinistryShopTables() {
     await client.query("SET LOCAL statement_timeout = '5s'");
     await client.query("SELECT pg_advisory_xact_lock(365, 23)");
     for (const script of scripts) await client.query(script);
+    // Correct the display metadata for this recording and its shop listing.
+    // Keep the existing product ID and song slug for purchases and shared links.
+    await client.query(`UPDATE ministry_shop_managed_products
+      SET payload = payload || jsonb_strip_nulls(jsonb_build_object(
+        'title', replace(payload->>'title', 'Baritone Remix', 'Remix'),
+        'description', replace(payload->>'description', ' with a deep baritone lead', '')
+      )), updated_at = now()
+      WHERE id = '0c8922e7bdea445d9017ef3d2350650a'
+        AND (payload->>'title' LIKE '%Baritone Remix%'
+          OR payload->>'description' LIKE '% with a deep baritone lead%')`);
+    await client.query(`UPDATE songs SET
+      title = replace(title, 'Baritone Remix', 'Remix'), updated_at = now()
+      WHERE id = 89 AND slug = 'whistle-for-the-king-christmas-a2-baritone-remix'
+        AND title LIKE '%Baritone Remix%'`);
     // These are private extraction drafts from the approved customer PDFs.
     // They never become a public reader or paid audio offer without a review.
     const draftDirectory = process.env.NODE_ENV === "production" ? "dist/shop-migrations/readers" : "server/shop-reader-drafts";
