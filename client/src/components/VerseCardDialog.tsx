@@ -1,13 +1,15 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Download, Loader2, Share2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
-import { generateGreetingCard, shareAsCard, type CardTitle } from "@/share/shareCard";
-import { generateVerseImage, shareAsImage } from "@/share/shareImage";
-import { CARD_PHOTO_MAX_BYTES, NAME_POSITIONS, type NamePosition } from "@/share/verseCardArtwork";
+import { shareAsCard, type CardTitle } from "@/share/shareCard";
+import { shareAsImage } from "@/share/shareImage";
+import { CARD_PHOTO_MAX_BYTES, NAME_POSITIONS, renderVerseCard, type CardLayer, type CardLayout, type CardPoint, type NamePosition } from "@/share/verseCardArtwork";
 import { BIBLE_STORY_COLLECTIONS, VERSE_CARD_COLLECTIONS, type CardTheme } from "@/share/verseCardThemes";
+
+const layerLabels: Record<CardLayer, string> = { panel: "Verse text and panel", recipient: "Recipient name", sender: "Sender name" };
 
 const titles: CardTitle[] = ["", "Be Encouraged", "God's Word for You", "Daily Promise", "Happy Birthday", "Congratulations", "Merry Christmas"];
 
@@ -40,24 +42,30 @@ export function VerseCardDialog({ mode, verseText, reference, translation, initi
   const [senderPosition, setSenderPosition] = useState<NamePosition>("bottom-center");
   const [textOutline, setOutline] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [panelScale, setPanelScale] = useState(100);
+  const [layoutPositions, setLayoutPositions] = useState<Partial<Record<CardLayer, CardPoint>>>({});
+  const [activeLayer, setActiveLayer] = useState<CardLayer>();
+  const [dragPoint, setDragPoint] = useState<CardPoint>();
+  const drag = useRef<{ pointer: number; start: CardPoint; origin: CardPoint; width: number; height: number }>();
   const options = useMemo(() => ({
     verseText, reference, translation, theme, photo, title, fontSize, isBold, isItalic, textColor, textOutline,
     recipientName: recipientName.trim(), senderName: senderName.trim(),
     recipientPosition, senderPosition, panelColor, panelOpacity: panelOpacity / 100,
-  }), [verseText, reference, translation, theme, photo, title, fontSize, isBold, isItalic, textColor, textOutline, recipientName, senderName, recipientPosition, senderPosition, panelColor, panelOpacity]);
-  const [result, setResult] = useState<{ options: typeof options; blob?: Blob; url?: string; error?: string }>();
+    layoutPositions, panelScale: panelScale / 100,
+  }), [verseText, reference, translation, theme, photo, title, fontSize, isBold, isItalic, textColor, textOutline, recipientName, senderName, recipientPosition, senderPosition, panelColor, panelOpacity, layoutPositions, panelScale]);
+  const [result, setResult] = useState<{ options: typeof options; blob?: Blob; url?: string; error?: string; layout?: CardLayout }>();
   const preview = result?.options === options ? result : undefined;
 
   useEffect(() => {
     let active = true;
-    let url: string | undefined;
     const timer = window.setTimeout(async () => {
       try {
-        const blob = await (greeting ? generateGreetingCard(options) : generateVerseImage(options));
+        let layout: CardLayout | undefined;
+        const blob = await renderVerseCard(options, value => { layout = value; });
         if (!active) return;
         if (!blob) throw new Error("The preview could not be created.");
-        url = URL.createObjectURL(blob);
-        setResult({ options, blob, url });
+        const url = URL.createObjectURL(blob);
+        setResult({ options, blob, url, layout });
       } catch (error) {
         if (active) setResult({ options, error: error instanceof Error ? error.message : "The preview could not be created." });
       }
@@ -65,9 +73,13 @@ export function VerseCardDialog({ mode, verseText, reference, translation, initi
     return () => {
       active = false;
       window.clearTimeout(timer);
-      if (url) URL.revokeObjectURL(url);
     };
-  }, [options, greeting]);
+  }, [options]);
+
+  useEffect(() => {
+    const url = result?.url;
+    return () => { if (url) URL.revokeObjectURL(url); };
+  }, [result?.url]);
 
   async function share() {
     if (!preview?.blob) return;
@@ -107,9 +119,72 @@ export function VerseCardDialog({ mode, verseText, reference, translation, initi
         </DialogHeader>
         <div className="space-y-4">
           <div className="flex min-h-36 items-center justify-center rounded-lg bg-muted p-2" aria-busy={!preview}>
-            {preview?.url ? <img src={preview.url} className="max-h-80 w-full object-contain" alt={`Card preview for ${reference}`} /> :
-              preview?.error ? <p role="alert" className="text-sm">{preview.error}</p> :
+            {result?.url && result.layout ? (
+              <div className="relative">
+                <img src={result.url} draggable={false} className="block max-h-80 max-w-full" alt={`Card preview for ${reference}`} />
+                {(["panel", "recipient", "sender"] as const).map(layer => {
+                  const box = result.layout?.layers[layer];
+                  if (!box) return null;
+                  const position = activeLayer === layer && dragPoint ? dragPoint : box;
+                  const clamp = (point: CardPoint) => ({
+                    x: Math.max(.008, Math.min(1 - box.width - .008, point.x)),
+                    y: Math.max(.008, Math.min((result.layout?.contentBottom ?? 1) - box.height - .008, point.y)),
+                  });
+                  const moveTo = (point: CardPoint) => setLayoutPositions(current => ({ ...current, [layer]: point }));
+                  return <button key={layer} type="button" aria-label={`Move ${layerLabels[layer]}`}
+                    className="absolute touch-none cursor-grab rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-white aria-pressed:border-2 aria-pressed:border-dashed aria-pressed:border-white active:cursor-grabbing"
+                    aria-pressed={activeLayer === layer}
+                    style={{ left: `${position.x * 100}%`, top: `${position.y * 100}%`, width: `${box.width * 100}%`, height: `${box.height * 100}%` }}
+                    onClick={() => setActiveLayer(layer)}
+                    onPointerDown={event => {
+                      if (event.button !== 0 || drag.current) return;
+                      const bounds = event.currentTarget.parentElement!.getBoundingClientRect();
+                      event.currentTarget.setPointerCapture(event.pointerId);
+                      drag.current = { pointer: event.pointerId, start: { x: event.clientX, y: event.clientY }, origin: box, width: bounds.width, height: bounds.height };
+                      setActiveLayer(layer);
+                    }}
+                    onPointerMove={event => {
+                      const current = drag.current;
+                      if (!current || current.pointer !== event.pointerId) return;
+                      setDragPoint(clamp({
+                        x: current.origin.x + (event.clientX - current.start.x) / current.width,
+                        y: current.origin.y + (event.clientY - current.start.y) / current.height,
+                      }));
+                    }}
+                    onPointerUp={event => {
+                      const current = drag.current;
+                      if (!current || current.pointer !== event.pointerId) return;
+                      const dx = event.clientX - current.start.x;
+                      const dy = event.clientY - current.start.y;
+                      if (Math.hypot(dx, dy) >= 3) moveTo(clamp({ x: current.origin.x + dx / current.width, y: current.origin.y + dy / current.height }));
+                      drag.current = undefined;
+                      setDragPoint(undefined);
+                    }}
+                    onLostPointerCapture={() => { drag.current = undefined; setDragPoint(undefined); }}
+                    onKeyDown={event => {
+                      const direction = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[event.key];
+                      if (!direction) return;
+                      event.preventDefault();
+                      moveTo(clamp({ x: box.x + direction[0] * .025, y: box.y + direction[1] * .025 }));
+                    }}
+                  />;
+                })}
+              </div>
+            ) : preview?.error ? <p role="alert" className="text-sm">{preview.error}</p> :
                 <p role="status" className="text-sm text-muted-foreground">Preparing preview…</p>}
+          </div>
+          <div className="space-y-2">
+            <p className="text-sm text-muted-foreground">Drag the verse panel or either name on the preview to move it. The logo and footer stay in place.</p>
+            <label className="flex items-center gap-2 text-sm">
+              Text panel size
+              <input type="range" className="min-w-0 flex-1 accent-primary" min={75} max={100} value={panelScale} onChange={event => setPanelScale(Number(event.target.value))} />
+              <output>{panelScale}%</output>
+            </label>
+            <Button type="button" variant="outline" size="sm" onClick={() => {
+              setLayoutPositions({});
+              setPanelScale(100);
+              setActiveLayer(undefined);
+            }}>Reset placement</Button>
           </div>
           <fieldset>
             <legend className="mb-2 text-sm font-semibold">Background</legend>
@@ -188,12 +263,12 @@ export function VerseCardDialog({ mode, verseText, reference, translation, initi
               <Input className="mt-1" value={senderName} maxLength={72} onChange={e => setSenderName(e.target.value)} placeholder="Your name" />
             </label>
             <label className="text-sm">To position
-              <select className="mt-1 w-full rounded border bg-background p-2" value={recipientPosition} onChange={e => setRecipientPosition(e.target.value as NamePosition)}>
+              <select className="mt-1 w-full rounded border bg-background p-2" value={recipientPosition} onChange={e => { setRecipientPosition(e.target.value as NamePosition); setLayoutPositions(current => ({ ...current, recipient: undefined })); }}>
                 {NAME_POSITIONS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
               </select>
             </label>
             <label className="text-sm">From position
-              <select className="mt-1 w-full rounded border bg-background p-2" value={senderPosition} onChange={e => setSenderPosition(e.target.value as NamePosition)}>
+              <select className="mt-1 w-full rounded border bg-background p-2" value={senderPosition} onChange={e => { setSenderPosition(e.target.value as NamePosition); setLayoutPositions(current => ({ ...current, sender: undefined })); }}>
                 {NAME_POSITIONS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
               </select>
             </label>

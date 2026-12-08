@@ -57,6 +57,7 @@ import { BibleBookmarksView } from "@/components/BibleBookmarksView";
 import { BibleSearchDialog } from "@/components/BibleSearchDialog";
 import { getHighlight, saveHighlight, type HighlightColor, type Highlight } from "@/lib/bible-storage";
 
+import { BibleCopyDialog } from "@/components/BibleCopyDialog";
 import { BibleVerseTools } from "@/components/BibleVerseTools";
 import { highlightAppearance, loadVerseBold, readBold, saveVerseBold, toggleBoldRange, type TextRange } from "@/lib/bible-markup";
 import { useToast } from "@/hooks/use-toast";
@@ -89,6 +90,7 @@ export default function Bible() {
   const [highlightedVerse, setHighlightedVerse] = useState<number | null>(null);
   const [verseHighlights, setVerseHighlights] = useState<Map<number, Highlight>>(new Map());
   const [verseTools, setVerseTools] = useState<{ verse: number; key: string }>();
+  const [copyVerse, setCopyVerse] = useState<{ verse: number; key: string }>();
   const [boldRevision, setBoldRevision] = useState(0);
   const [bookmarksOpen, setBookmarksOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -432,7 +434,17 @@ export default function Bible() {
                       style={customAppearance}
                       data-testid={`verse-${verse.verse}`}
                     >
-                      <sup className={`${customAppearance ? "text-inherit" : "text-primary"} font-bold mr-1 text-sm`}>{verse.verse}</sup>
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <button type="button" aria-label={`Verse ${verse.verse} options`}
+                            className={`relative top-[-0.4em] mr-1 min-w-5 rounded px-0.5 font-bold text-sm leading-none hover:underline focus-visible:outline focus-visible:outline-2 before:absolute before:-inset-y-2 before:inset-x-0 ${customAppearance ? "text-inherit" : "text-primary"}`}>
+                            {verse.verse}
+                          </button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="start">
+                          <DropdownMenuItem onSelect={() => setCopyVerse({ verse: verse.verse, key: markupKey })}>Copy</DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
                       <span className={`font-serif select-text ${customAppearance ? "text-inherit" : "text-foreground/90"} ${verseTextClasses[fontSize]}`}>{verseWithBold(verse.text, bold)}</span>
                       <BibleVerseActions
                         bookId={position.bookId}
@@ -481,6 +493,16 @@ export default function Bible() {
             setBoldRevision(previous => previous + 1);
           } catch { toast({ title: "Could not save bold text", variant: "destructive" }); }
         }}
+      />}
+
+      {chapterData && copyVerse?.key === markupKey && <BibleCopyDialog
+        key={`${markupKey}:${copyVerse.verse}`}
+        book={currentBook?.name ?? chapterData.book}
+        chapter={chapterData.chapter}
+        translation={chapterData.actualTranslation}
+        verses={chapterData.verses}
+        verse={copyVerse.verse}
+        onClose={() => setCopyVerse(undefined)}
       />}
 
       <BibleBookmarksView

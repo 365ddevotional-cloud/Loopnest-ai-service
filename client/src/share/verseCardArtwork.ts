@@ -10,6 +10,11 @@ export const NAME_POSITIONS = [
 
 export type NamePosition = (typeof NAME_POSITIONS)[number][0];
 
+export type CardLayer = "panel" | "recipient" | "sender";
+export type CardPoint = { x: number; y: number };
+export type CardBox = CardPoint & { width: number; height: number };
+export type CardLayout = { layers: Partial<Record<CardLayer, CardBox>>; contentBottom: number };
+
 export interface VerseCardArtworkOptions {
   verseText: string;
   reference: string;
@@ -20,6 +25,8 @@ export interface VerseCardArtworkOptions {
   senderName?: string;
   recipientPosition?: NamePosition;
   senderPosition?: NamePosition;
+  layoutPositions?: Partial<Record<CardLayer, CardPoint>>;
+  panelScale?: number;
   panelColor?: string;
   panelOpacity?: number;
   fontSize?: number;
@@ -83,7 +90,7 @@ function wrapVerse(ctx: CanvasRenderingContext2D, text: string, maxWidth: number
   return lines;
 }
 
-export async function renderVerseCard(options: VerseCardArtworkOptions): Promise<Blob | null> {
+export async function renderVerseCard(options: VerseCardArtworkOptions, onLayout?: (layout: CardLayout) => void): Promise<Blob | null> {
   const theme = VERSE_CARD_THEMES.find(item => item.id === options.theme) ?? VERSE_CARD_THEMES[0];
   const [background, photo, logo] = await Promise.all([
     loadImage(theme.image).catch(() => null),
@@ -105,8 +112,8 @@ export async function renderVerseCard(options: VerseCardArtworkOptions): Promise
   const top = photo ? 464 : 218;
   const titleHeight = options.title ? 76 : 0;
   const positions = [
-    { name: options.recipientName && `To ${options.recipientName}`, position: options.recipientPosition ?? "top-center" },
-    { name: options.senderName && `From ${options.senderName}`, position: options.senderPosition ?? "bottom-center" },
+    { layer: "recipient" as const, name: options.recipientName && `To ${options.recipientName}`, position: options.recipientPosition ?? "top-center" },
+    { layer: "sender" as const, name: options.senderName && `From ${options.senderName}`, position: options.senderPosition ?? "bottom-center" },
   ];
   const above = positions.filter(item => item.name && item.position.startsWith("top"));
   const below = positions.filter(item => item.name && item.position.startsWith("bottom"));
@@ -143,12 +150,28 @@ export async function renderVerseCard(options: VerseCardArtworkOptions): Promise
     drawImage(ctx, photo, margin + 12, 68, w - margin * 2 - 24, 350, true);
   }
   const panelY = photo ? top + above.length * nameHeight : Math.max(top, (h - footerHeight - panelHeight - (above.length + below.length) * nameHeight) / 2) + above.length * nameHeight;
+  const layout: CardLayout = { layers: {}, contentBottom: (h - footerHeight) / h };
+  function place(layer: CardLayer, width: number, height: number, defaultX: number, defaultY: number) {
+    const point = options.layoutPositions?.[layer];
+    const x = Math.max(8, Math.min(w - width - 8, point ? point.x * w : defaultX));
+    const y = Math.max(8, Math.min(h - footerHeight - height - 8, point ? point.y * h : defaultY));
+    layout.layers[layer] = { x: x / w, y: y / h, width: width / w, height: height / h };
+    return { x, y };
+  }
+  const scale = Math.max(.75, Math.min(1, options.panelScale ?? 1));
+  const panelWidth = w - 2 * margin;
+  const panel = place("panel", panelWidth * scale, panelHeight * scale,
+    (w - panelWidth * scale) / 2, panelY + panelHeight * (1 - scale) / 2);
   const panelColor = options.panelColor ?? "#0f1519";
   const opacity = Math.min(1, Math.max(0, options.panelOpacity ?? .88));
   const rgb = /^#[a-f\d]{6}$/i.test(panelColor) ? Number.parseInt(panelColor.slice(1), 16) : 0;
   const lightPanel = opacity >= .65 && ((rgb >> 16) * .2126 + ((rgb >> 8) & 255) * .7152 + (rgb & 255) * .0722) > 150;
   const ink = lightPanel ? "#34251c" : "#fffaf0";
   const color = options.textColor ?? ink;
+  ctx.save();
+  ctx.translate(panel.x, panel.y);
+  ctx.scale(scale, scale);
+  ctx.translate(-margin, -panelY);
   if (opacity > 0) {
     ctx.save();
     ctx.globalAlpha = opacity;
@@ -161,27 +184,6 @@ export async function renderVerseCard(options: VerseCardArtworkOptions): Promise
     ctx.stroke();
     ctx.restore();
   }
-
-  function drawNames(items: typeof positions, start: number) {
-    ctx.save();
-    ctx.textBaseline = "top";
-    ctx.font = "700 37px system-ui, sans-serif";
-    ctx.fillStyle = "#fffaf0";
-    ctx.strokeStyle = "#13151a";
-    ctx.lineJoin = "round";
-    ctx.lineWidth = 5;
-    items.forEach(({ name, position }, index) => {
-      if (!name) return;
-      const align = position.endsWith("left") ? "left" : position.endsWith("right") ? "right" : "center";
-      const x = align === "left" ? margin : align === "right" ? w - margin : w / 2;
-      ctx.textAlign = align;
-      ctx.strokeText(name, x, start + index * nameHeight, w - 2 * margin);
-      ctx.fillText(name, x, start + index * nameHeight, w - 2 * margin);
-    });
-    ctx.restore();
-  }
-  drawNames(above, panelY - above.length * nameHeight);
-  drawNames(below, panelY + panelHeight + 12);
 
   ctx.textAlign = "center";
   ctx.textBaseline = "top";
@@ -213,6 +215,31 @@ export async function renderVerseCard(options: VerseCardArtworkOptions): Promise
   const citation = `${options.reference} (${options.translation})`;
   if (opacity < .65) ctx.strokeText(citation, w / 2, y, textWidth);
   ctx.fillText(citation, w / 2, y, textWidth);
+  ctx.restore();
+  function drawNames(items: typeof positions, start: number) {
+    ctx.save();
+    ctx.textBaseline = "top";
+    ctx.font = "700 37px system-ui, sans-serif";
+    ctx.fillStyle = "#fffaf0";
+    ctx.strokeStyle = "#13151a";
+    ctx.lineJoin = "round";
+    ctx.lineWidth = 5;
+    items.forEach(({ layer, name, position }, index) => {
+      if (!name) return;
+      const align = position.endsWith("left") ? "left" : position.endsWith("right") ? "right" : "center";
+      const width = Math.min(w - 2 * margin, ctx.measureText(name).width);
+      const defaultX = align === "left" ? margin : align === "right" ? w - margin - width : (w - width) / 2;
+      const point = place(layer, width, nameHeight, defaultX, start + index * nameHeight);
+      ctx.textAlign = "left";
+      ctx.strokeText(name, point.x, point.y, width);
+      ctx.fillText(name, point.x, point.y, width);
+    });
+    ctx.restore();
+  }
+  drawNames(above, panelY - above.length * nameHeight);
+  drawNames(below, panelY + panelHeight + 12);
+
+  ctx.textBaseline = "top";
   ctx.fillStyle = "#141c21";
   ctx.fillRect(0, h - footerHeight, w, footerHeight);
   ctx.font = "700 30px system-ui, sans-serif";
@@ -224,5 +251,6 @@ export async function renderVerseCard(options: VerseCardArtworkOptions): Promise
   ctx.textAlign = "left";
   ctx.fillStyle = "#fff4de";
   ctx.fillText(brand, brandX + logoWidth, h - 69);
+  onLayout?.(layout);
   return new Promise(resolve => canvas.toBlob(resolve, "image/png"));
 }
