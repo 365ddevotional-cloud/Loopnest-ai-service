@@ -10,7 +10,7 @@ export const NAME_POSITIONS = [
 
 export type NamePosition = (typeof NAME_POSITIONS)[number][0];
 
-export type CardLayer = "panel" | "recipient" | "sender";
+export type CardLayer = "panel" | "writeup" | "recipient" | "sender";
 export type CardPoint = { x: number; y: number };
 export type CardBox = CardPoint & { width: number; height: number };
 export type CardLayout = { layers: Partial<Record<CardLayer, CardBox>>; contentBottom: number };
@@ -27,6 +27,7 @@ export interface VerseCardArtworkOptions {
   senderPosition?: NamePosition;
   layoutPositions?: Partial<Record<CardLayer, CardPoint>>;
   panelScale?: number;
+  writeupScale?: number;
   panelColor?: string;
   panelOpacity?: number;
   fontSize?: number;
@@ -162,22 +163,25 @@ export async function renderVerseCard(options: VerseCardArtworkOptions, onLayout
   const panelWidth = w - 2 * margin;
   const panel = place("panel", panelWidth * scale, panelHeight * scale,
     (w - panelWidth * scale) / 2, panelY + panelHeight * (1 - scale) / 2);
+  const writeupScale = Math.max(.75, Math.min(1, options.writeupScale ?? 1));
+  const writeupHeight = panelHeight - 96;
+  const writeup = place("writeup", textWidth * writeupScale, writeupHeight * writeupScale,
+    (w - textWidth * writeupScale) / 2, panelY + 48 + writeupHeight * (1 - writeupScale) / 2);
+  const fullyBacked = writeup.x >= panel.x - 1 && writeup.y >= panel.y - 1 &&
+    writeup.x + textWidth * writeupScale <= panel.x + panelWidth * scale + 1 &&
+    writeup.y + writeupHeight * writeupScale <= panel.y + panelHeight * scale + 1;
   const panelColor = options.panelColor ?? "#0f1519";
   const opacity = Math.min(1, Math.max(0, options.panelOpacity ?? .88));
   const rgb = /^#[a-f\d]{6}$/i.test(panelColor) ? Number.parseInt(panelColor.slice(1), 16) : 0;
-  const lightPanel = opacity >= .65 && ((rgb >> 16) * .2126 + ((rgb >> 8) & 255) * .7152 + (rgb & 255) * .0722) > 150;
+  const lightPanel = fullyBacked && opacity >= .65 && ((rgb >> 16) * .2126 + ((rgb >> 8) & 255) * .7152 + (rgb & 255) * .0722) > 150;
   const ink = lightPanel ? "#34251c" : "#fffaf0";
   const color = options.textColor ?? ink;
-  ctx.save();
-  ctx.translate(panel.x, panel.y);
-  ctx.scale(scale, scale);
-  ctx.translate(-margin, -panelY);
   if (opacity > 0) {
     ctx.save();
     ctx.globalAlpha = opacity;
     ctx.fillStyle = panelColor;
     ctx.beginPath();
-    ctx.roundRect(margin, panelY, w - margin * 2, panelHeight, 28);
+    ctx.roundRect(panel.x, panel.y, panelWidth * scale, panelHeight * scale, 28 * scale);
     ctx.fill();
     ctx.strokeStyle = lightPanel ? "#9b7043" : "#d0ad72";
     ctx.lineWidth = 2;
@@ -185,13 +189,18 @@ export async function renderVerseCard(options: VerseCardArtworkOptions, onLayout
     ctx.restore();
   }
 
+  const needsOutline = !fullyBacked || opacity < .65;
+  ctx.save();
+  ctx.translate(writeup.x, writeup.y);
+  ctx.scale(writeupScale, writeupScale);
+  ctx.translate(-(w - textWidth) / 2, -panelY - 48);
   ctx.textAlign = "center";
   ctx.textBaseline = "top";
   let y = panelY + 48;
   if (options.title) {
     ctx.fillStyle = ink;
     ctx.font = "700 55px Georgia, serif";
-    if (opacity < .65) {
+    if (needsOutline) {
       ctx.strokeStyle = "#101418";
       ctx.lineWidth = 5;
       ctx.strokeText(options.title, w / 2, y, textWidth);
@@ -202,18 +211,18 @@ export async function renderVerseCard(options: VerseCardArtworkOptions, onLayout
   ctx.font = font;
   ctx.fillStyle = color;
   ctx.strokeStyle = lightPanel ? "#fffaf0" : "#101418";
-  ctx.lineWidth = opacity < .65 ? 6 : 3;
+  ctx.lineWidth = needsOutline ? 6 : 3;
   ctx.lineJoin = "round";
   lines.forEach((line, index) => {
     const lineY = y + index * lineHeight;
-    if (options.textOutline || opacity < .65) ctx.strokeText(line, w / 2, lineY);
+    if (options.textOutline || needsOutline) ctx.strokeText(line, w / 2, lineY);
     ctx.fillText(line, w / 2, lineY);
   });
   y += lines.length * lineHeight + 31;
   ctx.fillStyle = lightPanel ? "#6c472b" : "#f0cf93";
   ctx.font = "700 36px system-ui, sans-serif";
   const citation = `${options.reference} (${options.translation})`;
-  if (opacity < .65) ctx.strokeText(citation, w / 2, y, textWidth);
+  if (needsOutline) ctx.strokeText(citation, w / 2, y, textWidth);
   ctx.fillText(citation, w / 2, y, textWidth);
   ctx.restore();
   function drawNames(items: typeof positions, start: number) {
