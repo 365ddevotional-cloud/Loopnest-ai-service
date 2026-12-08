@@ -407,99 +407,21 @@ export function SongOfTheWeek() {
         className="rounded-2xl overflow-hidden shadow-xl border border-border/30"
         data-testid="section-song-of-the-week"
       >
-        {/* ── Cinematic Header — clicking opens full song page ── */}
-        <Link href={`/music/${song.slug}`}>
-        <div
-          className="relative min-h-[260px] sm:min-h-[300px] flex flex-col items-center justify-center text-center px-4 py-8 cursor-pointer"
-          style={{
-            background: hasCover
-              ? "#0a0602"
-              : "linear-gradient(160deg, #fdf5e8 0%, #f0d898 35%, #deb850 65%, #c29820 100%)",
-          }}
-        >
-          {/* Cover image — object-contain so artwork edges are never cropped */}
+        <Link href={`/music/${song.slug}`} className="block bg-card focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary">
           {hasCover && (
             <img
               src={song.coverImageUrl!}
-              alt={song.title}
-               className={`absolute inset-0 w-full h-full ${song.slug === "god-got-me" ? "object-cover object-right" : "object-contain"}`}
-              onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }}
+              alt=""
+              className="block h-auto max-h-[32rem] w-full bg-muted object-contain"
+              data-testid="weekly-song-poster"
+              onError={(event) => { event.currentTarget.style.display = "none"; }}
             />
           )}
-          {/* Warm gradient overlay — replaces pure black */}
-          <div
-            className="absolute inset-0"
-            style={{
-              background:
-                "linear-gradient(to bottom, rgba(100,40,0,0.22) 0%, rgba(80,30,0,0.42) 50%, rgba(55,18,0,0.68) 100%)",
-            }}
-          />
-
-          {/* Cinematic title */}
-          <div className="relative z-10 pointer-events-none select-none">
-            <div
-              style={{
-                fontFamily: "'Playfair Display', Georgia, serif",
-                fontWeight: 900,
-                textTransform: "uppercase",
-                letterSpacing: "0.18em",
-                lineHeight: 1,
-                textShadow: "0 2px 16px rgba(0,0,0,0.9)",
-              }}
-            >
-              <div
-                style={{
-                  fontSize: "clamp(1.1rem, 4.5vw, 1.9rem)",
-                  color: "#f5f0e0",
-                  letterSpacing: "0.28em",
-                }}
-              >
-                SONG OF THE
-              </div>
-              <div
-                style={{
-                  fontSize: "clamp(2.6rem, 10vw, 5rem)",
-                  color: "#c9a840",
-                  textShadow:
-                    "0 0 30px rgba(201,168,64,0.5), 0 0 60px rgba(201,168,64,0.2), 0 4px 20px rgba(0,0,0,0.95)",
-                  letterSpacing: "0.08em",
-                  marginTop: "-0.05em",
-                }}
-              >
-                WEEK
-              </div>
-            </div>
-
-            {/* Song title */}
-            <div
-              className="mt-3 px-2"
-              style={{
-                fontFamily: "'Playfair Display', Georgia, serif",
-                fontSize: "clamp(1rem, 3.5vw, 1.5rem)",
-                fontWeight: 600,
-                color: "#fff",
-                textShadow: "0 2px 10px rgba(0,0,0,0.95)",
-                maxWidth: "90vw",
-              }}
-            >
-              "{song.title}"
-            </div>
-
-            {/* Artist / vocalist (optional) */}
-            {song.artist && (
-              <div
-                className="mt-1"
-                style={{
-                  fontSize: "clamp(0.75rem, 2.5vw, 0.95rem)",
-                  color: "#e8d8b0",
-                  textShadow: "0 1px 6px rgba(0,0,0,0.9)",
-                }}
-              >
-                Performed by {song.artist}
-              </div>
-            )}
+          <div className="border-b border-border/50 px-4 py-3 text-center">
+            <p className="text-sm font-semibold text-primary">Song of the Week</p>
+            <h2 className="mt-1 break-words text-xl font-bold text-foreground sm:text-2xl">{song.title}</h2>
+            {song.artist && <p className="mt-1 text-sm text-muted-foreground">Performed by {song.artist}</p>}
           </div>
-        </div>
         </Link>
 
         {/* ── Song Metadata ── */}
