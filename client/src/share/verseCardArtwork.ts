@@ -1,25 +1,14 @@
-export const BIBLE_STORY_THEMES = [
-  { id: "walk-on-water", label: "Jesus Walks on Water", image: "/branding/verse-card-walk-on-water.webp", color: "#26354a" },
-  { id: "healing-the-blind", label: "Jesus Heals the Blind", image: "/branding/verse-card-healing-the-blind.webp", color: "#553b29" },
-  { id: "red-sea", label: "Moses Parts the Red Sea", image: "/branding/verse-card-red-sea.webp", color: "#263f44" },
-  { id: "jericho", label: "The Walls of Jericho", image: "/branding/verse-card-jericho.webp", color: "#4b3529" },
-] as const;
+import { VERSE_CARD_THEMES } from "./verseCardThemes";
 
-export const VERSE_CARD_THEMES = [
-  { id: "sunrise", label: "Golden Lake", image: "/branding/verse-card-lake.webp", color: "#243427" },
-  { id: "waterfall", label: "Forest Waterfall", image: "/branding/verse-card-waterfall.webp", color: "#233f30" },
-  { id: "garden", label: "Rose Garden", image: "/branding/verse-card-garden.webp", color: "#45362f" },
-  { id: "wildlife", label: "Wildlife", image: "/branding/verse-card-wildlife.webp", color: "#4d3c29" },
-  { id: "city", label: "City Lights", image: "/branding/verse-card-city.webp", color: "#26354a" },
-  { id: "birthday", label: "Birthday", image: "/branding/verse-card-birthday.webp", color: "#593840" },
-  { id: "wedding", label: "Wedding", image: "/branding/verse-card-wedding.webp", color: "#494232" },
-  { id: "parchment", label: "Family Blessing", image: "/branding/verse-card-family.webp", color: "#493021" },
-  { id: "christmas", label: "Christmas", image: "/branding/christmas-reading.webp", color: "#44382e" },
-  ...BIBLE_STORY_THEMES,
-] as const;
-
-export type VerseCardTheme = (typeof VERSE_CARD_THEMES)[number]["id"];
+export type VerseCardTheme = string;
 export const CARD_PHOTO_MAX_BYTES = 20 * 1024 * 1024;
+
+export const NAME_POSITIONS = [
+  ["top-left", "Above, left"], ["top-center", "Above, center"], ["top-right", "Above, right"],
+  ["bottom-left", "Below, left"], ["bottom-center", "Below, center"], ["bottom-right", "Below, right"],
+] as const;
+
+export type NamePosition = (typeof NAME_POSITIONS)[number][0];
 
 export interface VerseCardArtworkOptions {
   verseText: string;
@@ -29,6 +18,10 @@ export interface VerseCardArtworkOptions {
   title?: string;
   recipientName?: string;
   senderName?: string;
+  recipientPosition?: NamePosition;
+  senderPosition?: NamePosition;
+  panelColor?: string;
+  panelOpacity?: number;
   fontSize?: number;
   textColor?: string;
   isBold?: boolean;
@@ -92,13 +85,15 @@ function wrapVerse(ctx: CanvasRenderingContext2D, text: string, maxWidth: number
 
 export async function renderVerseCard(options: VerseCardArtworkOptions): Promise<Blob | null> {
   const theme = VERSE_CARD_THEMES.find(item => item.id === options.theme) ?? VERSE_CARD_THEMES[0];
-  const [background, photo] = await Promise.all([
+  const [background, photo, logo] = await Promise.all([
     loadImage(theme.image).catch(() => null),
     options.photo ? readPhoto(options.photo) : null,
+    loadImage("/icon-192.png"),
   ]);
   const canvas = document.createElement("canvas");
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return null;
+  const context = canvas.getContext("2d");
+  if (!context) return null;
+  const ctx = context;
   const w = 1080;
   const margin = 84;
   const textWidth = w - margin * 2 - 90;
@@ -109,16 +104,32 @@ export async function renderVerseCard(options: VerseCardArtworkOptions): Promise
   const lineHeight = Math.ceil(size * 1.22);
   const top = photo ? 464 : 218;
   const titleHeight = options.title ? 76 : 0;
-  const recipientHeight = options.recipientName ? 54 : 0;
-  const senderHeight = options.senderName ? 56 : 0;
-  const panelHeight = 176 + titleHeight + recipientHeight + lines.length * lineHeight + senderHeight;
-  const h = Math.max(photo ? 1350 : 1080, top + panelHeight + 125);
+  const positions = [
+    { name: options.recipientName && `To ${options.recipientName}`, position: options.recipientPosition ?? "top-center" },
+    { name: options.senderName && `From ${options.senderName}`, position: options.senderPosition ?? "bottom-center" },
+  ];
+  const above = positions.filter(item => item.name && item.position.startsWith("top"));
+  const below = positions.filter(item => item.name && item.position.startsWith("bottom"));
+  const nameHeight = 60;
+  const footerHeight = 104;
+  const panelHeight = 176 + titleHeight + lines.length * lineHeight;
+  const h = Math.max(photo ? 1350 : 1080, top + above.length * nameHeight + panelHeight + below.length * nameHeight + footerHeight + 24);
   if (h > 8192) throw new Error("This passage is too long for a single card.");
   canvas.width = w;
   canvas.height = h;
   ctx.fillStyle = theme.color;
   ctx.fillRect(0, 0, w, h);
-  if (background) drawImage(ctx, background, 0, 0, w, h);
+  if (background && theme.tile !== undefined) {
+    const tileWidth = background.naturalWidth / 5;
+    const tileHeight = background.naturalHeight / 5;
+    const scale = Math.max(w / tileWidth, h / tileHeight);
+    const dw = tileWidth * scale;
+    const dh = tileHeight * scale;
+    ctx.drawImage(background, theme.tile % 5 * tileWidth, Math.floor(theme.tile / 5) * tileHeight, tileWidth, tileHeight,
+      (w - dw) / 2, (h - dh) / 2, dw, dh);
+  } else if (background) {
+    drawImage(ctx, background, 0, 0, w, h);
+  }
   const shade = ctx.createLinearGradient(0, 0, 0, h);
   shade.addColorStop(0, "rgba(10,14,19,.12)");
   shade.addColorStop(0.6, "rgba(10,14,19,.28)");
@@ -131,18 +142,46 @@ export async function renderVerseCard(options: VerseCardArtworkOptions): Promise
     ctx.fillRect(margin, 56, w - margin * 2, 374);
     drawImage(ctx, photo, margin + 12, 68, w - margin * 2 - 24, 350, true);
   }
-  const panelY = photo ? top : Math.max(top, (h - panelHeight) / 2 - 18);
-  const color = options.textColor ?? "#fffaf0";
-  const rgb = /^#[a-f\d]{6}$/i.test(color) ? Number.parseInt(color.slice(1), 16) : 0xffffff;
-  const lightPanel = ((rgb >> 16) * .2126 + ((rgb >> 8) & 255) * .7152 + (rgb & 255) * .0722) < 145;
+  const panelY = photo ? top + above.length * nameHeight : Math.max(top, (h - footerHeight - panelHeight - (above.length + below.length) * nameHeight) / 2) + above.length * nameHeight;
+  const panelColor = options.panelColor ?? "#0f1519";
+  const opacity = Math.min(1, Math.max(0, options.panelOpacity ?? .88));
+  const rgb = /^#[a-f\d]{6}$/i.test(panelColor) ? Number.parseInt(panelColor.slice(1), 16) : 0;
+  const lightPanel = opacity >= .65 && ((rgb >> 16) * .2126 + ((rgb >> 8) & 255) * .7152 + (rgb & 255) * .0722) > 150;
   const ink = lightPanel ? "#34251c" : "#fffaf0";
-  ctx.fillStyle = lightPanel ? "rgba(255,249,234,.94)" : "rgba(15,21,25,.88)";
-  ctx.beginPath();
-  ctx.roundRect(margin, panelY, w - margin * 2, panelHeight, 28);
-  ctx.fill();
-  ctx.strokeStyle = lightPanel ? "#9b7043" : "#d0ad72";
-  ctx.lineWidth = 2;
-  ctx.stroke();
+  const color = options.textColor ?? ink;
+  if (opacity > 0) {
+    ctx.save();
+    ctx.globalAlpha = opacity;
+    ctx.fillStyle = panelColor;
+    ctx.beginPath();
+    ctx.roundRect(margin, panelY, w - margin * 2, panelHeight, 28);
+    ctx.fill();
+    ctx.strokeStyle = lightPanel ? "#9b7043" : "#d0ad72";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawNames(items: typeof positions, start: number) {
+    ctx.save();
+    ctx.textBaseline = "top";
+    ctx.font = "700 37px system-ui, sans-serif";
+    ctx.fillStyle = "#fffaf0";
+    ctx.strokeStyle = "#13151a";
+    ctx.lineJoin = "round";
+    ctx.lineWidth = 5;
+    items.forEach(({ name, position }, index) => {
+      if (!name) return;
+      const align = position.endsWith("left") ? "left" : position.endsWith("right") ? "right" : "center";
+      const x = align === "left" ? margin : align === "right" ? w - margin : w / 2;
+      ctx.textAlign = align;
+      ctx.strokeText(name, x, start + index * nameHeight, w - 2 * margin);
+      ctx.fillText(name, x, start + index * nameHeight, w - 2 * margin);
+    });
+    ctx.restore();
+  }
+  drawNames(above, panelY - above.length * nameHeight);
+  drawNames(below, panelY + panelHeight + 12);
 
   ctx.textAlign = "center";
   ctx.textBaseline = "top";
@@ -150,35 +189,40 @@ export async function renderVerseCard(options: VerseCardArtworkOptions): Promise
   if (options.title) {
     ctx.fillStyle = ink;
     ctx.font = "700 55px Georgia, serif";
+    if (opacity < .65) {
+      ctx.strokeStyle = "#101418";
+      ctx.lineWidth = 5;
+      ctx.strokeText(options.title, w / 2, y, textWidth);
+    }
     ctx.fillText(options.title, w / 2, y, textWidth);
     y += titleHeight;
-  }
-  if (options.recipientName) {
-    ctx.fillStyle = ink;
-    ctx.font = "600 34px system-ui, sans-serif";
-    ctx.fillText(`To ${options.recipientName}`, w / 2, y, textWidth);
-    y += recipientHeight;
   }
   ctx.font = font;
   ctx.fillStyle = color;
   ctx.strokeStyle = lightPanel ? "#fffaf0" : "#101418";
-  ctx.lineWidth = 3;
+  ctx.lineWidth = opacity < .65 ? 6 : 3;
+  ctx.lineJoin = "round";
   lines.forEach((line, index) => {
     const lineY = y + index * lineHeight;
-    if (options.textOutline) ctx.strokeText(line, w / 2, lineY);
+    if (options.textOutline || opacity < .65) ctx.strokeText(line, w / 2, lineY);
     ctx.fillText(line, w / 2, lineY);
   });
   y += lines.length * lineHeight + 31;
   ctx.fillStyle = lightPanel ? "#6c472b" : "#f0cf93";
   ctx.font = "700 36px system-ui, sans-serif";
-  ctx.fillText(`${options.reference} (${options.translation})`, w / 2, y, textWidth);
-  if (options.senderName) {
-    ctx.fillStyle = ink;
-    ctx.font = "600 34px system-ui, sans-serif";
-    ctx.fillText(`From ${options.senderName}`, w / 2, y + 61, textWidth);
-  }
+  const citation = `${options.reference} (${options.translation})`;
+  if (opacity < .65) ctx.strokeText(citation, w / 2, y, textWidth);
+  ctx.fillText(citation, w / 2, y, textWidth);
+  ctx.fillStyle = "#141c21";
+  ctx.fillRect(0, h - footerHeight, w, footerHeight);
+  ctx.font = "700 30px system-ui, sans-serif";
+  const brand = "365 Daily Devotional";
+  const labelWidth = ctx.measureText(brand).width;
+  const logoWidth = 66;
+  const brandX = (w - labelWidth - logoWidth) / 2;
+  drawImage(ctx, logo, brandX, h - 77, 50, 50, true);
+  ctx.textAlign = "left";
   ctx.fillStyle = "#fff4de";
-  ctx.font = "600 27px system-ui, sans-serif";
-  ctx.fillText("365 Daily Devotional", w / 2, h - 67, textWidth);
+  ctx.fillText(brand, brandX + logoWidth, h - 69);
   return new Promise(resolve => canvas.toBlob(resolve, "image/png"));
 }
