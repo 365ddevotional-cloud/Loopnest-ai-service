@@ -1,6 +1,8 @@
 import { VERSE_CARD_THEMES } from "./verseCardThemes";
 
 export type VerseCardTheme = string;
+export const CARD_WEBSITE_DOMAIN = "365dailydevotional.com";
+export const CARD_WEBSITE_URL = `https://${CARD_WEBSITE_DOMAIN}`;
 export const CARD_PHOTO_MAX_BYTES = 20 * 1024 * 1024;
 
 export const NAME_POSITIONS = [
@@ -252,7 +254,7 @@ export async function renderVerseCard(options: VerseCardArtworkOptions, onLayout
   ctx.fillStyle = "#141c21";
   ctx.fillRect(0, h - footerHeight, w, footerHeight);
   ctx.font = "700 30px system-ui, sans-serif";
-  const brand = "365 Daily Devotional";
+  const brand = CARD_WEBSITE_DOMAIN;
   const labelWidth = ctx.measureText(brand).width;
   const logoWidth = 66;
   const brandX = (w - labelWidth - logoWidth) / 2;

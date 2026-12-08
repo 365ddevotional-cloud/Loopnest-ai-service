@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Download, Loader2, Share2 } from "lucide-react";
+import { Link2, Download, Loader2, Share2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { shareAsCard, type CardTitle } from "@/share/shareCard";
 import { shareAsImage } from "@/share/shareImage";
-import { CARD_PHOTO_MAX_BYTES, NAME_POSITIONS, renderVerseCard, type CardLayer, type CardLayout, type CardPoint, type NamePosition } from "@/share/verseCardArtwork";
+import { CARD_WEBSITE_URL, CARD_PHOTO_MAX_BYTES, NAME_POSITIONS, renderVerseCard, type CardLayer, type CardLayout, type CardPoint, type NamePosition } from "@/share/verseCardArtwork";
 import { BIBLE_STORY_COLLECTIONS, VERSE_CARD_COLLECTIONS, type CardTheme } from "@/share/verseCardThemes";
 
 const layerLabels: Record<CardLayer, string> = { panel: "Text background", writeup: "Verse text", recipient: "Recipient name", sender: "Sender name" };
@@ -294,6 +294,16 @@ export function VerseCardDialog({ mode, verseText, reference, translation, initi
             </label>
           </fieldset>
           <div className="flex flex-wrap justify-end gap-2">
+            <Button variant="outline" onClick={async () => {
+              try {
+                await navigator.clipboard.writeText(CARD_WEBSITE_URL);
+                toast({ title: "Website link copied", description: "Paste it in the message with your card." });
+              } catch {
+                toast({ title: "Could not copy the website link", description: CARD_WEBSITE_URL });
+              }
+            }}>
+              <Link2 className="mr-1 size-4" />Copy website link
+            </Button>
             <Button variant="outline" disabled={!preview?.url || busy} asChild={!!preview?.url}>
               {preview?.url ? <a href={preview.url} download={`${greeting ? "greeting-" : ""}${reference.replace(/[:\s]/g, "-")}.png`}><Download className="mr-1 size-4" />Download</a> :
                 <><Download className="mr-1 size-4" />Download</>}
