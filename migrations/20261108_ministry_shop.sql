@@ -19,3 +19,6 @@ CREATE TABLE IF NOT EXISTS ministry_shop_assets (
   size_bytes bigint NOT NULL CHECK (size_bytes > 0),
   PRIMARY KEY (product_id, sha256)
 );
+
+-- NULL means not yet checked, 0 means the PDF did not yield a reliable count.
+ALTER TABLE ministry_shop_assets ADD COLUMN IF NOT EXISTS page_count integer CHECK (page_count >= 0);
