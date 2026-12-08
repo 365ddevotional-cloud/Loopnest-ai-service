@@ -710,10 +710,10 @@ function WeeklyBooks() {
           const price = prices?.products[book.id];
           return (
             <li key={book.id}>
-              <Link href={`/shop/${book.id}`} className="flex items-center gap-4 rounded-xl border bg-card p-3 hover:border-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
-                <img src={book.artworkUrl || book.image} alt="" width={56} height={80} className="h-20 w-14 shrink-0 rounded object-contain" />
+              <Link href={`/shop/${book.id}`} className="grid grid-cols-[min(44%,12rem)_minmax(0,1fr)] items-center gap-3 rounded-xl border bg-card p-3 hover:border-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary sm:gap-5 sm:p-4">
+                <img src={book.artworkUrl || book.image} alt="" width={192} height={288} className="aspect-[2/3] w-full rounded object-contain" />
                 <div className="min-w-0">
-                  <h2 className="break-words font-semibold text-primary">{book.title}</h2>
+                  <h2 className="break-words text-lg font-semibold leading-tight text-primary sm:text-xl md:text-2xl">{book.title}</h2>
                   <p className="text-sm text-muted-foreground">{book.pageCount ? tx(book.pageCount === 1 ? "{count} page" : "{count} pages", { count: book.pageCount }) : tx("Page count unavailable")}</p>
                   <p className="mt-1 font-semibold">{price ? formatShopPrice(price) : book.sourcePrice ? `${book.sourcePrice} USD` : tx("Price unavailable")}</p>
                 </div>
