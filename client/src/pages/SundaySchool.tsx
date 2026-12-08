@@ -63,6 +63,7 @@ async function fetchLessonsWithFallback(lang:string): Promise<any[]> {
 
 export default function SundaySchool() {
   const { className: christmasBackground, style: christmasStyle } = useChristmasBackground();
+  const christmas = Boolean(christmasBackground);
   const { t,lang } = useI18n();
   const { isOnline } = useConnectionStatus();
   const { user } = useUser();
@@ -206,9 +207,9 @@ export default function SundaySchool() {
 
       <div className={`max-w-4xl mx-auto space-y-10 ${christmasBackground}`} style={christmasStyle}>
         <div className="grid grid-cols-2 divide-x overflow-hidden rounded-xl border border-border/70" data-testid="sunday-school-feature-strip">
-          <ShopFeature compact />
-          <Link href="/sunday-school/translation" className={`${featureTileClass} flex-col gap-0.5 text-center`}>
-            <Globe2 className="h-4 w-4 text-primary" aria-hidden="true" />
+          <ShopFeature compact christmas={christmas} />
+          <Link href="/sunday-school/translation" className={`${featureTileClass} flex-col gap-0.5 text-center ${christmas ? "!bg-[#a51f32] !text-white hover:!bg-[#8f1928]" : ""}`}>
+            <Globe2 className={`h-4 w-4 ${christmas ? "text-white" : "text-primary"}`} aria-hidden="true" />
             <span>{tx("Try a translation")}</span>
             <span className="text-[10px] font-bold leading-tight sm:text-xs">Read in your language.</span>
           </Link>
@@ -223,7 +224,7 @@ export default function SundaySchool() {
           <p className="text-muted-foreground max-w-xl mx-auto">
             Weekly lessons designed to deepen your understanding of Scripture and strengthen your walk with God.
           </p>
-          <GooglePlayReviewLink />
+          <GooglePlayReviewLink christmas={christmas} />
         </div>
 
         {upcomingLessons.length > 0 && (

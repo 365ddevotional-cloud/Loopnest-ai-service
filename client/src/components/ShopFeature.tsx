@@ -9,7 +9,7 @@ import { getShopFeature } from "@/lib/shop-feature";
 
 type FeatureProduct = { id: string; title: string; artworkUrl?: string; image?: string; kind: string };
 
-export function ShopFeature({ compact = false }: { compact?: boolean } = {}) {
+export function ShopFeature({ compact = false, christmas = false }: { compact?: boolean; christmas?: boolean } = {}) {
   useI18n();
   const [now, setNow] = useState(Date.now);
   const { data: products } = useQuery<FeatureProduct[]>({
@@ -24,14 +24,14 @@ export function ShopFeature({ compact = false }: { compact?: boolean } = {}) {
   const book = products?.find(p => p.id === feature?.id);
   if (compact) {
     return (
-      <Link href={book ? `/shop/${book.id}` : "/shop"} className={featureTileClass} data-testid="home-shop-feature">
+      <Link href={book ? `/shop/${book.id}` : "/shop"} className={christmas ? `${featureTileClass} !bg-[#17603d] !text-white hover:!bg-[#134e33]` : featureTileClass} data-testid="home-shop-feature">
 
         {book?.artworkUrl || book?.image ? (
           <img src={book?.artworkUrl || book?.image} alt="" className={featureCoverClass} />
-        ) : <ShoppingBag className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />}
+        ) : <ShoppingBag className={`h-4 w-4 shrink-0 ${christmas ? "text-white" : "text-primary"}`} aria-hidden="true" />}
         <span className="min-w-0">
           <span className="block">{tx("Discover our books")}</span>
-          {book?.title && <span className={featureTitleClass} title={book?.title}>{book?.title}</span>}
+          {book?.title && <span className={christmas ? `${featureTitleClass} !text-white` : featureTitleClass} title={book?.title}>{book?.title}</span>}
         </span>
       </Link>
     );
