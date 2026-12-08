@@ -19,6 +19,7 @@ import { getUncachableSendGridClient } from "./sendgrid";
 import { ensureMinistryShopTables } from "./ministry-shop-migrations";
 import { registerMinistryShopCommerce } from "./ministry-shop-commerce";
 import { registerMinistryShopRoutes } from "./ministry-shop";
+import { registerBibleCardTranslation } from "./bible-card-translation";
 import { registerAdminAuth } from "./admin-auth";
 import { registerMusicCommerceRoutes } from "./music-commerce";
 import { ensureAudienceAnalyticsTables, recordBrowserVisit, recordAudienceSongEvent, getAudienceAnalytics, savePlayStoreVisit } from "./audience-analytics";
@@ -235,6 +236,7 @@ export async function registerRoutes(
   catch { console.error("[Ministry Shop] Shop tables could not be prepared."); }
   const verifyShopToken = async (token: string) => (await import("./firebase-admin")).auth.verifyIdToken(token);
   registerMinistryShopRoutes(app, verifyShopToken);
+  registerBibleCardTranslation(app);
   registerMinistryShopCommerce(app, verifyShopToken, requireAdmin);
 
   registerAsvChapters(app);

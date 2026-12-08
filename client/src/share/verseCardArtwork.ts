@@ -24,6 +24,10 @@ export interface VerseCardArtworkOptions {
   theme?: VerseCardTheme;
   title?: string;
   recipientName?: string;
+  recipientLabel?: string;
+  senderLabel?: string;
+  direction?: CanvasDirection;
+  attribution?: string;
   senderName?: string;
   recipientPosition?: NamePosition;
   senderPosition?: NamePosition;
@@ -95,10 +99,11 @@ function wrapVerse(ctx: CanvasRenderingContext2D, text: string, maxWidth: number
 
 export async function renderVerseCard(options: VerseCardArtworkOptions, onLayout?: (layout: CardLayout) => void): Promise<Blob | null> {
   const theme = VERSE_CARD_THEMES.find(item => item.id === options.theme) ?? VERSE_CARD_THEMES[0];
-  const [background, photo, logo] = await Promise.all([
+  const [background, photo, logo, playBadge] = await Promise.all([
     loadImage(theme.image).catch(() => null),
     options.photo ? readPhoto(options.photo) : null,
     loadImage("/icon-192.png"),
+    loadImage("/card-google-play.png").catch(() => null),
   ]);
   const canvas = document.createElement("canvas");
   const context = canvas.getContext("2d");
@@ -115,8 +120,8 @@ export async function renderVerseCard(options: VerseCardArtworkOptions, onLayout
   const top = photo ? 464 : 218;
   const titleHeight = options.title ? 76 : 0;
   const positions = [
-    { layer: "recipient" as const, name: options.recipientName && `To ${options.recipientName}`, position: options.recipientPosition ?? "top-center" },
-    { layer: "sender" as const, name: options.senderName && `From ${options.senderName}`, position: options.senderPosition ?? "bottom-center" },
+    { layer: "recipient" as const, name: options.recipientName && `${options.recipientLabel ?? "To"} ${options.recipientName}`, position: options.recipientPosition ?? "top-center" },
+    { layer: "sender" as const, name: options.senderName && `${options.senderLabel ?? "From"} ${options.senderName}`, position: options.senderPosition ?? "bottom-center" },
   ];
   const above = positions.filter(item => item.name && item.position.startsWith("top"));
   const below = positions.filter(item => item.name && item.position.startsWith("bottom"));
@@ -196,6 +201,7 @@ export async function renderVerseCard(options: VerseCardArtworkOptions, onLayout
   ctx.translate(writeup.x, writeup.y);
   ctx.scale(writeupScale, writeupScale);
   ctx.translate(-(w - textWidth) / 2, -panelY - 48);
+  ctx.direction = options.direction ?? "ltr";
   ctx.textAlign = "center";
   ctx.textBaseline = "top";
   let y = panelY + 48;
@@ -223,13 +229,15 @@ export async function renderVerseCard(options: VerseCardArtworkOptions, onLayout
   y += lines.length * lineHeight + 31;
   ctx.fillStyle = lightPanel ? "#6c472b" : "#f0cf93";
   ctx.font = "700 36px system-ui, sans-serif";
-  const citation = `${options.reference} (${options.translation})`;
+  ctx.direction = "ltr";
+  const citation = `${options.reference} (${options.translation})${options.attribution ? ` · ${options.attribution}` : ""}`;
   if (needsOutline) ctx.strokeText(citation, w / 2, y, textWidth);
   ctx.fillText(citation, w / 2, y, textWidth);
   ctx.restore();
   function drawNames(items: typeof positions, start: number) {
     ctx.save();
     ctx.textBaseline = "top";
+    ctx.direction = options.direction ?? "ltr";
     ctx.font = "700 37px system-ui, sans-serif";
     ctx.fillStyle = "#fffaf0";
     ctx.strokeStyle = "#13151a";
@@ -257,11 +265,13 @@ export async function renderVerseCard(options: VerseCardArtworkOptions, onLayout
   const brand = CARD_WEBSITE_DOMAIN;
   const labelWidth = ctx.measureText(brand).width;
   const logoWidth = 66;
-  const brandX = (w - labelWidth - logoWidth) / 2;
+  const badgeWidth = playBadge ? 230 : 0;
+  const brandX = (w - labelWidth - logoWidth - badgeWidth) / 2;
   drawImage(ctx, logo, brandX, h - 77, 50, 50, true);
   ctx.textAlign = "left";
   ctx.fillStyle = "#fff4de";
   ctx.fillText(brand, brandX + logoWidth, h - 69);
+  if (playBadge) drawImage(ctx, playBadge, brandX + logoWidth + labelWidth, h - footerHeight + 3, badgeWidth, footerHeight - 6, true);
   onLayout?.(layout);
   return new Promise(resolve => canvas.toBlob(resolve, "image/png"));
 }
