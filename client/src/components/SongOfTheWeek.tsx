@@ -1,5 +1,6 @@
 import { trackFeatureUsage } from "@/lib/feature-usage";
 import { featureCoverClass, featureTileClass, featureTitleClass } from "./homeFeatureTile";
+import { useChristmasBackground } from "@/hooks/useChristmasBackground";
 import { ChristmasInstrumentalLink } from "@/components/ChristmasInstrumentalLink";
 import { musicEdition } from "@shared/song-editions";
 import { RecordingLanguages } from "./RecordingLanguages";
@@ -276,7 +277,42 @@ function TestimonyModal({ song, open, onClose }: { song: Song; open: boolean; on
 
 // ── Support Modal ─────────────────────────────────────────────────────────────
 
+const songControlColors = {
+  christmas: {
+    play: "#A51F32",
+    mute: "#6F4674",
+    seek: "#AC294F",
+    volume: "#367546",
+    lyrics: "#17603D",
+    favorite: "#8B294F",
+    share: "#2D537E",
+    testimony: "#F3CC6B",
+    download: "#18555B",
+  },
+  regular: {
+    play: "#843E2D",
+    mute: "#435772",
+    seek: "#996031",
+    volume: "#217773",
+    lyrics: "#294C80",
+    favorite: "#923653",
+    share: "#126361",
+    testimony: "#633E83",
+    download: "#365E2A",
+  },
+};
+
+const controlInteraction = "font-semibold transition hover:brightness-110 active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
+const songActionClass = `flex min-w-0 flex-col items-center gap-1 break-words rounded-lg border border-black/10 px-1 py-2 text-sm ${controlInteraction}`;
+
 export function SongOfTheWeek() {
+  const { className: christmasBackground } = useChristmasBackground();
+  const christmas = Boolean(christmasBackground);
+  const colors = songControlColors[christmas ? "christmas" : "regular"];
+  const controlColor = (control: Exclude<keyof typeof colors, "seek" | "volume">) => ({
+    backgroundColor: colors[control],
+    color: christmas && control === "testimony" ? "#332307" : "#FFFFFF",
+  });
   const { toast } = useToast();
   const { data: song, isLoading } = useQuery<Song>({
     queryKey: ["/api/songs/featured"],
@@ -522,14 +558,15 @@ export function SongOfTheWeek() {
                 disabled={audioLoading}
                 aria-label={isPlaying ? "Pause" : "Play"}
                 data-testid="button-play-pause"
-                className="flex-shrink-0 w-10 h-10 rounded-full bg-primary hover:bg-primary/80 transition-colors flex items-center justify-center shadow-md active:scale-95"
+                className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full shadow-md ${controlInteraction}`}
+                style={controlColor("play")}
               >
                 {audioLoading ? (
-                  <Loader2 className="w-5 h-5 text-primary-foreground animate-spin" />
+                  <Loader2 className="w-5 h-5 animate-spin" />
                 ) : isPlaying ? (
-                  <Pause className="w-5 h-5 text-primary-foreground" />
+                  <Pause className="w-5 h-5" />
                 ) : (
-                  <Play className="w-5 h-5 text-primary-foreground ml-0.5" />
+                  <Play className="w-5 h-5 ml-0.5" />
                 )}
               </button>
 
@@ -543,7 +580,8 @@ export function SongOfTheWeek() {
                   onChange={(e) => seek(Number(e.target.value))}
                   aria-label="Seek audio"
                   data-testid="range-audio-seek"
-                  className="w-full h-1.5 rounded-full accent-primary cursor-pointer"
+                  className="w-full h-1.5 rounded-full cursor-pointer"
+                  style={{ accentColor: colors.seek }}
                 />
                 <div className="flex justify-between text-xs text-muted-foreground">
                   <span data-testid="text-current-time">{formatTime(currentTime)}</span>
@@ -559,7 +597,8 @@ export function SongOfTheWeek() {
                 onClick={toggleMute}
                 aria-label={isMuted || volume === 0 ? "Unmute" : "Mute"}
                 data-testid="button-mute"
-                className="flex-shrink-0 text-muted-foreground hover:text-foreground transition-colors"
+                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${controlInteraction}`}
+                style={controlColor("mute")}
               >
                 {isMuted || volume === 0 ? (
                   <VolumeX className="w-4 h-4" />
@@ -580,7 +619,8 @@ export function SongOfTheWeek() {
                 onChange={(e) => setVolume(Number(e.target.value))}
                 aria-label="Volume"
                 data-testid="range-volume"
-                className="w-20 h-1.5 rounded-full accent-primary cursor-pointer"
+                className="w-20 h-1.5 rounded-full cursor-pointer"
+                style={{ accentColor: colors.volume }}
               />
 
               {/* Animated equalizer — plays when song is playing */}
@@ -632,7 +672,8 @@ export function SongOfTheWeek() {
               onClick={() => setShowLyrics(true)}
               aria-label="Show Lyrics"
               data-testid="button-lyrics"
-              className="flex flex-col items-center gap-1 py-2 rounded-lg border border-border/50 bg-card hover:bg-muted/50 transition-colors text-sm text-muted-foreground hover:text-foreground active:scale-95"
+              className={songActionClass}
+              style={controlColor("lyrics")}
             >
               <FileText className="w-4 h-4" />
               Lyrics
@@ -642,13 +683,11 @@ export function SongOfTheWeek() {
               onClick={toggleFavorite}
               aria-label={isFavorite ? "Unfavorite" : "Favorite"}
               data-testid="button-favorite"
-              className={`flex flex-col items-center gap-1 py-2 rounded-lg border transition-colors text-sm active:scale-95 ${
-                isFavorite
-                  ? "border-rose-300 bg-rose-50 dark:bg-rose-950/30 text-rose-500"
-                  : "border-border/50 bg-card hover:bg-muted/50 text-muted-foreground hover:text-foreground"
-              }`}
+              aria-pressed={isFavorite}
+              className={songActionClass}
+              style={controlColor("favorite")}
             >
-              <Heart className={`w-4 h-4 ${isFavorite ? "fill-rose-500" : ""}`} />
+              <Heart className={`w-4 h-4 ${isFavorite ? "fill-current" : ""}`} />
               {isFavorite ? "Saved" : "Favorite"}
             </button>
 
@@ -656,7 +695,8 @@ export function SongOfTheWeek() {
               onClick={handleShare}
               aria-label="Share"
               data-testid="button-share-song"
-              className="flex flex-col items-center gap-1 py-2 rounded-lg border border-border/50 bg-card hover:bg-muted/50 transition-colors text-sm text-muted-foreground hover:text-foreground active:scale-95"
+              className={songActionClass}
+              style={controlColor("share")}
             >
               <Share2 className="w-4 h-4" />
               Share
@@ -666,7 +706,8 @@ export function SongOfTheWeek() {
               onClick={() => setShowTestimony(true)}
               aria-label="Share Testimony"
               data-testid="button-testimony"
-              className="flex flex-col items-center gap-1 py-2 rounded-lg border border-border/50 bg-card hover:bg-muted/50 transition-colors text-sm text-muted-foreground hover:text-foreground active:scale-95"
+              className={songActionClass}
+              style={controlColor("testimony")}
             >
               <MessageCircle className="w-4 h-4" />
               Testimony
@@ -683,7 +724,8 @@ export function SongOfTheWeek() {
                 href={`/music/${song.slug}`}
                 aria-label={isAndroidReader() ? `View ${song.title}` : `Buy and download ${song.title}`}
                 data-testid={isAndroidReader() ? "button-view-song" : "button-buy-download-song"}
-                className="flex items-center justify-center gap-2 py-2.5 rounded-lg border border-border/50 bg-card hover:bg-muted/50 transition-colors text-sm text-muted-foreground hover:text-foreground font-medium active:scale-95"
+                className={`flex items-center justify-center gap-2 rounded-lg border border-black/10 px-3 py-2.5 text-center text-sm ${controlInteraction}`}
+                style={controlColor("download")}
               >
                 <Download className="w-4 h-4" />
                 {isAndroidReader() ? "Song details" : "Buy & Download"}
