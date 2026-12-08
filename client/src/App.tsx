@@ -67,9 +67,11 @@ import PromisePopup from "@/components/PromisePopup";
 import NotFound from "@/pages/not-found";
 import { lazy, Suspense, memo } from "react";
 import { Loader2 } from "lucide-react";
+import { BIBLE_CARD_EDITOR_PATH } from "@/share/cardCampaign";
 // Keep large feature pages out of the first-load bundle.
 const Admin = lazy(() => import("@/pages/Admin"));
 const Bible = lazy(() => import("@/pages/Bible"));
+const BibleCardStudio = lazy(() => import("@/pages/BibleCardStudio"));
 const Music = lazy(() => import("@/pages/Music"));
 const MusicPurchases = lazy(() => import("@/pages/MusicPurchases"));
 const ShopBookReader = lazy(() => import("@/pages/ShopBookReader"));
@@ -245,6 +247,7 @@ const Router = memo(function Router() {
       <Route path="/prayer" component={PrayerCounseling} />
       <Route path="/support" component={Support} />
       <Route path="/how-to-use" component={HowToUse} />
+      <Route path={BIBLE_CARD_EDITOR_PATH}><Suspense fallback={<FeaturePageFallback />}><BibleCardStudio /></Suspense></Route>
       <Route path="/bible" component={() => <Suspense fallback={<FeaturePageFallback />}><Bible /></Suspense>} />
       <Route path="/sunday-school/translation"><SundaySchoolTranslation /></Route>
       <Route path="/sunday-school/:id" component={SundaySchoolLessonPage} />
@@ -325,9 +328,11 @@ function AppContent() {
         </main>
         <Footer />
         <Toaster />
-        <NotificationPrompt />
-        <NotificationTrigger />
-        <PromisePopup />
+        {location !== BIBLE_CARD_EDITOR_PATH && <>
+          <NotificationPrompt />
+          <NotificationTrigger />
+          <PromisePopup />
+        </>}
         <WalkthroughModal />
         <FloatingFeedbackButton />
         <AudioMiniPlayer />
