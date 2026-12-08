@@ -113,7 +113,12 @@ export function VerseCardDialog({ mode, verseText, reference, translation, initi
 
   return (
     <Dialog open onOpenChange={open => { if (!open) onClose(); }}>
-      <DialogContent className="max-h-[88dvh] overflow-y-auto sm:max-w-lg">
+      <DialogContent className="max-h-[88dvh] overflow-y-auto sm:max-w-lg"
+        onClickCapture={event => {
+          if (event.target instanceof Element && !event.target.closest("[data-card-placement-control]")) {
+            setActiveLayer(undefined);
+          }
+        }}>
         <DialogHeader>
           <DialogTitle className="font-serif">{greeting ? "Create Greeting Card" : "Share as Image"}</DialogTitle>
           <DialogDescription>{reference} ({translation})</DialogDescription>
@@ -132,7 +137,7 @@ export function VerseCardDialog({ mode, verseText, reference, translation, initi
                     y: Math.max(.008, Math.min((result.layout?.contentBottom ?? 1) - box.height - .008, point.y)),
                   });
                   const moveTo = (point: CardPoint) => setLayoutPositions(current => ({ ...current, [layer]: point }));
-                  return <button key={layer} type="button" aria-label={`Move ${layerLabels[layer]}`}
+                  return <button key={layer} type="button" data-card-placement-control aria-label={`Move ${layerLabels[layer]}`}
                     className="absolute touch-none cursor-grab rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-white aria-pressed:border-2 aria-pressed:border-dashed aria-pressed:border-white active:cursor-grabbing"
                     aria-pressed={activeLayer === layer}
                     style={{ left: `${position.x * 100}%`, top: `${position.y * 100}%`, width: `${box.width * 100}%`, height: `${box.height * 100}%`, zIndex: activeLayer === layer ? 1 : undefined }}
@@ -175,10 +180,10 @@ export function VerseCardDialog({ mode, verseText, reference, translation, initi
                 <p role="status" className="text-sm text-muted-foreground">Preparing preview…</p>}
           </div>
           <div className="space-y-2">
-            <p className="text-sm text-muted-foreground">Drag a layer to move it. If layers overlap, choose the one you want to move. The logo and footer stay fixed.</p>
+            <p className="text-sm text-muted-foreground">Drag a layer to move it. Tap outside the layers to hide the guide, then tap a layer to edit it again.</p>
             <label className="flex items-center gap-2 text-sm">
               Layer to move
-              <select className="rounded border bg-background p-2" value={activeLayer ?? ""} onChange={event => setActiveLayer((event.target.value || undefined) as CardLayer | undefined)}>
+              <select data-card-placement-control className="rounded border bg-background p-2" value={activeLayer ?? ""} onChange={event => setActiveLayer((event.target.value || undefined) as CardLayer | undefined)}>
                 <option value="">Tap a layer</option>
                 {(["writeup", "panel", "recipient", "sender"] as const).filter(layer => result?.layout?.layers[layer]).map(layer =>
                   <option key={layer} value={layer}>{layerLabels[layer]}</option>)}
