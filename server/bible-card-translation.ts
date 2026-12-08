@@ -1,6 +1,7 @@
 import type { Express } from "express";
 import { createHash } from "node:crypto";
 import type { Pool } from "pg";
+import { startPidginCardQueue } from "./bible-card-pidgin-queue";
 import { pidginCardVerses, pidginCardEdition } from "./bible-card-pidgin";
 import { canonicalCardChapter, cardEditions, findPublishedCardVerse, parseCardReference } from "./bible-card-editions";
 import { z } from "zod";
@@ -70,13 +71,15 @@ export function registerBibleCardTranslation(app: Express, pool: Pick<Pool, "que
     cache_key: `edition:v1:prepared-pcm:${ref}`,
     translation: { verse, edition: pidginCardEdition },
   }));
-  void table().then(() => pool.query(
+  const seeded = table().then(() => pool.query(
     `INSERT INTO bible_card_translations (cache_key, translation)
      SELECT cache_key, translation FROM jsonb_to_recordset($1::jsonb) AS prepared(cache_key text, translation jsonb)
      ON CONFLICT (cache_key) DO NOTHING`,
     [JSON.stringify(preparedPidgin)],
-  )).catch(error => console.warn("[Bible card translation] Could not seed prepared Pidgin verses:",
+  ));
+  void seeded.catch(error => console.warn("[Bible card translation] Could not seed prepared Pidgin verses:",
     error instanceof Error ? error.message : "unknown"));
+  startPidginCardQueue(pool, seeded);
 
   async function read(key: string): Promise<Translation | undefined> {
     await table();
