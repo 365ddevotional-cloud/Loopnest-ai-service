@@ -15,5 +15,6 @@ export async function shareAsCard(opts: ShareCardOptions, preview?: Blob) {
   const blob = preview ?? await generateGreetingCard(opts);
   if (!blob) return { success: false, method: "download" as const };
   const filename = `greeting-${opts.reference.replace(/[:\s]/g, "-")}.png`;
-  return shareCardFile(blob, filename, `${opts.reference} Greeting Card`);
+  const source = opts.sourceUrl ? `${opts.translation}${opts.attribution ? ` · ${opts.attribution}` : ""}\n${opts.sourceUrl}` : undefined;
+  return shareCardFile(blob, filename, `${opts.reference} Greeting Card`, source);
 }

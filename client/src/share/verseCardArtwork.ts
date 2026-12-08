@@ -28,6 +28,7 @@ export interface VerseCardArtworkOptions {
   senderLabel?: string;
   direction?: CanvasDirection;
   attribution?: string;
+  sourceUrl?: string;
   senderName?: string;
   recipientPosition?: NamePosition;
   senderPosition?: NamePosition;
@@ -127,7 +128,7 @@ export async function renderVerseCard(options: VerseCardArtworkOptions, onLayout
   const below = positions.filter(item => item.name && item.position.startsWith("bottom"));
   const nameHeight = 60;
   const footerHeight = 104;
-  const panelHeight = 176 + titleHeight + lines.length * lineHeight;
+  const panelHeight = 176 + titleHeight + lines.length * lineHeight + (options.attribution ? 34 : 0);
   const h = Math.max(photo ? 1350 : 1080, top + above.length * nameHeight + panelHeight + below.length * nameHeight + footerHeight + 24);
   if (h > 8192) throw new Error("This passage is too long for a single card.");
   canvas.width = w;
@@ -230,9 +231,15 @@ export async function renderVerseCard(options: VerseCardArtworkOptions, onLayout
   ctx.fillStyle = lightPanel ? "#6c472b" : "#f0cf93";
   ctx.font = "700 36px system-ui, sans-serif";
   ctx.direction = "ltr";
-  const citation = `${options.reference} (${options.translation})${options.attribution ? ` · ${options.attribution}` : ""}`;
+  const citation = `${options.reference} (${options.translation})`;
   if (needsOutline) ctx.strokeText(citation, w / 2, y, textWidth);
   ctx.fillText(citation, w / 2, y, textWidth);
+  if (options.attribution) {
+    ctx.font = "600 24px system-ui, sans-serif";
+    const credit = options.attribution.replace("CC BY-SA 4.0", "CC BY-SA 4.0 · creativecommons.org/licenses/by-sa/4.0");
+    if (needsOutline) ctx.strokeText(credit, w / 2, y + 40, textWidth);
+    ctx.fillText(credit, w / 2, y + 40, textWidth);
+  }
   ctx.restore();
   function drawNames(items: typeof positions, start: number) {
     ctx.save();
