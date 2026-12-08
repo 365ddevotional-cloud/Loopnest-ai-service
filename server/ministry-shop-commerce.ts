@@ -28,7 +28,7 @@ const base = "https://365dailydevotional.com";
 const ephesiansKjvProductId = "1bba40cc97204b8aa57361330939018b";
 
 const earlyChurchStudyEditionId = "536bc4bfe47844c987ddf092ac569032";
-const earlyChurchSalesCountries = new Set(["US", "GB", "AU"]);
+const earlyChurchSalesCountries = new Set(["US"]);
 
 function checkoutPrice(product: Parameters<typeof ministryShopPrice>[0], country: string, prices: Parameters<typeof ministryShopPrice>[2]) {
   const price = ministryShopPrice(product, country, prices);
@@ -332,7 +332,7 @@ export function registerMinistryShopCommerce(app: Express, verifyToken: VerifyTo
       const { productId, country, amount, currency, purchaseKind, bookSessionId } = parsed.data;
       const detected = musicCountryFromRequest(req);
       if (!canSellInCountry(productId, country, detected)) {
-        if (productId === earlyChurchStudyEditionId) issue(403, "This edition is available for purchase in the United States, United Kingdom, and Australia.");
+        if (productId === earlyChurchStudyEditionId) issue(403, "This edition is available for purchase in the United States.");
         if (country === "GB" || detected === "GB") issue(403, "This edition is unavailable for purchase in the United Kingdom.");
         issue(409, "We couldn't verify your country for this edition. Refresh before paying.");
       }
