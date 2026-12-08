@@ -1,5 +1,4 @@
 import { trackFeatureUsage } from "@/lib/feature-usage";
-import { featureCoverClass, featureTileClass, featureTitleClass } from "./homeFeatureTile";
 import { useChristmasBackground } from "@/hooks/useChristmasBackground";
 import { ChristmasInstrumentalLink } from "@/components/ChristmasInstrumentalLink";
 import { musicEdition } from "@shared/song-editions";
@@ -769,19 +768,20 @@ export function SongMiniCard({ compact = false }: { compact?: boolean } = {}) {
   };
 
   if (compact) {
+    const tileClass = "flex min-w-0 flex-col items-stretch justify-center gap-1 bg-card/80 px-1.5 py-1.5 text-center text-[0.875rem] font-semibold leading-tight text-foreground hover:bg-accent/40 focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring sm:px-2 sm:text-base";
     const label = <>
-        {song?.coverImageUrl ? (
-          <img src={song?.coverImageUrl} alt="" className={featureCoverClass} />
-        ) : <Music2 className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />}
-        <span className="min-w-0">
-          <span className="block">{"Song of the Week"}</span>
-          {song?.title && <span className={featureTitleClass} title={song?.title}>{song?.title}</span>}
-        </span></>;
+      {song?.coverImageUrl ? (
+        <img src={song.coverImageUrl} alt="" width={240} height={240}
+          className="mx-auto aspect-square w-full max-w-60 rounded object-contain" />
+      ) : <Music2 className="mx-auto size-6 shrink-0 text-primary" aria-hidden="true" />}
+      <span>Song of the Week</span>
+    </>;
     return song ? (
-      <button type="button" className={featureTileClass} onClick={handlePlayPause} aria-pressed={miniIsPlaying}>
+      <button type="button" className={tileClass} onClick={handlePlayPause} aria-pressed={miniIsPlaying}
+        aria-label={`Song of the Week: ${song.title}`} data-testid="home-weekly-song">
         {label}
       </button>
-    ) : <Link href="/music" className={featureTileClass} onClick={() => trackFeatureUsage("weekly_song_open")}>{label}</Link>;
+    ) : <Link href="/music" className={tileClass} onClick={() => trackFeatureUsage("weekly_song_open")}>{label}</Link>;
   }
   if (!song) return null;
 
