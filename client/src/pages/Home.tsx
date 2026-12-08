@@ -3,7 +3,7 @@ import { useTodayDevotional } from "@/hooks/use-devotionals";
 import { DevotionalCard } from "@/components/DevotionalCard";
 import { DailyBibleVerse } from "@/components/DailyBibleVerse";
 import { SongOfTheWeek, SongMiniCard } from "@/components/SongOfTheWeek";
-import { Loader2, BookX, WifiOff, Globe2 } from "lucide-react";
+import { Loader2, BookX, WifiOff, Globe2, Bell } from "lucide-react";
 import { GameConsoleIcon } from "@/interactive/GameConsoleIcon";
 import { Button } from "@/components/ui/button";
 import { Link } from "wouter";
@@ -18,6 +18,7 @@ import { useI18n } from "@/hooks/useI18n";
 export default function Home() {
   useI18n();
   const { className: christmasBackground, style: christmasStyle } = useChristmasBackground();
+  const christmas = Boolean(christmasBackground);
   const { data: devotional, isLoading, error } = useTodayDevotional();
   const continuation = getContinueReading();
 
@@ -90,18 +91,23 @@ export default function Home() {
       </div>
       <BibleCardAnnouncement seasonal={!!christmasBackground} />
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-        {continuation && <Link href={continuation.href} className="py-2 font-semibold text-primary underline" data-testid="continue-reading">
-          Continue Reading · {continuation.label}
+        {continuation && <Link href={continuation.href} className={`py-2 font-semibold text-primary underline ${christmas ? "inline-flex items-center gap-1.5" : ""}`} data-testid="continue-reading">
+          {christmas && <Bell aria-hidden="true" className="size-4 shrink-0 fill-[#17603d] text-[#17603d] dark:fill-[#79d7a1] dark:text-[#79d7a1]" />}
+          <span>Continue Reading · {continuation.label}</span>
         </Link>}
-        <Link href="/reading-plans/learning-to-pray" className="py-2 font-semibold text-primary underline">
-          Learning to Pray · 7-day plan
+        <Link href="/reading-plans/learning-to-pray" className={`py-2 font-semibold text-primary underline ${christmas ? "inline-flex items-center gap-1.5" : ""}`}>
+          {christmas && <span aria-hidden="true" className="relative h-4 w-5 shrink-0">
+            <span className="absolute bottom-0 left-0 size-3 rounded-full bg-[#b4233b] before:absolute before:-top-0.5 before:left-1 before:h-1 before:w-1 before:rounded-sm before:bg-[#9b651c] after:absolute after:left-0.5 after:top-0.5 after:size-1 after:rounded-full after:bg-white/60" />
+            <span className="absolute right-0 top-0.5 size-2.5 rounded-full bg-[#d23a4e] before:absolute before:-top-0.5 before:left-[3px] before:h-1 before:w-1 before:rounded-sm before:bg-[#9b651c] after:absolute after:left-0.5 after:top-0.5 after:size-0.5 after:rounded-full after:bg-white/60" />
+          </span>}
+          <span>Learning to Pray · 7-day plan</span>
         </Link>
       </div>
       <div className="grid grid-cols-2 items-start gap-2" data-testid="home-compact-tools">
-      <details className="rounded-lg border border-primary/20 bg-primary/5 px-3 py-2.5 text-xs" data-testid="home-quick-help">
-        <summary className="cursor-pointer font-semibold text-foreground">New here? Quick guide</summary>
-        <p className="mt-2 text-muted-foreground">Scroll to the daily message for Scripture, reflection, prayer points, and declarations. Use the menu for the Bible, past devotionals, prayer requests, and music.</p>
-        <Link href="/how-to-use" className="mt-2 inline-block font-medium underline text-primary">See all tips and replay the tour</Link>
+      <details className={`rounded-lg border px-3 py-2.5 text-xs ${christmas ? "border-[#8f1928] bg-[#a51f32] text-white" : "border-primary/20 bg-primary/5"}`} data-testid="home-quick-help">
+        <summary className={`cursor-pointer font-semibold ${christmas ? "text-white" : "text-foreground"}`}>New here? Quick guide</summary>
+        <p className={`mt-2 ${christmas ? "text-white" : "text-muted-foreground"}`}>Scroll to the daily message for Scripture, reflection, prayer points, and declarations. Use the menu for the Bible, past devotionals, prayer requests, and music.</p>
+        <Link href="/how-to-use" className={`mt-2 inline-block font-medium underline ${christmas ? "text-white" : "text-primary"}`}>See all tips and replay the tour</Link>
       </details>
       <motion.div
         initial={{ opacity: 0, y: 12 }}
@@ -110,14 +116,14 @@ export default function Home() {
       >
         <Link href="/interactive/tap-the-promise">
           <div
-            className="group cursor-pointer rounded-lg border border-border/60 bg-card px-3 py-2.5 shadow-sm hover:shadow-md transition-all duration-200 flex items-center gap-2"
+            className={`group flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2.5 shadow-sm transition-all duration-200 hover:shadow-md ${christmas ? "border-[#104f30] bg-[#17603d] hover:bg-[#134e33]" : "border-border/60 bg-card"}`}
             data-testid="link-tap-the-promise"
           >
             <div className="flex-shrink-0 flex items-center justify-center">
               <GameConsoleIcon size={16} />
             </div>
             <div className="flex-1 min-w-0">
-              <span className="text-xs font-semibold text-foreground group-hover:text-primary transition-colors">
+              <span className={`text-xs font-semibold transition-colors ${christmas ? "text-white" : "text-foreground group-hover:text-primary"}`}>
                 Tap The Promise
               </span>
               <span className="sr-only">Interactive Faith Game</span>
