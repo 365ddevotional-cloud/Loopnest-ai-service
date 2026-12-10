@@ -109,11 +109,11 @@ export default function PromisePopup() {
   return (
     <div
       data-testid="promise-popup-overlay"
-      className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-in fade-in duration-300"
+      className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm motion-safe:animate-in motion-safe:fade-in motion-safe:duration-300"
       onClick={handleClose}
     >
       <div
-        className="animate-in zoom-in-95 slide-in-from-bottom-4 duration-500"
+        className="motion-safe:animate-in motion-safe:zoom-in-95 motion-safe:slide-in-from-bottom-4 motion-safe:duration-500"
         onClick={(e) => e.stopPropagation()}
       >
         <PromiseCard3D

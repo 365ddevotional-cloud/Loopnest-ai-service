@@ -1,3 +1,4 @@
+import { useChristmasBackground } from "@/hooks/useChristmasBackground";
 import { useState } from "react";
 import { Link } from "wouter";
 import { Helmet } from "react-helmet-async";
@@ -30,6 +31,7 @@ function readProgress(): string[] | null {
 }
 
 export default function PrayerReadingPlan() {
+  const christmas = useChristmasBackground();
   const [completed, setCompleted] = useState(() => readProgress() ?? []);
 
   function toggleDay(date: string) {
@@ -42,9 +44,11 @@ export default function PrayerReadingPlan() {
   return (
     <section className="mx-auto max-w-2xl space-y-5 pb-12">
       <Helmet><title>Learning to Pray – 365 Daily Devotional</title></Helmet>
-      <Link href="/" className="text-sm font-semibold text-primary underline">Back to Today</Link>
-      <h1 className="font-serif text-3xl font-bold text-primary">Learning to Pray</h1>
-      <p>Seven devotionals, each with a simple way to put the reading into practice.</p>
+      <div className={`space-y-5 ${christmas.className}`} style={christmas.style}>
+        <Link href="/" className="text-sm font-semibold text-primary underline">Back to Today</Link>
+        <h1 className="font-serif text-3xl font-bold text-primary">Learning to Pray</h1>
+        <p>Seven devotionals, each with a simple way to put the reading into practice.</p>
+      </div>
       <p aria-live="polite" className="text-sm font-semibold" data-testid="prayer-plan-progress">{completed.length} of 7 days completed</p>
       <ol className="space-y-3">
         {readings.map(({date, title, reflection}, index) => (
