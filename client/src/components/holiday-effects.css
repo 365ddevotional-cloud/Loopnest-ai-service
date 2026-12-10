@@ -1,0 +1,318 @@
+.devotional-holiday-page { position: relative; isolation: isolate; }
+
+.devotional-holiday-effects {
+  margin: 0 0 1rem;
+}
+
+.devotional-holiday-banner {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  min-block-size: 118px;
+  padding: 12px clamp(12px, 3vw, 32px);
+  border: 1px solid #d7ad64;
+  border-radius: 14px;
+  background: linear-gradient(105deg, #103526 44%, #1c523b 75%, #632638);
+  color: #fff5de;
+}
+
+.devotional-holiday-banner-copy {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+  max-inline-size: 58%;
+  z-index: 1;
+}
+
+.devotional-holiday-banner-copy p {
+  margin: 0;
+  font: 700 clamp(1.3rem, 5vw, 2.55rem)/1.12 Georgia, serif;
+  text-shadow: 0 1px 4px #121a19;
+  text-wrap: balance;
+}
+
+.devotional-holiday-pause {
+  min-block-size: 44px;
+  padding: 4px 10px;
+  border: 1px solid #e3be78;
+  border-radius: 7px;
+  color: #fff8e8;
+  background: #142e26;
+  font-size: .8125rem;
+  font-weight: 700;
+}
+
+.devotional-holiday-pause:hover { background: #20523f; }
+.devotional-holiday-pause:focus-visible { outline: 2px solid #ffe298; outline-offset: 2px; }
+.devotional-holiday-static-label { font-size: .8125rem; font-weight: 600; }
+
+.devotional-holiday-trees {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  inline-size: min(49%, 300px);
+  block-size: 100%;
+  pointer-events: none;
+}
+
+.devotional-holiday-rails {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  justify-content: space-between;
+  pointer-events: none;
+  z-index: -1;
+}
+
+.devotional-holiday-page[data-holiday-stage="lights"] {
+  padding-inline: max(21px, calc(env(safe-area-inset-left, 0px) + 18px)) max(21px, calc(env(safe-area-inset-right, 0px) + 18px));
+}
+
+.devotional-holiday-page > .devotional-holiday-effects .devotional-holiday-rails {
+  position: sticky;
+  inset-block-start: 14svh;
+  block-size: 0;
+  z-index: 1;
+}
+
+.devotional-holiday-page > .devotional-holiday-effects { display: contents; }
+.devotional-holiday-page > .devotional-holiday-effects .devotional-holiday-rails {
+  margin-inline: -18px;
+}
+.devotional-holiday-page > .devotional-holiday-effects .devotional-holiday-banner { margin-block-end: 1rem; }
+
+.devotional-holiday-rail {
+  position: relative;
+  inline-size: 15px;
+  block-size: min(70svh, 530px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-around;
+}
+
+.devotional-holiday-rail::before {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: calc(50% - .5px);
+  inline-size: 1px;
+  background: #47634e85;
+  content: "";
+}
+
+.devotional-holiday-rail .devotional-holiday-bulb {
+  position: relative;
+  display: block;
+  inline-size: 13px;
+  block-size: 17px;
+  flex: none;
+  border: 1px solid #674d32;
+  border-radius: 50% 50% 47% 47%;
+  background: radial-gradient(circle at 35% 27%, #fff7de, currentColor 58%);
+  box-shadow: 0 0 6px currentColor;
+}
+
+.devotional-holiday-bulb {
+  opacity: .84;
+  animation: devotional-holiday-chase 4.64s ease-in-out infinite both;
+}
+
+@keyframes devotional-holiday-chase {
+  0%, 23%, 100% { opacity: .54; }
+  10% { opacity: 1; }
+}
+
+/* On the 7.4-second cycle, the greeting is fully visible from 2.176s to 5.676s. */
+.devotional-holiday-banner.devotional-new-year-banner {
+  --devotional-new-year-cycle: 7.4s;
+  display: grid;
+  justify-items: center;
+  gap: 0;
+  padding: 0 10px 10px;
+  background: radial-gradient(ellipse at 50% 40%, #573410 0%, #2c1b0e 38%, #110e13 77%);
+  border-color: #d8a255;
+  box-shadow: inset 0 0 24px #a869282d;
+}
+
+.devotional-new-year-display {
+  position: relative;
+  display: grid;
+  place-items: center;
+  inline-size: 100%;
+  block-size: clamp(136px, 38vw, 192px);
+  container-type: inline-size;
+}
+
+.devotional-new-year-display::before {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse 48% 65% at 50% 43%, #ffab344f, #da741b20 52%, transparent 88%);
+  content: "";
+  opacity: .45;
+  pointer-events: none;
+  animation: devotional-new-year-bloom var(--devotional-new-year-cycle) both infinite;
+}
+
+.devotional-holiday-fireworks {
+  position: absolute;
+  inset-block: 0;
+  inset-inline: 0;
+  inline-size: min(100%, 560px);
+  block-size: 100%;
+  margin-inline: auto;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.devotional-new-year-greeting {
+  position: relative;
+  margin: 0;
+  text-align: center;
+  font: 700 clamp(1.55rem, 10cqi, 4rem)/1.13 Georgia, serif;
+  color: #fff1b8;
+  letter-spacing: -.035em;
+  text-wrap: balance;
+  text-shadow: 0 1px 1px #4f2c08, 0 0 5px #ffbf5b, 0 0 24px #ff941b80, 0 2px 12px #1b0a01;
+  animation: devotional-new-year-title var(--devotional-new-year-cycle) both infinite;
+}
+
+.devotional-new-year-controls {
+  position: relative;
+  padding-block-start: 1px;
+}
+
+.devotional-new-year-controls .devotional-holiday-pause {
+  border-color: #daaf65;
+  background: #281b14;
+}
+
+.devotional-new-year-controls .devotional-holiday-pause:hover { background: #48301a; }
+
+.devotional-holiday-approach,
+.devotional-holiday-ignition { opacity: 0; }
+
+.devotional-holiday-approach {
+  animation: devotional-new-year-approach var(--devotional-new-year-cycle) both infinite;
+}
+
+.devotional-holiday-late-spark {
+  animation: devotional-new-year-late-spark var(--devotional-new-year-cycle) both infinite;
+}
+
+.devotional-holiday-ignition {
+  animation: devotional-new-year-ignition var(--devotional-new-year-cycle) both infinite;
+}
+
+.devotional-holiday-firework {
+  opacity: .55;
+  animation: devotional-new-year-burst var(--devotional-new-year-cycle) both infinite;
+}
+
+.devotional-holiday-glints {
+  opacity: .8;
+  animation: devotional-new-year-glints var(--devotional-new-year-cycle) both infinite;
+}
+
+@keyframes devotional-new-year-approach {
+  0% { opacity: 0; transform: scale(.035); }
+  6.054054% { opacity: .66; transform: scale(.11); }
+  16.432432% { opacity: .9; transform: scale(.35); }
+  23.351351% { opacity: 1; transform: scale(.86); }
+  26.810811%, 100% { opacity: 0; transform: scale(1.28); }
+}
+
+@keyframes devotional-new-year-late-spark {
+  0%, 11.243243% { opacity: 0; }
+  19.891892%, 100% { opacity: 1; }
+}
+
+@keyframes devotional-new-year-bloom {
+  0%, 22.486486% { opacity: 0; }
+  32% { opacity: .95; }
+  61.405405% { opacity: .4; }
+  90.486486%, 100% { opacity: 0; }
+}
+
+@keyframes devotional-new-year-ignition {
+  0%, 23.351351% { opacity: 0; transform: scale(.1); }
+  27.675676% { opacity: .85; transform: scale(.57); }
+  37.189189%, 100% { opacity: 0; transform: scale(2.4); }
+}
+
+@keyframes devotional-new-year-burst {
+  0%, 23.351351% { opacity: 0; transform: scale(.09); }
+  32% { opacity: 1; transform: scale(.88); }
+  44.972973% { opacity: .72; transform: scale(1.08); }
+  77.513514% { opacity: .45; transform: scale(1.16); }
+  89.621622%, 100% { opacity: 0; transform: scale(1.31); }
+}
+
+@keyframes devotional-new-year-glints {
+  0%, 25.945946% { opacity: 0; }
+  32.864865% { opacity: 1; }
+  47.567568% { opacity: .57; }
+  59.675676% { opacity: .86; }
+  88.756757%, 100% { opacity: 0; }
+}
+
+@keyframes devotional-new-year-title {
+  0%, 24.216216% { opacity: 0; transform: scale(.82); }
+  29.405405%, 76.702703% { opacity: 1; transform: scale(1); }
+  88.756757%, 100% { opacity: 0; transform: scale(1.025); }
+}
+
+.devotional-holiday-card-effects > .devotional-holiday-rails {
+  inset: 50px 5px 22px;
+  z-index: 0;
+}
+
+.devotional-holiday-card-effects .devotional-holiday-rail { block-size: 100%; }
+.devotional-holiday-card-effects .devotional-holiday-banner {
+  margin: 0 0 1rem;
+  min-block-size: auto;
+  padding: 5px 9px;
+}
+.devotional-holiday-card-effects .devotional-holiday-banner-copy p { font-size: 1.125rem; }
+
+[data-holiday-static="true"] :is(
+  .devotional-holiday-bulb, .devotional-holiday-card-glow, .devotional-new-year-greeting,
+  .devotional-holiday-approach, .devotional-holiday-late-spark, .devotional-holiday-ignition,
+  .devotional-holiday-firework, .devotional-holiday-glints
+),
+[data-holiday-static="true"] .devotional-new-year-display::before { animation: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .devotional-holiday-bulb,
+  .devotional-holiday-card-glow,
+  .devotional-new-year-greeting,
+  .devotional-holiday-approach,
+  .devotional-holiday-late-spark,
+  .devotional-holiday-ignition,
+  .devotional-holiday-firework,
+  .devotional-holiday-glints,
+  .devotional-new-year-display::before { animation: none; }
+}
+
+@media print {
+  .devotional-holiday-effects, .devotional-holiday-card-effects { display: none !important; }
+}
+
+.devotional-holiday-card-effects {
+  align-self: stretch;
+  margin: 0 42px;
+}
+
+.devotional-holiday-card-effects .devotional-holiday-banner {
+  margin-block: 14px 0;
+}
+
+.devotional-holiday-card-effects .devotional-holiday-banner-copy {
+  max-inline-size: 62%;
+}
+
+
+.devotional-holiday-card-effects .devotional-new-year-banner { padding: 0 6px 4px; }
+.devotional-holiday-card-effects .devotional-new-year-display { block-size: 82px; }
+.devotional-holiday-card-effects .devotional-new-year-greeting { font-size: clamp(1rem, 9cqi, 1.85rem); }

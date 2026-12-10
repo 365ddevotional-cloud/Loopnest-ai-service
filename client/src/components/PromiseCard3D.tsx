@@ -1,4 +1,6 @@
 import { Sparkles } from "lucide-react";
+import { HolidayEffects } from "@/components/HolidayEffects";
+import { useHolidaySeason } from "@/contexts/HolidaySeasonContext";
 import { useChristmasBackground } from "@/hooks/useChristmasBackground";
 import { useState, useEffect } from "react";
 import { Share2, Heart, BookOpen, X, UserCircle } from "lucide-react";
@@ -41,6 +43,7 @@ export default function PromiseCard3D({
   userPictureUrl,
   showUserPicture = false,
 }: PromiseCard3DProps) {
+  const { paused, reducedMotion } = useHolidaySeason();
   const { className: christmasSeason } = useChristmasBackground();
   const [amenClicked, setAmenClicked] = useState(false);
   const [logoError, setLogoError] = useState(false);
@@ -86,7 +89,8 @@ export default function PromiseCard3D({
     <div className="relative w-full max-w-md mx-auto">
       <div
         data-testid="promise-card-3d"
-        className="relative overflow-hidden shadow-2xl transform transition-all duration-500 hover:scale-[1.02] flex items-center justify-center"
+        className="relative overflow-hidden shadow-2xl transform motion-safe:transition-all motion-safe:duration-500 motion-safe:hover:scale-[1.02] flex flex-col items-center justify-center"
+        data-holiday-static={paused || reducedMotion}
         style={{
           borderRadius: "18px",
           minHeight: "420px",
@@ -99,7 +103,8 @@ export default function PromiseCard3D({
           backgroundRepeat: "no-repeat",
         }}
       >
-        <div className="p-10">
+        <HolidayEffects card controls={Boolean(onClose)} />
+        <div className="p-6 sm:p-10">
           {onClose && (
             <button
               data-testid="button-close-promise"
@@ -111,8 +116,8 @@ export default function PromiseCard3D({
           )}
 
           <div className="absolute inset-0 rounded-3xl overflow-hidden pointer-events-none">
-            <div className="absolute top-[10%] left-[20%] w-40 h-40 bg-white/8 rounded-full blur-3xl animate-pulse" />
-            <div className="absolute bottom-[15%] right-[15%] w-32 h-32 bg-white/5 rounded-full blur-2xl animate-pulse" style={{ animationDelay: "1.5s" }} />
+            <div className="absolute top-[10%] left-[20%] w-40 h-40 bg-white/8 rounded-full blur-3xl animate-pulse devotional-holiday-card-glow" />
+            <div className="absolute bottom-[15%] right-[15%] w-32 h-32 bg-white/5 rounded-full blur-2xl animate-pulse devotional-holiday-card-glow" style={{ animationDelay: "1.5s" }} />
           </div>
 
           <div
@@ -148,7 +153,7 @@ export default function PromiseCard3D({
 
             {showActions && (
               <>
-                <div className="flex gap-3 justify-center mb-4">
+                <div className="flex flex-wrap gap-3 justify-center mb-4">
                   {onShare && (
                     <button
                       data-testid="button-share-promise"

@@ -1,15 +1,10 @@
-import { useEffect, useState, type CSSProperties } from "react";
-
-const seasonClock = new Intl.DateTimeFormat("en-US", {
-  timeZone: "America/Chicago",
-  year: "numeric",
-  month: "numeric",
-  day: "numeric",
-});
+import type { CSSProperties } from "react";
+import { useHolidaySeason } from "@/contexts/HolidaySeasonContext";
+import { getHoustonDate, isChristmasArtworkSeason } from "@/lib/holiday-season";
 
 export function getChristmasBackground(now = new Date()) {
-  const [month, day, year] = seasonClock.format(now).split("/").map(Number);
-  if (month !== 12 && (month !== 1 || day > 14)) return null;
+  if (!isChristmasArtworkSeason(now)) return null;
+  const { month, day, year } = getHoustonDate(now);
 
   const seasonYear = month === 1 ? year - 1 : year;
   const seasonDay = month === 12 ? day - 1 : 30 + day;
@@ -35,16 +30,8 @@ export function getChristmasBackground(now = new Date()) {
 }
 
 export function useChristmasBackground() {
-  const [image, setImage] = useState(() => getChristmasBackground());
-  useEffect(() => {
-    const update = () => setImage(getChristmasBackground());
-    const timer = window.setInterval(update, 60_000);
-    window.addEventListener("focus", update);
-    return () => {
-      window.clearInterval(timer);
-      window.removeEventListener("focus", update);
-    };
-  }, []);
+  const { date } = useHolidaySeason();
+  const image = getChristmasBackground(date);
   return {
     className: image ? "christmas-reading-background" : "",
     style: image ? { "--christmas-reading-image": `url("/branding/${image}")` } as CSSProperties : undefined,

@@ -31,6 +31,8 @@ import { useOfflineSync } from "@/hooks/use-offline-sync";
 import { useLanguageAutoApply } from "@/components/LanguageSwitcher";
 import Home from "@/pages/Home";
 import { HolidayWelcome } from "@/components/HolidayWelcome";
+import { HolidayEffects } from "@/components/HolidayEffects";
+import { HolidaySeasonProvider, useHolidaySeason } from "@/contexts/HolidaySeasonContext";
 import { getHolidayWelcome } from "@/lib/holiday-welcome";
 import Archive from "@/pages/Archive";
 import AdminLogin from "@/pages/AdminLogin";
@@ -269,6 +271,8 @@ const Router = memo(function Router() {
   );
 });
 
+const seasonalReadingPages = new Set(["/", "/sunday-school", "/daily-promise", "/reading-plans/learning-to-pray", "/shop"]);
+
 function AppContent() {
   useOfflineSync();
   useLanguageAutoApply();
@@ -276,7 +280,14 @@ function AppContent() {
   const [location] = useLocation();
   const { currentSong } = useMusicPlayer();
   const search = useSearch();
-  const holiday = location === "/" || location === "/sunday-school" ? getHolidayWelcome(new Date(), search) : null;
+  const { date, stage, paused, reducedMotion } = useHolidaySeason();
+  const seasonalPage = seasonalReadingPages.has(location);
+  const previewWelcome = new URLSearchParams(search).has("holiday-preview");
+  const welcome = (location === "/" || location === "/sunday-school") && !paused && !reducedMotion
+    ? getHolidayWelcome(date, search)
+    : null;
+  // The inline banner handles the new year without interrupting reading.
+  const holiday = welcome === "christmas" || previewWelcome ? welcome : null;
   const holidayKey = holiday ? `${location}:${holiday}` : null;
   const [dismissedHoliday, setDismissedHoliday] = useState<string | null>(null);
   const showHoliday = !!holiday && dismissedHoliday !== holidayKey;
@@ -329,7 +340,11 @@ function AppContent() {
     <>
       <div className="min-h-screen flex flex-col bg-background font-sans text-foreground">
         <Header />
-        <main className={`flex-grow container mx-auto px-4 pt-6 sm:pt-8 ${currentSong ? "pb-28 sm:pb-32" : "pb-12 sm:pb-16"}`}>
+        <main
+          className={`flex-grow container mx-auto px-4 pt-6 sm:pt-8 ${currentSong ? "pb-28 sm:pb-32" : "pb-12 sm:pb-16"} ${seasonalPage ? "devotional-holiday-page" : ""}`}
+          data-holiday-stage={seasonalPage ? stage : undefined}
+        >
+          {seasonalPage && <HolidayEffects />}
           <Router />
         </main>
         <Footer />
@@ -337,7 +352,7 @@ function AppContent() {
         {location !== BIBLE_CARD_EDITOR_PATH && !showHoliday && <>
           <NotificationPrompt />
           <NotificationTrigger />
-          <PromisePopup />
+          {location !== "/daily-promise" && <PromisePopup />}
         </>}
         {!showHoliday && <WalkthroughModal />}
         {showHoliday && holiday && <HolidayWelcome key={holidayKey} holiday={holiday} onClose={() => setDismissedHoliday(holidayKey)} />}
@@ -363,7 +378,7 @@ function App() {
                 <FontSizeProvider>
                   <MenuTransitionProvider>
                     <TooltipProvider>
-                      <AppContent />
+                      <HolidaySeasonProvider><AppContent /></HolidaySeasonProvider>
                       {/* MiniPlayer rendered here (above all route branches) so it
                           persists across normal, church-mode, and group-mode routes */}
                       <MiniPlayer />
