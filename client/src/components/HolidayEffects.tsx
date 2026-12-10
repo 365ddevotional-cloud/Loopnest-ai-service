@@ -51,32 +51,78 @@ function SideLights({ count }: { count: number }) {
   );
 }
 
-const bursts = [
-  { x: 41, y: 47, color: "#f69abd", scale: .63, delay: "-1.2s" },
-  { x: 113, y: 74, color: "#ffd676", scale: .91, delay: "-5.7s" },
-  { x: 181, y: 48, color: "#93ddff", scale: .68, delay: "-3.1s" },
-];
-const rays = Array.from({ length: 12 }, (_, i) => {
-  const angle = i * Math.PI / 6;
-  const r = i % 2 ? 40 : 50;
-  return [Math.cos(angle) * 14, Math.sin(angle) * 14, Math.cos(angle) * r, Math.sin(angle) * r];
+const gold = ["#ffefad", "#ffcf60", "#ffac3d", "#fff5da", "#ffc440"];
+
+const approachSparks = Array.from({ length: 42 }, (_, i) => {
+  const angle = i * 2.39996;
+  const distance = 29 + (i * 59 % 151);
+  return {
+    x: Math.cos(angle) * distance,
+    y: Math.sin(angle) * distance * .68,
+    size: 1 + (i % 5) * .32,
+    color: gold[i % gold.length],
+  };
 });
+
+const bursts = [
+  { x: 250, y: 96, radius: 151, count: 39 },
+  { x: 146, y: 55, radius: 83, count: 22 },
+  { x: 369, y: 62, radius: 92, count: 25 },
+  { x: 321, y: 153, radius: 66, count: 17 },
+].map(({ x, y, radius, count }, cluster) => ({
+  x, y,
+  sparks: Array.from({ length: count }, (_, i) => {
+    const angle = i * 2.39996 + cluster * .55;
+    const distance = radius * (.34 + (i * 67 % 97) / 147);
+    return {
+      dx: Math.cos(angle) * distance,
+      dy: Math.sin(angle) * distance * .87,
+      size: 1.1 + (i % 6) * .28,
+      color: gold[(i + cluster) % gold.length],
+    };
+  }),
+}));
+
+const glints = [
+  [126, 94, 9], [182, 62, 6], [211, 135, 7], [247, 40, 9],
+  [310, 66, 8], [343, 112, 10], [391, 82, 6], [287, 138, 7],
+];
 
 function Fireworks() {
   return (
-    <svg className="devotional-holiday-fireworks" viewBox="0 0 220 137" aria-hidden="true" focusable="false">
-      {bursts.map(({ x, y, color, scale, delay }) => (
-        <g key={color} transform={`translate(${x} ${y}) scale(${scale})`}>
-          <g className="devotional-holiday-firework" style={{ color, animationDelay: delay }}>
-            {rays.map(([x1, y1, x2, y2], index) => (
-              <g key={index}>
-                <line x1={x1} y1={y1} x2={x2 * .87} y2={y2 * .87} stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
-                <circle cx={x2} cy={y2} r={2.4} fill="currentColor" />
+    <svg className="devotional-holiday-fireworks" viewBox="0 0 500 230" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
+      <g transform="translate(250 98)">
+        <g className="devotional-holiday-approach">
+          {approachSparks.map(({ x, y, size, color }, i) => (
+            <g className={i % 3 === 0 ? "devotional-holiday-late-spark" : undefined} key={i}>
+              <line x1={x * .66} y1={y * .66} x2={x} y2={y} stroke={color} strokeWidth={size * .63} strokeLinecap="round" opacity=".54" />
+              <circle cx={x} cy={y} r={size * 2.3} fill={color} opacity=".22" />
+              <circle cx={x} cy={y} r={size} fill={color} />
+            </g>
+          ))}
+        </g>
+      </g>
+      <g transform="translate(250 98)">
+        <circle className="devotional-holiday-ignition" r="39" fill="none" stroke="#ffdb7c" strokeWidth="1.8" />
+      </g>
+      {bursts.map(({ x, y, sparks }) => (
+        <g key={x} transform={`translate(${x} ${y})`}>
+          <g className="devotional-holiday-firework">
+            {sparks.map(({ dx, dy, size, color }, i) => (
+              <g key={i}>
+                <line x1={dx * .36} y1={dy * .36} x2={dx * .98} y2={dy * .98} stroke={color} strokeWidth={size * .48} strokeLinecap="round" opacity={i % 3 === 0 ? .57 : .29} />
+                <circle cx={dx} cy={dy} r={size * 2.15} fill={color} opacity=".15" />
+                <circle cx={dx} cy={dy} r={size} fill={color} />
               </g>
             ))}
           </g>
         </g>
       ))}
+      <g className="devotional-holiday-glints" fill="#fff1bf">
+        {glints.map(([x, y, size]) => (
+          <path key={x} transform={`translate(${x} ${y}) scale(${size})`} d="M0-1 .15-.15 1 0 .15.15 0 1-.15.15-1 0-.15-.15Z" />
+        ))}
+      </g>
     </svg>
   );
 }
@@ -100,12 +146,19 @@ export function HolidayEffects({ card = false, controls = true }: { card?: boole
       data-holiday-static={paused || reducedMotion}
     >
       {!newYear && <SideLights count={card ? 10 : 15} />}
-      {(!card || newYear || controls) && (
+      {newYear ? (
+        <div className="devotional-holiday-banner devotional-new-year-banner">
+          <div className="devotional-new-year-display">
+            <Fireworks />
+            <p className="devotional-new-year-greeting">Happy New Year</p>
+          </div>
+          {controls && <div className="devotional-new-year-controls"><HolidayMotionButton /></div>}
+        </div>
+      ) : (!card || controls) && (
         <div className="devotional-holiday-banner">
-          {newYear && <Fireworks />}
-          {!newYear && !card && <TreeLights />}
+          {!card && <TreeLights />}
           <div className="devotional-holiday-banner-copy">
-            {(!card || newYear) && <p>{newYear ? "Happy New Year" : "Merry Christmas"}</p>}
+            {!card && <p>Merry Christmas</p>}
             {controls && <HolidayMotionButton />}
           </div>
         </div>
