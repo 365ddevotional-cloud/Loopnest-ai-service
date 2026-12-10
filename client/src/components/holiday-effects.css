@@ -124,8 +124,9 @@
   10% { opacity: 1; }
 }
 
-/* Reveal at 2.18s, hold for 2.50s, and fade before the next approach. */
+/* On the 7.4-second cycle, the greeting is fully visible from 2.176s to 5.676s. */
 .devotional-holiday-banner.devotional-new-year-banner {
+  --devotional-new-year-cycle: 7.4s;
   display: grid;
   justify-items: center;
   gap: 0;
@@ -151,7 +152,7 @@
   content: "";
   opacity: .45;
   pointer-events: none;
-  animation: devotional-new-year-bloom 6.4s both infinite;
+  animation: devotional-new-year-bloom var(--devotional-new-year-cycle) both infinite;
 }
 
 .devotional-holiday-fireworks {
@@ -174,7 +175,7 @@
   letter-spacing: -.035em;
   text-wrap: balance;
   text-shadow: 0 1px 1px #4f2c08, 0 0 5px #ffbf5b, 0 0 24px #ff941b80, 0 2px 12px #1b0a01;
-  animation: devotional-new-year-title 6.4s both infinite;
+  animation: devotional-new-year-title var(--devotional-new-year-cycle) both infinite;
 }
 
 .devotional-new-year-controls {
@@ -193,73 +194,73 @@
 .devotional-holiday-ignition { opacity: 0; }
 
 .devotional-holiday-approach {
-  animation: devotional-new-year-approach 6.4s both infinite;
+  animation: devotional-new-year-approach var(--devotional-new-year-cycle) both infinite;
 }
 
 .devotional-holiday-late-spark {
-  animation: devotional-new-year-late-spark 6.4s both infinite;
+  animation: devotional-new-year-late-spark var(--devotional-new-year-cycle) both infinite;
 }
 
 .devotional-holiday-ignition {
-  animation: devotional-new-year-ignition 6.4s both infinite;
+  animation: devotional-new-year-ignition var(--devotional-new-year-cycle) both infinite;
 }
 
 .devotional-holiday-firework {
   opacity: .55;
-  animation: devotional-new-year-burst 6.4s both infinite;
+  animation: devotional-new-year-burst var(--devotional-new-year-cycle) both infinite;
 }
 
 .devotional-holiday-glints {
   opacity: .8;
-  animation: devotional-new-year-glints 6.4s both infinite;
+  animation: devotional-new-year-glints var(--devotional-new-year-cycle) both infinite;
 }
 
 @keyframes devotional-new-year-approach {
   0% { opacity: 0; transform: scale(.035); }
-  7% { opacity: .66; transform: scale(.11); }
-  19% { opacity: .9; transform: scale(.35); }
-  27% { opacity: 1; transform: scale(.86); }
-  31%, 100% { opacity: 0; transform: scale(1.28); }
+  6.054054% { opacity: .66; transform: scale(.11); }
+  16.432432% { opacity: .9; transform: scale(.35); }
+  23.351351% { opacity: 1; transform: scale(.86); }
+  26.810811%, 100% { opacity: 0; transform: scale(1.28); }
 }
 
 @keyframes devotional-new-year-late-spark {
-  0%, 13% { opacity: 0; }
-  23%, 100% { opacity: 1; }
+  0%, 11.243243% { opacity: 0; }
+  19.891892%, 100% { opacity: 1; }
 }
 
 @keyframes devotional-new-year-bloom {
-  0%, 26% { opacity: 0; }
-  37% { opacity: .95; }
-  71% { opacity: .4; }
-  89%, 100% { opacity: 0; }
+  0%, 22.486486% { opacity: 0; }
+  32% { opacity: .95; }
+  61.405405% { opacity: .4; }
+  90.486486%, 100% { opacity: 0; }
 }
 
 @keyframes devotional-new-year-ignition {
-  0%, 27% { opacity: 0; transform: scale(.1); }
-  32% { opacity: .85; transform: scale(.57); }
-  43%, 100% { opacity: 0; transform: scale(2.4); }
+  0%, 23.351351% { opacity: 0; transform: scale(.1); }
+  27.675676% { opacity: .85; transform: scale(.57); }
+  37.189189%, 100% { opacity: 0; transform: scale(2.4); }
 }
 
 @keyframes devotional-new-year-burst {
-  0%, 27% { opacity: 0; transform: scale(.09); }
-  37% { opacity: 1; transform: scale(.88); }
-  52% { opacity: .72; transform: scale(1.08); }
-  74% { opacity: .45; transform: scale(1.16); }
-  88%, 100% { opacity: 0; transform: scale(1.31); }
+  0%, 23.351351% { opacity: 0; transform: scale(.09); }
+  32% { opacity: 1; transform: scale(.88); }
+  44.972973% { opacity: .72; transform: scale(1.08); }
+  77.513514% { opacity: .45; transform: scale(1.16); }
+  89.621622%, 100% { opacity: 0; transform: scale(1.31); }
 }
 
 @keyframes devotional-new-year-glints {
-  0%, 30% { opacity: 0; }
-  38% { opacity: 1; }
-  55% { opacity: .57; }
-  69% { opacity: .86; }
-  87%, 100% { opacity: 0; }
+  0%, 25.945946% { opacity: 0; }
+  32.864865% { opacity: 1; }
+  47.567568% { opacity: .57; }
+  59.675676% { opacity: .86; }
+  88.756757%, 100% { opacity: 0; }
 }
 
 @keyframes devotional-new-year-title {
-  0%, 28% { opacity: 0; transform: scale(.82); }
-  34%, 73% { opacity: 1; transform: scale(1); }
-  87%, 100% { opacity: 0; transform: scale(1.025); }
+  0%, 24.216216% { opacity: 0; transform: scale(.82); }
+  29.405405%, 76.702703% { opacity: 1; transform: scale(1); }
+  88.756757%, 100% { opacity: 0; transform: scale(1.025); }
 }
 
 .devotional-holiday-card-effects > .devotional-holiday-rails {
