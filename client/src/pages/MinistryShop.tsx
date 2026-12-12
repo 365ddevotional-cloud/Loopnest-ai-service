@@ -139,7 +139,7 @@ function SongPreview({ product }: { product: CatalogProduct }) {
       {tracks.length > 1 && (
         <label className="mb-3 block text-sm font-medium"> {tx("Choose a track")} <select
             className="mt-1 min-h-10 w-full rounded-md border border-input bg-background px-2"
-            value={selected}
+            value={selected || deviceCountry}
             onChange={event => {
               setSelected(Number(event.target.value));
               setAudioFailed(false);
@@ -453,7 +453,7 @@ function ShopCatalog() {
   useI18n();
   const catalog = useContext(CatalogContext);
   const [, params] = useRoute("/shop/:productId");
-  const { data: prices, selected, selectCountry, isFetching, locationResolved, retryDeviceLocation } = useShopPrices();
+  const { data: prices, selected, selectCountry, isFetching, locating, locationFailed, useLocationNow, deviceCountry } = useShopPrices();
   const { user, emailVerified, getIdToken } = useUser();
   const { isAdmin } = useAuth();
   const canViewVisits = isAdmin || (emailVerified && isMinistryShopAdminEmail(user?.email));
@@ -578,12 +578,21 @@ function ShopCatalog() {
       </header>
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <label htmlFor="shop-region">{tx("Prices for")}</label>
-        <select id="shop-region" className="max-w-full rounded-md border bg-background p-2" value={selected}
+        <select id="shop-region" className="max-w-full rounded-md border bg-background p-2" value={selected || deviceCountry}
           onChange={event=>selectCountry(event.target.value)}>
-          <option value="">{prices?.country && !selected ? regionLabel(prices.country) + " · " : ""}{tx("Automatic")}</option>
+          <option value="">{prices?.country && !selected && !deviceCountry ? regionLabel(prices.country) + " · " : ""}{tx("Automatic")}</option>
           {regions.map(code=><option key={code} value={code}>{regionLabel(code)}</option>)}
         </select>
+        <button type="button" disabled={locating} onClick={useLocationNow}
+          aria-describedby="shop-location-info" className="rounded-lg border border-teal-700 px-3 py-2 font-semibold text-teal-800 dark:text-teal-200">
+          {locating ? tx("Finding country…") : tx("Use my location")}
+        </button>
+        <p id="shop-location-info" className="w-full text-xs text-muted-foreground">
+          {tx("Prices use your network country automatically. You can choose a country or use your location.")}
+          {" "}<span>{tx("Using location shares rounded coordinates with BigDataCloud to find your country.")}</span>
+        </p>
         <span role="status" className="text-xs text-muted-foreground">
+          {locationFailed && tx("Location unavailable. Choose your country above or allow location in your browser settings. ")}
           {isFetching ? tx("Checking prices…") : !prices?.country ? tx("Choose your country to see local prices.") :
             Object.values(prices.products).some(price=>price.estimateMajor!==undefined) ? tx("≈ indicates an estimated local value.") : null}
         </span>
@@ -656,7 +665,6 @@ function ShopCatalog() {
         <p aria-live="polite" className="mb-2 text-xs text-muted-foreground">
           {groups.length ? tx(groups.length === 1 ? "{count} item" : "{count} items", {count: groups.length}) : tx("No matching items. Try a different title or category.")}
         </p>
-        {!isAndroidReader() && locationResolved && !prices?.country && <button type="button" className="mb-2 text-xs text-primary underline" onClick={retryDeviceLocation}>{tx("Refresh local pricing")}</button>}
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-5">
           {groups.map(({item: product, editions}) => {
             const edition = productEdition.get(product.id);

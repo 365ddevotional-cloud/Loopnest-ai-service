@@ -2,7 +2,7 @@ import { isAndroidReader } from "@/lib/android-reader";
 import { formatMusicPrice } from "../../../shared/music-regions";
 import { auth } from "@/lib/firebase";
 import { getMusicProduct } from "../../../shared/music-products";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useState, useSyncExternalStore } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
@@ -10,19 +10,20 @@ import { useUser } from "@/contexts/UserContext";
 import { useToast } from "@/hooks/use-toast";
 
 export type MusicCatalog = { country: string; countryName: string; currency: string; mode: string; fiveSongOffer?: { cents: number; ready: boolean; message?: string }; singleSongOffer?: { cents: number; ready: boolean; message?: string }; videoSongOffer?: { cents: number | null; ready: boolean; message?: string }; products: { id: string; title: string; cents: number | null; slugs: string[]; ready: boolean; message?: string }[] };
-let deviceCountryPromise: Promise<string | null> | null = null;
+
 function detectDeviceMusicCountry(): Promise<string | null> {
-  if (deviceCountryPromise) return deviceCountryPromise;
-  deviceCountryPromise = new Promise(resolve => {
+  return new Promise<string | null>(finish => {
+    const resolve = (code:string|null) => {clearTimeout(deadline); finish(code);};
+    const deadline = setTimeout(() => resolve(null), 16000);
     if (typeof navigator === "undefined" || !navigator.geolocation) { resolve(null); return; }
     navigator.geolocation.getCurrentPosition(async position => {
       try {
         const params = new URLSearchParams({
-          latitude: String(position.coords.latitude),
-          longitude: String(position.coords.longitude),
+          latitude: position.coords.latitude.toFixed(2),
+          longitude: position.coords.longitude.toFixed(2),
           localityLanguage: "en",
         });
-        const response = await fetch("https://api.bigdatacloud.net/data/reverse-geocode-client?" + params.toString(), { cache: "no-store" });
+        const response = await fetch("https://api.bigdatacloud.net/data/reverse-geocode-client?" + params.toString(), { cache: "no-store", credentials:"omit", referrerPolicy:"no-referrer", signal:AbortSignal.timeout(5500) });
         if (!response.ok) { resolve(null); return; }
         const result = await response.json();
         const code = typeof result.countryCode === "string" ? result.countryCode.toUpperCase() : "";
@@ -30,36 +31,36 @@ function detectDeviceMusicCountry(): Promise<string | null> {
       } catch { resolve(null); }
     }, () => resolve(null), { enableHighAccuracy: false, timeout: 7000, maximumAge: 300000 });
   });
-  return deviceCountryPromise;
+}
+
+// Network pricing is available immediately, including on Android. Only a
+// direct tap can request device location. Share one result across product cards.
+let locationState = {country:"", checking:false, failed:false};
+const watchers = new Set<()=>void>();
+function observe(fn:()=>void) {
+  watchers.add(fn);
+  return () => { watchers.delete(fn); };
+}
+function updateLocation(next:typeof locationState) {
+  locationState=next;
+  watchers.forEach(fn=>fn());
+}
+let attempt=0;
+function resetLocation() {
+  attempt++;
+  updateLocation({country:"",checking:false,failed:false});
+}
+async function retryDeviceLocation() {
+  if (locationState.checking) return;
+  const id=++attempt;
+  updateLocation({...locationState,checking:true,failed:false});
+  const country=await detectDeviceMusicCountry().catch(()=>null);
+  if (attempt===id) updateLocation({country:country || "", checking:false, failed:!country});
 }
 export function useDeviceMusicCountry() {
-  const androidReader = isAndroidReader();
-  const [deviceCountry, setDeviceCountry] = useState("");
-  const [locationResolved, setLocationResolved] = useState(false);
-  const [locationAttempt, setLocationAttempt] = useState(0);
-  useEffect(() => {
-    if (androidReader) { setLocationResolved(true); return; }
-    // Clear a country saved by the old manual selector so pricing returns to automatic detection.
-    try { localStorage.removeItem("365dd-music-country-v1"); } catch {}
-    let active = true;
-    setLocationResolved(false);
-    void detectDeviceMusicCountry().then(country => {
-      if (!active) return;
-      setDeviceCountry(country ?? "");
-      setLocationResolved(true);
-    });
-    return () => { active = false; };
-  }, [androidReader, locationAttempt]);
-  useEffect(() => {
-    const retry = () => {
-      deviceCountryPromise = null;
-      setLocationAttempt(attempt => attempt + 1);
-    };
-    window.addEventListener("music-device-location-retry", retry);
-    return () => window.removeEventListener("music-device-location-retry", retry);
-  }, []);
-  const retryDeviceLocation = () => window.dispatchEvent(new Event("music-device-location-retry"));
-  return { deviceCountry, locationResolved, retryDeviceLocation };
+  const state=useSyncExternalStore(observe,()=>locationState,()=>locationState);
+  return {deviceCountry:state.country, locationResolved:true, retryDeviceLocation, resetLocation,
+    locating:state.checking, locationFailed:state.failed};
 }
 
 export function useMusicCatalog() {
@@ -74,7 +75,6 @@ export function useMusicCatalog() {
       if (!response.ok) throw new Error(result.message ?? "Purchase options could not be loaded.");
       return result;
     } });
-  // Wait for the phone's location decision before displaying a network-derived price.
   return { ...query, data: query.isError || !locationResolved ? undefined : query.data, deviceCountry, locationResolved, retryDeviceLocation };
 }
 export default function MusicPurchasePanel({ productId, songTitle }: { productId: string; songTitle?: string }) {

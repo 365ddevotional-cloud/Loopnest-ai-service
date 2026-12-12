@@ -1,3 +1,4 @@
+import { zoneCountries } from "./shop-zones";
 import { shopCurrencies } from "@shared/shop-countries";
 import { translateAppText as tx } from "@/utils/i18n";
 import { useI18n } from "@/hooks/useI18n";
@@ -33,24 +34,28 @@ function subscribeCountry(fn:()=>void) {
 }
 function countryHint() {
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  if (zone === "Africa/Lagos") return "NG";
-  if (zone === "Africa/Accra") return "GH";
+  if (zoneCountries[zone]) return zoneCountries[zone];
   const code = typeof navigator === "undefined" ? "" : navigator.language.split("-").pop() || "";
   return code !== "US" && shopCurrencies[code] ? code : "";
 }
 export function useShopPrices() {
   const selected = useSyncExternalStore(subscribeCountry,()=>browsingCountry,()=>"");
+  const { deviceCountry, locationResolved, retryDeviceLocation, resetLocation, locating, locationFailed } = useDeviceMusicCountry();
   const selectCountry = (code:string) => {
+    resetLocation();
     browsingCountry = code;
     listeners.forEach(fn=>fn());
   };
-  const { deviceCountry, locationResolved, retryDeviceLocation } = useDeviceMusicCountry();
+  const useLocationNow = () => {
+    selectCountry("");
+    void retryDeviceLocation();
+  };
   const hint = countryHint();
   const country = selected || deviceCountry;
   const query = useQuery<ShopPrices>({
     queryKey: ["ministry-shop-local-v3", country, hint],
     enabled: locationResolved || !!selected,
-    refetchOnWindowFocus: true,
+    refetchOnWindowFocus: "always", refetchOnMount:"always", refetchOnReconnect:"always",
     staleTime: 60_000,
     queryFn: async () => {
       const params = new URLSearchParams();
@@ -59,7 +64,7 @@ export function useShopPrices() {
       return shopRequest<ShopPrices>(`/api/ministry-shop/prices?${params}`);
     },
   });
-  return { ...query, data: query.isError || (!locationResolved && !selected) ? undefined : query.data, selected, selectCountry, locationResolved, retryDeviceLocation };
+  return { ...query, data: query.isError || (!locationResolved && !selected) ? undefined : query.data, selected, selectCountry, locating, locationFailed, useLocationNow, deviceCountry };
 }
 
 async function shopRequest<T>(path: string, token?: string, body?: object): Promise<T> {
