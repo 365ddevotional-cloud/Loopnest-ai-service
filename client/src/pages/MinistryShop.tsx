@@ -139,7 +139,7 @@ function SongPreview({ product }: { product: CatalogProduct }) {
       {tracks.length > 1 && (
         <label className="mb-3 block text-sm font-medium"> {tx("Choose a track")} <select
             className="mt-1 min-h-10 w-full rounded-md border border-input bg-background px-2"
-            value={selected || deviceCountry}
+            value={selected}
             onChange={event => {
               setSelected(Number(event.target.value));
               setAudioFailed(false);
