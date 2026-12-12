@@ -1,3 +1,5 @@
+import { shopCurrencies } from "../shared/shop-countries";
+import { estimateShopPrice, shopRate } from "./shop-estimates";
 import { getDownloadAccess } from "./download-access";
 import { storage } from "./storage";
 import { getMusicDownloadUrl } from "./integrations/object_storage/routes";
@@ -292,14 +294,17 @@ export function registerMinistryShopCommerce(app: Express, verifyToken: VerifyTo
     res.setHeader("Cache-Control", "private, no-store");
     try {
       const detectedCountry = musicCountryFromRequest(req);
-      const country = typeof req.query.country === "string" ? req.query.country : detectedCountry;
-      if (!country || !/^[A-Z]{2}$/.test(country) || !musicRegions[country]) return res.json({ products: {} });
+      const hint = typeof req.query.hint === "string" ? req.query.hint : null;
+      const country = typeof req.query.country === "string" ? req.query.country : detectedCountry || hint;
+      if (!country || !/^[A-Z]{2}$/.test(country) || !shopCurrencies[country]) return res.json({ products: {} });
       const local = prices();
-      if (!local[country]) return res.json({ products: {} });
+      const currency = shopCurrencies[country];
+      const configured = !!local[country] && musicRegions[country]?.currency === currency;
+      const rate = !configured || ["GH","KW","OM"].includes(country) ? await shopRate(currency) : undefined;
       const catalog = await getShopCatalog();
       const byId = new Map(catalog.map(item => [item.id,item]));
       const purchasable = new Set<string>();
-      if (enabled && countries.has(country)) {
+      if (configured && enabled && countries.has(country)) {
         const { rows } = await db.execute<Asset & {product_id: string}>(sql`SELECT assets.* FROM ministry_shop_assets assets
           WHERE NOT EXISTS (SELECT 1 FROM ministry_shop_sales_controls control
             WHERE control.product_id = assets.product_id AND control.paused)`);
@@ -312,11 +317,19 @@ export function registerMinistryShopCommerce(app: Express, verifyToken: VerifyTo
         for (const [id, files] of groups) if (byId.has(id) && await canSell(id, files, byId.get(id))) purchasable.add(id);
       }
       res.json({ country, products: Object.fromEntries((await Promise.all(catalog.map(async item => {
+        if (item.id === earlyChurchStudyEditionId && country !== "US") return [];
+        if (!configured) {
+          const estimate = estimateShopPrice(item, country, currency, rate);
+          return estimate ? [[item.id, estimate]] : [];
+        }
         const price = checkoutPrice(item, country, local);
+        const conversion = price?.usdFallback && currency !== "USD" && rate
+          ? {estimateMajor:price.amount / 100 * rate, estimateCurrency:currency} : {};
+        if (price?.usdFallback && currency !== "USD" && !rate) return [];
         const countryAllowed = canSellInCountry(item.id, country, detectedCountry);
         const edition = countryAllowed && item.kind === "Book" && audiobooks.configured() ? await audiobooks.currentEdition(item.id) : undefined;
         const audioReady = !!price && price.currency === "USD" && audiobooks.ready(edition);
-        return price ? [[item.id, { ...price, ready: countryAllowed && price.stripeSupported && purchasable.has(item.id),
+        return price ? [[item.id, { ...price, ...conversion, ready: countryAllowed && (!detectedCountry || country===detectedCountry) && price.stripeSupported && purchasable.has(item.id),
           ...(audioReady ? {audioEditionId:edition!.id,audioAmount:299,readListenAmount:price.amount+299} : {}) }]] : [];
       }))).flat()) });
     } catch (error) { sendError(res, error); }

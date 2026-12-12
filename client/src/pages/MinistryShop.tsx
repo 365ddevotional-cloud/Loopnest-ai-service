@@ -1,3 +1,4 @@
+import { shopCurrencies } from "@shared/shop-countries";
 import { getBookTopic, WEEKLY_BOOKS_PATH } from "@/lib/shop-books";
 import { useWeeklyBooks } from "@/hooks/useWeeklyBooks";
 import { useChristmasBackground } from "@/hooks/useChristmasBackground";
@@ -299,7 +300,7 @@ function RomansSeries({ prices }: { prices?: ReturnType<typeof useShopPrices>["d
                 <h2 className="mb-2 mt-1 text-sm font-bold leading-snug">{title}</h2>
                 {(price || /^\$\d+\.\d{2}$/.test(product.sourcePrice || "")) && (
                   <p className="mt-auto text-sm font-semibold text-orange-800 dark:text-orange-300">
-                    {price ? formatShopPrice(price) : <>{product.sourcePrice} <span className="text-xs font-normal">{tx("(US reference)")}</span></>}
+                    {price ? formatShopPrice(price) : tx("Local price unavailable")}
                   </p>
                 )}
               </Link>
@@ -391,7 +392,7 @@ function ProductDetail({ id, views, sales, price }: { sales?: Record<string,numb
                 {sales && <span className="ml-2 text-xs text-muted-foreground">{sales[product.id] ?? 0} paid sales</span>}
                 {price && <p className="mt-2 text-xl font-bold text-orange-800 dark:text-orange-300">{formatShopPrice(price)}</p>}
                 {!price && product.sourcePrice && /^\$\d+\.\d{2}$/.test(product.sourcePrice) && (
-                  <p className="mt-2 text-sm font-semibold text-orange-800 dark:text-orange-300"> {tx("US catalog reference:")} {product.sourcePrice}
+                  <p className="mt-2 text-sm font-semibold text-orange-800 dark:text-orange-300">{tx("Local price unavailable")}
                   </p>
                 )}
                 {isSpiritTonePreview && !completePackageReady && <p className="mt-2 text-sm font-semibold text-orange-700 dark:text-orange-300">{tx("Catalog preview · Complete purchase package being prepared")}</p>}
@@ -444,12 +445,15 @@ function shopTopic(item: CatalogProduct) {
   return "Worship & faith";
 }
 
+const names = typeof Intl.DisplayNames === "function" ? new Intl.DisplayNames(["en"], {type:"region"}) : null;
+const regionLabel = (code:string) => (names?.of(code) || code) + " · " + shopCurrencies[code];
+const regions = Object.keys(shopCurrencies).sort((a,b)=>regionLabel(a).localeCompare(regionLabel(b)));
 function ShopCatalog() {
   const christmas = Boolean(useChristmasBackground().className);
   useI18n();
   const catalog = useContext(CatalogContext);
   const [, params] = useRoute("/shop/:productId");
-  const { data: prices, locationResolved, retryDeviceLocation } = useShopPrices();
+  const { data: prices, selected, selectCountry, isFetching, locationResolved, retryDeviceLocation } = useShopPrices();
   const { user, emailVerified, getIdToken } = useUser();
   const { isAdmin } = useAuth();
   const canViewVisits = isAdmin || (emailVerified && isMinistryShopAdminEmail(user?.email));
@@ -568,11 +572,22 @@ function ShopCatalog() {
           {!isAndroidReader() && <Link href="/music#music-albums" className="inline-flex min-h-9 items-center rounded-md px-1.5 text-xs font-semibold text-white underline decoration-white/40 underline-offset-4 hover:bg-white/10 sm:text-sm">Music albums and singles</Link>}
           <Link href="/shop/purchases" className="inline-flex min-h-9 items-center rounded-md px-1.5 text-xs font-semibold text-white underline decoration-white/40 underline-offset-4 hover:bg-white/10 sm:text-sm">{tx("Shop purchases")}</Link>
         </div>
-        {prices && !Object.values(prices.products).some(price => price.ready) && (
+        {!isAndroidReader() && prices && !Object.values(prices.products).some(price => price.ready) && (
           <p className="text-xs leading-tight text-orange-200">{tx("Checkout is currently unavailable.")}</p>
         )}
       </header>
-
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        <label htmlFor="shop-region">{tx("Prices for")}</label>
+        <select id="shop-region" className="max-w-full rounded-md border bg-background p-2" value={selected}
+          onChange={event=>selectCountry(event.target.value)}>
+          <option value="">{prices?.country && !selected ? regionLabel(prices.country) + " · " : ""}{tx("Automatic")}</option>
+          {regions.map(code=><option key={code} value={code}>{regionLabel(code)}</option>)}
+        </select>
+        <span role="status" className="text-xs text-muted-foreground">
+          {isFetching ? tx("Checking prices…") : !prices?.country ? tx("Choose your country to see local prices.") :
+            Object.values(prices.products).some(price=>price.estimateMajor!==undefined) ? tx("≈ indicates an estimated local value.") : null}
+        </span>
+      </div>
       {(filter === "All" || filter === "Book") && (!normalizedQuery || "romans apostolic scripture commentary moses afolabi".includes(normalizedQuery)) &&
         catalog.some(item => item.kind === "Book" && !item.replacedBy && romansVolumes.some(volume => volume.id === item.id)) && (
           <section aria-labelledby="shop-romans-series" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-teal-800/30 bg-teal-50 px-4 py-3 dark:bg-teal-950/30">
@@ -660,7 +675,7 @@ function ShopCatalog() {
                       {price
                         ? <span className="block text-sm font-bold tabular-nums text-orange-800 dark:text-orange-300">{formatShopPrice(price)}</span>
                         : /^\$\d+\.\d{2}$/.test(product.sourcePrice || "")
-                          ? <span className="block text-xs font-bold text-orange-800 dark:text-orange-300">{product.sourcePrice} <span className="font-normal">{tx("(US reference)")}</span></span>
+                          ? <span className="block text-xs text-muted-foreground">{tx("Local price unavailable")}</span>
                           : null}
                       {"spiritToneSlug" in product && !price?.ready &&
                         <span className="block text-xs font-semibold text-muted-foreground">{tx("45-sec preview · View recording options")}</span>}
@@ -715,7 +730,7 @@ function WeeklyBooks() {
                 <div className="min-w-0">
                   <h2 className="break-words text-lg font-semibold leading-tight text-primary sm:text-xl md:text-2xl">{book.title}</h2>
                   <p className="text-sm text-muted-foreground">{book.pageCount ? tx(book.pageCount === 1 ? "{count} page" : "{count} pages", { count: book.pageCount }) : tx("Page count unavailable")}</p>
-                  <p className="mt-1 font-semibold">{price ? formatShopPrice(price) : book.sourcePrice ? `${book.sourcePrice} USD` : tx("Price unavailable")}</p>
+                  <p className="mt-1 font-semibold">{price ? formatShopPrice(price) : tx("Price unavailable")}</p>
                 </div>
               </Link>
             </li>

@@ -1,8 +1,9 @@
+import { shopCurrencies } from "@shared/shop-countries";
 import { translateAppText as tx } from "@/utils/i18n";
 import { useI18n } from "@/hooks/useI18n";
 import {audioOwnership} from "@shared/shop-audiobook";
 import { isAndroidReader } from "@/lib/android-reader";
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
@@ -10,28 +11,55 @@ import { useUser } from "@/contexts/UserContext";
 import { formatMusicPrice } from "@shared/music-regions";
 import { useDeviceMusicCountry } from "./MusicPurchasePanel";
 
-type Price = { audioEditionId?: string; audioAmount?: number; readListenAmount?: number; amount: number; currency: string; country: string; ready: boolean; usdFallback?: boolean };
+type Price = { estimateMajor?:number; estimateCurrency?:string; audioEditionId?: string; audioAmount?: number; readListenAmount?: number; amount: number; currency: string; country: string; ready: boolean; usdFallback?: boolean };
 type ShopPrices = { country?: string; products: Record<string, Price> };
 
 export function formatShopPrice(price: Price) {
+  if (price.estimateMajor !== undefined) {
+    const currency = price.estimateCurrency || price.currency;
+    return "≈ " + new Intl.NumberFormat("en", {style:"currency",currency,currencyDisplay:"code"}).format(price.estimateMajor);
+  }
   const amount = formatMusicPrice(price.amount, price.currency);
   return price.usdFallback ? `${amount} USD` : amount;
 }
 
+// Keep manual browsing choices in this tab only. Server checkout always
+// rechecks the product, country, currency and amount independently.
+let browsingCountry = "";
+const listeners = new Set<() => void>();
+function subscribeCountry(fn:()=>void) {
+  listeners.add(fn);
+  return () => { listeners.delete(fn); };
+}
+function countryHint() {
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  if (zone === "Africa/Lagos") return "NG";
+  if (zone === "Africa/Accra") return "GH";
+  const code = typeof navigator === "undefined" ? "" : navigator.language.split("-").pop() || "";
+  return code !== "US" && shopCurrencies[code] ? code : "";
+}
 export function useShopPrices() {
-  const androidReader = isAndroidReader();
+  const selected = useSyncExternalStore(subscribeCountry,()=>browsingCountry,()=>"");
+  const selectCountry = (code:string) => {
+    browsingCountry = code;
+    listeners.forEach(fn=>fn());
+  };
   const { deviceCountry, locationResolved, retryDeviceLocation } = useDeviceMusicCountry();
+  const hint = countryHint();
+  const country = selected || deviceCountry;
   const query = useQuery<ShopPrices>({
-    queryKey: ["ministry-shop-prices", deviceCountry],
-    enabled: locationResolved && !androidReader,
+    queryKey: ["ministry-shop-local-v3", country, hint],
+    enabled: locationResolved || !!selected,
+    refetchOnWindowFocus: true,
     staleTime: 60_000,
     queryFn: async () => {
       const params = new URLSearchParams();
-      if (deviceCountry) params.set("country", deviceCountry);
+      if (country) params.set("country", country);
+      else if (hint) params.set("hint", hint);
       return shopRequest<ShopPrices>(`/api/ministry-shop/prices?${params}`);
     },
   });
-  return { ...query, locationResolved, retryDeviceLocation };
+  return { ...query, data: query.isError || (!locationResolved && !selected) ? undefined : query.data, selected, selectCountry, locationResolved, retryDeviceLocation };
 }
 
 async function shopRequest<T>(path: string, token?: string, body?: object): Promise<T> {
@@ -59,7 +87,7 @@ export function ShopCheckout({ productId, price }: { productId: string; price?: 
   const purchase = useMutation({
     mutationFn: async () => {
       const token = await getIdToken();
-      if (!token || !price || !accepted || isAndroidReader()) throw new Error("Checkout is unavailable.");
+      if (!token || !price?.ready || !accepted || isAndroidReader()) throw new Error("Checkout is unavailable.");
       return shopRequest<{checkoutUrl?: string; purchaseUrl?: string}>("/api/ministry-shop/checkout", token, {
         productId, country: price.country, amount: selectedPrice!.amount, currency: price.currency, acceptedDownloadPolicy: accepted, purchaseKind, ...(ownedBook ? {bookSessionId:ownedBook.sessionId}:{}),
       });
@@ -92,7 +120,7 @@ export function ShopCheckout({ productId, price }: { productId: string; price?: 
         {purchaseKind === "audio" ? tx("I understand this is an in-app audiobook upgrade for a book I already purchased, using this same account.") : purchaseKind === "read-listen" ? tx("I understand that my PDF download window is two hours from payment. Audiobook listening has no two-hour limit.") : tx("I understand that my download window is two hours from payment.")}
       </label>
       <Button disabled={!accepted || purchase.isPending || ownership.isLoading} onClick={() => purchase.mutate()}>
-        {purchase.isPending ? tx("Opening Stripe…") : tx(ownedBook ? "Add audiobook for {price}" : "Buy for {price}", {price: formatShopPrice(selectedPrice!)})}
+        {purchase.isPending ? tx("Opening Stripe…") : tx(ownedBook ? "Add audiobook for {price}" : "Buy for {price}", {price: formatShopPrice({...selectedPrice!,estimateMajor:undefined})})}
       </Button>
       {purchase.error && <p role="alert" className="text-sm text-destructive">{purchase.error.message}</p>}
       </>}
