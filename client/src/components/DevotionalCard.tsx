@@ -68,7 +68,9 @@ export function DevotionalCard({ devotional, showNotes = false, today = false, h
   const track = useListeningStats("devotional", devotional.id);
   const contentLanguage = (devotional as DevotionalResponse & {_translatedTo?:string})._translatedTo || 'en';
   const readingLanguageLabel = READING_LANGUAGES.find(({code}) => code === contentLanguage)?.label ?? contentLanguage;
-  const savedRecording=useSavedDevotionalRecording(devotional,contentLanguage);
+  const recordingQuery=useSavedDevotionalRecording(devotional,contentLanguage);
+  // Never expose the English player while waiting for the Igbo edition.
+  const savedRecording=lang==='ig' && contentLanguage!=='ig' ? {data:undefined} : recordingQuery;
   const demandListen=today && ['yo','ha','ig','pcm'].includes(lang) && (contentLanguage !== lang || !savedRecording.data?.available);
   const recordingRef=useRef<HTMLAudioElement>(null);
   const preparedRef=useRef<HTMLAudioElement>(null);
