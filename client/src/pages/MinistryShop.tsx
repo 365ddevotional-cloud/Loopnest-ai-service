@@ -583,12 +583,16 @@ function ShopCatalog() {
           <option value="">{prices?.country && !selected && !deviceCountry ? regionLabel(prices.country) + " · " : ""}{tx("Automatic")}</option>
           {regions.map(code=><option key={code} value={code}>{regionLabel(code)}</option>)}
         </select>
+        {prices?.country !== "NG" && <button type="button" onClick={() => selectCountry("NG")}
+          className="rounded-lg border border-teal-700 px-3 py-2 font-semibold text-teal-800 dark:text-teal-200">
+          Nigeria (₦)
+        </button>}
         <button type="button" disabled={locating} onClick={useLocationNow}
           aria-describedby="shop-location-info" className="rounded-lg border border-teal-700 px-3 py-2 font-semibold text-teal-800 dark:text-teal-200">
           {locating ? tx("Finding country…") : tx("Use my location")}
         </button>
         <p id="shop-location-info" className="w-full text-xs text-muted-foreground">
-          {tx("Prices use your network country automatically. You can choose a country or use your location.")}
+          {tx("Prices use your device and network settings. You can choose a country or use your location.")}
           {" "}<span>{tx("Using location shares rounded coordinates with BigDataCloud to find your country.")}</span>
         </p>
         <span role="status" className="text-xs text-muted-foreground">

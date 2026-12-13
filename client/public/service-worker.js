@@ -10,7 +10,7 @@ const STATIC_ASSETS = [
 ];
 
 const SENSITIVE_API_PATTERNS = [
-  /^\/api\/ministry-shop\/views\/?$/,
+  /^\/api\/ministry-shop\/(?:views|prices)\/?$/,
   /^\/api\/music-commerce(?:\/|$)/,
   /^\/api\/user\/download-access(?:\/|$)/,
   /^\/api\/auth\//,

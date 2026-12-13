@@ -295,7 +295,8 @@ export function registerMinistryShopCommerce(app: Express, verifyToken: VerifyTo
     try {
       const detectedCountry = musicCountryFromRequest(req);
       const hint = typeof req.query.hint === "string" ? req.query.hint : null;
-      const country = typeof req.query.country === "string" ? req.query.country : detectedCountry || hint;
+      const country = typeof req.query.country === "string" ? req.query.country :
+        hint === "NG" ? "NG" : detectedCountry || hint;
       if (!country || !/^[A-Z]{2}$/.test(country) || !shopCurrencies[country]) return res.json({ products: {} });
       const local = prices();
       const currency = shopCurrencies[country];

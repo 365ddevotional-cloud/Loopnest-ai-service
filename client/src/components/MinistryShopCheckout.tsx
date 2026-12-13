@@ -10,7 +10,7 @@ import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
 import { useUser } from "@/contexts/UserContext";
 import { formatMusicPrice } from "@shared/music-regions";
-import { useDeviceMusicCountry } from "./MusicPurchasePanel";
+import { prefersNaira, useDeviceMusicCountry } from "./MusicPurchasePanel";
 
 type Price = { estimateMajor?:number; estimateCurrency?:string; audioEditionId?: string; audioAmount?: number; readListenAmount?: number; amount: number; currency: string; country: string; ready: boolean; usdFallback?: boolean };
 type ShopPrices = { country?: string; products: Record<string, Price> };
@@ -24,16 +24,29 @@ export function formatShopPrice(price: Price) {
   return price.usdFallback ? `${amount} USD` : amount;
 }
 
-// Keep manual browsing choices in this tab only. Server checkout always
-// rechecks the product, country, currency and amount independently.
-let browsingCountry = "";
+// Display only. Checkout still independently verifies the region and amount.
+const preferenceKey = "365-shop-country-v1";
+function initialCountry() {
+  if (typeof window === "undefined") return "";
+  if (window.location.pathname === "/shop" && new URLSearchParams(window.location.search).get("country") === "NG") {
+    try { window.sessionStorage.setItem(preferenceKey, "NG"); } catch {}
+    return "NG";
+  }
+  try {
+    const code = window.sessionStorage.getItem(preferenceKey) || "";
+    return /^[A-Z]{2}$/.test(code) && shopCurrencies[code] ? code : "";
+  } catch { return ""; }
+}
+let browsingCountry = initialCountry();
 const listeners = new Set<() => void>();
 function subscribeCountry(fn:()=>void) {
   listeners.add(fn);
   return () => { listeners.delete(fn); };
 }
 function countryHint() {
-  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  if (prefersNaira()) return "NG";
+  let zone = "";
+  try { zone = Intl.DateTimeFormat().resolvedOptions().timeZone; } catch {}
   if (zoneCountries[zone]) return zoneCountries[zone];
   const code = typeof navigator === "undefined" ? "" : navigator.language.split("-").pop() || "";
   return code !== "US" && shopCurrencies[code] ? code : "";
@@ -44,6 +57,15 @@ export function useShopPrices() {
   const selectCountry = (code:string) => {
     resetLocation();
     browsingCountry = code;
+    try {
+      if (code) window.sessionStorage.setItem(preferenceKey, code);
+      else window.sessionStorage.removeItem(preferenceKey);
+      const url = new URL(window.location.href);
+      if (url.searchParams.has("country")) {
+        url.searchParams.delete("country");
+        window.history.replaceState(window.history.state, "", url);
+      }
+    } catch {}
     listeners.forEach(fn=>fn());
   };
   const useLocationNow = () => {
@@ -51,9 +73,9 @@ export function useShopPrices() {
     void retryDeviceLocation();
   };
   const hint = countryHint();
-  const country = selected || deviceCountry;
+  const country = selected || deviceCountry || (hint === "NG" ? "NG" : "");
   const query = useQuery<ShopPrices>({
-    queryKey: ["ministry-shop-local-v3", country, hint],
+    queryKey: ["ministry-shop-local-v4", country, hint],
     enabled: locationResolved || !!selected,
     refetchOnWindowFocus: "always", refetchOnMount:"always", refetchOnReconnect:"always",
     staleTime: 60_000,
@@ -61,7 +83,9 @@ export function useShopPrices() {
       const params = new URLSearchParams();
       if (country) params.set("country", country);
       else if (hint) params.set("hint", hint);
-      return shopRequest<ShopPrices>(`/api/ministry-shop/prices?${params}`);
+      const result = await shopRequest<ShopPrices>(`/api/ministry-shop/prices?${params}`);
+      if (country && result.country !== country) throw new Error("Country mismatch");
+      return result;
     },
   });
   return { ...query, data: query.isError || (!locationResolved && !selected) ? undefined : query.data, selected, selectCountry, locating, locationFailed, useLocationNow, deviceCountry };
@@ -69,6 +93,7 @@ export function useShopPrices() {
 
 async function shopRequest<T>(path: string, token?: string, body?: object): Promise<T> {
   const response = await fetch(path, {
+    cache: "no-store",
     method: body ? "POST" : "GET",
     headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(body ? { "Content-Type": "application/json" } : {}) },
     ...(body ? { body: JSON.stringify(body) } : {}),

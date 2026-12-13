@@ -63,8 +63,17 @@ export function useDeviceMusicCountry() {
     locating:state.checking, locationFailed:state.failed};
 }
 
+// A Nigerian phone can use US English and a carrier with a foreign IP.
+export function prefersNaira() {
+  try {
+    if (Intl.DateTimeFormat().resolvedOptions().timeZone === "Africa/Lagos") return true;
+  } catch {}
+  return typeof navigator !== "undefined" && /^[a-z]{2,3}(?:-[a-z]{4})?-NG(?:-|$)/i.test(navigator.language || "");
+}
+
 export function useMusicCatalog() {
-  const { deviceCountry, locationResolved, retryDeviceLocation } = useDeviceMusicCountry();
+  const { deviceCountry: located, locationResolved, retryDeviceLocation } = useDeviceMusicCountry();
+  const deviceCountry = located || (prefersNaira() ? "NG" : "");
   const query = useQuery<MusicCatalog>({ queryKey: ["/api/music-commerce/catalog", "device-location-v2", deviceCountry], enabled: locationResolved && !isAndroidReader(), staleTime: 0, retry: false,
     refetchOnMount: "always", refetchOnWindowFocus: "always", refetchOnReconnect: "always", refetchInterval: 60000,
     queryFn: async () => {
