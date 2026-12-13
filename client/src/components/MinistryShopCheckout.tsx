@@ -12,7 +12,7 @@ import { useUser } from "@/contexts/UserContext";
 import { formatMusicPrice } from "@shared/music-regions";
 import { prefersNaira, useDeviceMusicCountry } from "./MusicPurchasePanel";
 
-type Price = { estimateMajor?:number; estimateCurrency?:string; audioEditionId?: string; audioAmount?: number; readListenAmount?: number; amount: number; currency: string; country: string; ready: boolean; usdFallback?: boolean };
+type Price = { confirmNigeria?:boolean; estimateMajor?:number; estimateCurrency?:string; audioEditionId?: string; audioAmount?: number; readListenAmount?: number; amount: number; currency: string; country: string; ready: boolean; usdFallback?: boolean };
 type ShopPrices = { country?: string; products: Record<string, Price> };
 
 export function formatShopPrice(price: Price) {
@@ -106,6 +106,9 @@ async function shopRequest<T>(path: string, token?: string, body?: object): Prom
 export function ShopCheckout({ productId, price }: { productId: string; price?: Price }) {
   useI18n();
   const { user, emailVerified, getIdToken } = useUser();
+  const [confirmedFor, setConfirmedFor] = useState("");
+  const confirmationKey = JSON.stringify([user?.uid,productId,price?.currency,price?.amount]);
+  const confirmed = !price?.confirmNigeria || confirmedFor === confirmationKey;
   const [accepted, setAccepted] = useState(false);
   const [choice,setChoice]=useState<"ebook"|"read-listen">("ebook");
   const ownership=useQuery<ShopPurchase[]>({queryKey:["ministry-shop-purchases",user?.uid],enabled:!!user && !!emailVerified && !!price?.audioEditionId && !isAndroidReader(),queryFn:async()=>{
@@ -117,9 +120,9 @@ export function ShopCheckout({ productId, price }: { productId: string; price?: 
   const purchase = useMutation({
     mutationFn: async () => {
       const token = await getIdToken();
-      if (!token || !price?.ready || !accepted || isAndroidReader()) throw new Error("Checkout is unavailable.");
+      if (!token || !price?.ready || !accepted || !confirmed || isAndroidReader()) throw new Error("Checkout is unavailable.");
       return shopRequest<{checkoutUrl?: string; purchaseUrl?: string}>("/api/ministry-shop/checkout", token, {
-        productId, country: price.country, amount: selectedPrice!.amount, currency: price.currency, acceptedDownloadPolicy: accepted, purchaseKind, ...(ownedBook ? {bookSessionId:ownedBook.sessionId}:{}),
+        productId, country: price.country, amount: selectedPrice!.amount, currency: price.currency, acceptedDownloadPolicy: accepted, ...(price.confirmNigeria ? {confirmNigeria:true} : {}), purchaseKind, ...(ownedBook ? {bookSessionId:ownedBook.sessionId}:{}),
       });
     },
     onSuccess: result => {
@@ -145,11 +148,15 @@ export function ShopCheckout({ productId, price }: { productId: string; price?: 
       </fieldset>}
       {price.audioAmount && <p className="text-xs text-muted-foreground">{tx("Audiobook: digitally narrated in English, US male voice. One payment, repeat listening in your account. No monthly subscription.")}</p>}
       {!(ownedBook && ownedAudio) && <>
+      {price.confirmNigeria && <label className="flex items-start gap-2 text-sm text-muted-foreground">
+        <input type="checkbox" className="mt-1" checked={confirmed} onChange={e=>setConfirmedFor(e.target.checked ? confirmationKey : "")} />
+        {tx("I confirm that I live in Nigeria and want to pay in Nigerian naira (₦).")}
+      </label>}
       <label className="flex items-start gap-2 text-sm text-muted-foreground">
         <input className="mt-1" type="checkbox" checked={accepted} onChange={event => setAccepted(event.target.checked)} />
         {purchaseKind === "audio" ? tx("I understand this is an in-app audiobook upgrade for a book I already purchased, using this same account.") : purchaseKind === "read-listen" ? tx("I understand that my PDF download window is two hours from payment. Audiobook listening has no two-hour limit.") : tx("I understand that my download window is two hours from payment.")}
       </label>
-      <Button disabled={!accepted || purchase.isPending || ownership.isLoading} onClick={() => purchase.mutate()}>
+      <Button disabled={!accepted || !confirmed || purchase.isPending || ownership.isLoading} onClick={() => purchase.mutate()}>
         {purchase.isPending ? tx("Opening Stripe…") : tx(ownedBook ? "Add audiobook for {price}" : "Buy for {price}", {price: formatShopPrice({...selectedPrice!,estimateMajor:undefined})})}
       </Button>
       {purchase.error && <p role="alert" className="text-sm text-destructive">{purchase.error.message}</p>}

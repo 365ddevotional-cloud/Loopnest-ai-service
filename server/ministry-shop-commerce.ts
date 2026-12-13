@@ -48,6 +48,13 @@ function canSellInCountry(productId: string, country: string, detectedCountry: s
   return detectedCountry !== null && detectedCountry === country && country !== "GB";
 }
 
+// A Nigerian carrier can route traffic abroad. For NGN web purchases
+// accept an explicit buyer declaration when the network is inconclusive.
+// Edition restrictions in canSellInCountry still require a network match.
+function needsNigeriaConfirmation(country: string, detected: string | null) {
+  return country === "NG" && detected !== "NG";
+}
+
 const checkoutInput = z.object({
   productId: z.string(),
   purchaseKind: z.enum(["ebook","read-listen","audio"]).default("ebook"),
@@ -55,6 +62,7 @@ const checkoutInput = z.object({
   country: z.string().regex(/^[A-Z]{2}$/),
   amount: z.number().int().positive(),
   currency: z.string().regex(/^[A-Z]{3}$/),
+  confirmNigeria: z.literal(true).optional(),
   acceptedDownloadPolicy: z.literal(true),
 }).strict();
 const sessionInput = z.object({ sessionId: z.string().regex(/^cs_(test|live)_[A-Za-z0-9_]+$/) }).strict();
@@ -330,7 +338,8 @@ export function registerMinistryShopCommerce(app: Express, verifyToken: VerifyTo
         const countryAllowed = canSellInCountry(item.id, country, detectedCountry);
         const edition = countryAllowed && item.kind === "Book" && audiobooks.configured() ? await audiobooks.currentEdition(item.id) : undefined;
         const audioReady = !!price && price.currency === "USD" && audiobooks.ready(edition);
-        return price ? [[item.id, { ...price, ...conversion, ready: countryAllowed && (!detectedCountry || country===detectedCountry) && price.stripeSupported && purchasable.has(item.id),
+        return price ? [[item.id, { ...price, ...conversion, confirmNigeria: needsNigeriaConfirmation(country, detectedCountry),
+          ready: countryAllowed && (!detectedCountry || country===detectedCountry || (price.currency === "NGN" && needsNigeriaConfirmation(country, detectedCountry))) && price.stripeSupported && purchasable.has(item.id),
           ...(audioReady ? {audioEditionId:edition!.id,audioAmount:299,readListenAmount:price.amount+299} : {}) }]] : [];
       }))).flat()) });
     } catch (error) { sendError(res, error); }
@@ -350,7 +359,10 @@ export function registerMinistryShopCommerce(app: Express, verifyToken: VerifyTo
         if (country === "GB" || detected === "GB") issue(403, "This edition is unavailable for purchase in the United Kingdom.");
         issue(409, "We couldn't verify your country for this edition. Refresh before paying.");
       }
-      if (detected && detected !== country) issue(409, "Your network location differs from your displayed country. Refresh before paying.");
+      const confirmNigeria = needsNigeriaConfirmation(country, detected);
+      if (confirmNigeria) {
+        if (!parsed.data.confirmNigeria || currency !== "NGN") issue(409, "Refresh the shop and confirm your country before paying in naira.");
+      } else if (detected && detected !== country) issue(409, "Your network location differs from your displayed country. Refresh before paying.");
       const item = await getShopProduct(productId);
       const price = item && checkoutPrice(item, country, prices());
       if (!item || !price?.stripeSupported || !countries.has(country)) issue(409, "Stripe checkout is unavailable for this product and currency.");
@@ -388,10 +400,10 @@ export function registerMinistryShopCommerce(app: Express, verifyToken: VerifyTo
         if (prior.status === "complete") return res.json({ purchaseUrl: "/shop/purchases" });
       }
 
-      const metadata = { app: appTag, productId, uid: user.uid, country, purchaseKind,
+      const metadata = { app: appTag, productId, uid: user.uid, country, purchaseKind, ...(confirmNigeria ? {regionSource:"buyer-confirmed-NG"} : {}),
         ...(edition ? {editionId:edition.id} : {}), ...(sourceBook ? {bookSessionId:sourceBook.session_id} : {}) };
       const fingerprint = createHash("sha256")
-        .update(JSON.stringify([user.uid, productId, country, amount, currency, assets, purchaseKind, edition?.id, sourceBook?.session_id, Math.floor(Date.now() / 1200000)]))
+        .update(JSON.stringify([user.uid, productId, country, amount, currency, assets, purchaseKind, edition?.id, sourceBook?.session_id, confirmNigeria, Math.floor(Date.now() / 1200000)]))
         .digest("hex");
       const session = await stripe.checkout.sessions.create({
         mode: "payment", adaptive_pricing: { enabled: false }, client_reference_id: user.uid,
