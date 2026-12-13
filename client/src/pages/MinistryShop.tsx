@@ -20,7 +20,7 @@ import { Bell, BookOpen, Eye, Headphones, Music2, Search, ShoppingBag, Sparkles,
 import { Helmet } from "react-helmet-async";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { OwnerLibraryFiles, GoldMemberDownloads, GoldSandboxCheckout, formatShopPrice, MinistryShopPurchases, ShopCheckout, useShopPrices } from "@/components/MinistryShopCheckout";
+import { checkoutNotice, shopProductPath, OwnerLibraryFiles, GoldMemberDownloads, GoldSandboxCheckout, formatShopPrice, MinistryShopPurchases, ShopCheckout, useShopPrices } from "@/components/MinistryShopCheckout";
 import { useAuth } from "@/contexts/AuthContext";
 import { useUser } from "@/contexts/UserContext";
 import { isMinistryShopAdminEmail } from "@shared/ministry-shop-access";
@@ -294,7 +294,7 @@ function RomansSeries({ prices }: { prices?: ReturnType<typeof useShopPrices>["d
           const price = prices?.products[id];
           return (
             <li key={id} className="flex min-w-0">
-              <Link href={`/shop/${id}`} className="flex w-full flex-col rounded-xl border border-border bg-card p-2.5 shadow-sm hover:border-teal-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
+              <Link href={shopProductPath(id, price?.country)} className="flex w-full flex-col rounded-xl border border-border bg-card p-2.5 shadow-sm hover:border-teal-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
                 <ProductArtwork product={product} />
                 <p className="mt-2 text-xs font-semibold text-muted-foreground">Volume {number} · Romans {chapters}</p>
                 <h2 className="mb-2 mt-1 text-sm font-bold leading-snug">{title}</h2>
@@ -312,7 +312,7 @@ function RomansSeries({ prices }: { prices?: ReturnType<typeof useShopPrices>["d
   );
 }
 
-function ProductDetail({ id, views, sales, price }: { sales?: Record<string,number>; id: string; views?: Record<string, number>; price?: { amount: number; currency: string; country: string; ready: boolean } }) {
+function ProductDetail({ id, views, sales, price, checking }: { checking: boolean; sales?: Record<string,number>; id: string; views?: Record<string, number>; price?: { amount: number; currency: string; country: string; ready: boolean } }) {
   useI18n();
   const catalog = useContext(CatalogContext);
   const product = catalog.find(item => item.id === id);
@@ -363,7 +363,7 @@ function ProductDetail({ id, views, sales, price }: { sales?: Record<string,numb
           : tx("The Old and New Testament volumes are now listed separately.")}</p>
         <ul className="space-y-2">
           {catalog.filter(item => replacements.includes(item.id)).map(item => (
-            <li key={item.id}><Link href={`/shop/${item.id}`} className="text-primary underline">{item.title}</Link></li>
+            <li key={item.id}><Link href={shopProductPath(item.id, price?.country)} className="text-primary underline">{item.title}</Link></li>
           ))}
         </ul>
         <Link href="/shop/purchases" className="text-primary underline">{tx("View past shop purchases")}</Link>
@@ -392,13 +392,13 @@ function ProductDetail({ id, views, sales, price }: { sales?: Record<string,numb
                 {sales && <span className="ml-2 text-xs text-muted-foreground">{sales[product.id] ?? 0} paid sales</span>}
                 {price && <p className="mt-2 text-xl font-bold text-orange-800 dark:text-orange-300">{formatShopPrice(price)}</p>}
                 {!price && product.sourcePrice && /^\$\d+\.\d{2}$/.test(product.sourcePrice) && (
-                  <p className="mt-2 text-sm font-semibold text-orange-800 dark:text-orange-300">{tx("Local price unavailable")}
+                  <p className="mt-2 text-sm font-semibold text-orange-800 dark:text-orange-300">{checking ? tx("Checking prices…") : tx("Local price unavailable")}
                   </p>
                 )}
                 {isSpiritTonePreview && !completePackageReady && <p className="mt-2 text-sm font-semibold text-orange-700 dark:text-orange-300">{tx("Catalog preview · Complete purchase package being prepared")}</p>}
                 <ProductPreview key={`preview-${product.id}`} product={product} />
                 {pairedRecording && (
-                  <Link href={`/shop/${pairedRecording.id}`} className="mt-3 block text-primary underline">
+                  <Link href={shopProductPath(pairedRecording.id, price?.country)} className="mt-3 block text-primary underline">
                     {pairedRecording.title}
                   </Link>
                 )}
@@ -409,7 +409,7 @@ function ProductDetail({ id, views, sales, price }: { sales?: Record<string,numb
                   </Link>
                 )}
                 {product.id === "sOkZu" && <><GoldSandboxCheckout /><GoldMemberDownloads /></>}
-                {product.kind !== "Membership" && (!isSpiritTonePreview || completePackageReady) && (
+                {!checking && product.kind !== "Membership" && (!isSpiritTonePreview || completePackageReady) && (
                   isAndroidReader() || product.sourcePrice
                     ? <ShopCheckout key={`checkout-${product.id}`} productId={product.id} price={price} />
                     : <p className="mt-3 text-sm font-semibold text-orange-800 dark:text-orange-300">{tx("Coming soon. Pricing and downloads are being prepared.")}</p>
@@ -541,7 +541,7 @@ function ShopCatalog() {
     : orderReleases(families, g => familyKey(g.item.id), g => g.newest.postedAt,
         [...new Set(favorites?.products.map(familyKey))]);
   if (params?.productId === "romans-series") return <RomansSeries prices={prices} />;
-  if (params) return <ProductDetail id={params.productId} views={views} sales={sales} price={prices?.products[params.productId]} />;
+  if (params) return <ProductDetail checking={isFetching && !prices} id={params.productId} views={views} sales={sales} price={prices?.products[params.productId]} />;
 
   return (
     <main className="mx-auto max-w-6xl space-y-4 py-3 sm:space-y-5 sm:px-5 sm:py-6">
@@ -676,7 +676,7 @@ function ShopCatalog() {
             const price = prices?.products[product.id];
             return (
               <li key={product.id} className="flex flex-col">
-                <Link href={`/shop/${product.id}`} className="flex flex-1 min-w-0 flex-col rounded-xl border border-border bg-card p-2.5 font-sans shadow-sm transition-colors hover:border-teal-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary sm:p-3">
+                <Link href={shopProductPath(product.id, price?.country)} className="flex flex-1 min-w-0 flex-col rounded-xl border border-border bg-card p-2.5 font-sans shadow-sm transition-colors hover:border-teal-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary sm:p-3">
                   <ProductArtwork product={product} artworkUrl={spiritToneArt?.artwork[product.id]} />
                   <p className="mt-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{tx(product.kind)}</p>
                   <h3 title={title} className="mb-2 mt-0.5 break-words text-sm font-bold leading-snug text-teal-900 dark:text-teal-200 sm:text-base">{title}</h3>
@@ -687,12 +687,12 @@ function ShopCatalog() {
                       {price
                         ? <span className="block text-sm font-bold tabular-nums text-orange-800 dark:text-orange-300">{formatShopPrice(price)}</span>
                         : /^\$\d+\.\d{2}$/.test(product.sourcePrice || "")
-                          ? <span className="block text-xs text-muted-foreground">{tx("Local price unavailable")}</span>
+                          ? <span className="block text-xs text-muted-foreground">{isFetching && !prices ? tx("Checking prices…") : tx("Local price unavailable")}</span>
                           : null}
                       {"spiritToneSlug" in product && !price?.ready &&
                         <span className="block text-xs font-semibold text-muted-foreground">{tx("45-sec preview · View recording options")}</span>}
                     </div>
-                    {!isAndroidReader() && !product.spiritToneSlug && product.requiredFileCount && !price?.ready && <span className="text-xs font-semibold text-orange-800 dark:text-orange-300">{tx("Checkout unavailable")}</span>}
+                    {!isAndroidReader() && !!prices && !product.spiritToneSlug && !!product.requiredFileCount && !price?.ready && <span className="text-xs font-semibold text-orange-800 dark:text-orange-300">{checkoutNotice(price)}</span>}
                     <ProductViews total={views?.[product.id]} />
                 {sales && <span className="ml-2 text-xs text-muted-foreground">{sales[product.id] ?? 0} paid sales</span>}
                   </div>
@@ -737,7 +737,7 @@ function WeeklyBooks() {
           const price = prices?.products[book.id];
           return (
             <li key={book.id}>
-              <Link href={`/shop/${book.id}`} className="grid grid-cols-[min(44%,12rem)_minmax(0,1fr)] items-center gap-3 rounded-xl border bg-card p-3 hover:border-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary sm:gap-5 sm:p-4">
+              <Link href={shopProductPath(book.id, price?.country)} className="grid grid-cols-[min(44%,12rem)_minmax(0,1fr)] items-center gap-3 rounded-xl border bg-card p-3 hover:border-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary sm:gap-5 sm:p-4">
                 <img src={book.artworkUrl || book.image} alt="" width={192} height={288} className="aspect-[2/3] w-full rounded object-contain" />
                 <div className="min-w-0">
                   <h2 className="break-words text-lg font-semibold leading-tight text-primary sm:text-xl md:text-2xl">{book.title}</h2>

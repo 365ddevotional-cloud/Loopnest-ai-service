@@ -12,8 +12,19 @@ import { useUser } from "@/contexts/UserContext";
 import { formatMusicPrice } from "@shared/music-regions";
 import { prefersNaira, useDeviceMusicCountry } from "./MusicPurchasePanel";
 
-type Price = { confirmNigeria?:boolean; estimateMajor?:number; estimateCurrency?:string; audioEditionId?: string; audioAmount?: number; readListenAmount?: number; amount: number; currency: string; country: string; ready: boolean; usdFallback?: boolean };
+type Price = { unavailableReason?: 'paused' | 'files' | 'region'; confirmNigeria?:boolean; estimateMajor?:number; estimateCurrency?:string; audioEditionId?: string; audioAmount?: number; readListenAmount?: number; amount: number; currency: string; country: string; ready: boolean; usdFallback?: boolean };
 type ShopPrices = { country?: string; products: Record<string, Price> };
+
+export function checkoutNotice(price?: Price) {
+  if (price?.unavailableReason === "paused") return tx("Sales paused");
+  if (price?.unavailableReason === "files") return tx("Download not ready");
+  if (price?.unavailableReason === "region") return tx("This edition requires a verified, eligible country.");
+  return tx("Checkout unavailable");
+}
+
+export function shopProductPath(id: string, country?: string) {
+  return `/shop/${encodeURIComponent(id)}${country === "NG" ? "?country=NG" : ""}`;
+}
 
 export function formatShopPrice(price: Price) {
   if (price.estimateMajor !== undefined) {
@@ -28,7 +39,7 @@ export function formatShopPrice(price: Price) {
 const preferenceKey = "365-shop-country-v1";
 function initialCountry() {
   if (typeof window === "undefined") return "";
-  if (window.location.pathname === "/shop" && new URLSearchParams(window.location.search).get("country") === "NG") {
+  if (/^\/shop(?:\/[^/]+)?\/?$/.test(window.location.pathname) && new URLSearchParams(window.location.search).get("country") === "NG") {
     try { window.sessionStorage.setItem(preferenceKey, "NG"); } catch {}
     return "NG";
   }
@@ -132,12 +143,12 @@ export function ShopCheckout({ productId, price }: { productId: string; price?: 
   });
 
   if (isAndroidReader()) return <p className="mt-4 text-sm text-muted-foreground">{tx("Browse the collection here. Your completed purchases are available in Shop purchases.")}</p>;
-  if (!price?.ready) return <p className="mt-4 text-sm text-muted-foreground">{tx("Checkout is currently unavailable for this item in your currency.")}</p>;
+  if (!price?.ready) return <p className="mt-4 text-sm text-muted-foreground">{checkoutNotice(price)}</p>;
   const currencyNotice = price.usdFallback && <p className="text-sm text-muted-foreground">{tx("Your card will be charged in US dollars. Your bank may charge a currency conversion fee.")}</p>;
   if (!user || !emailVerified) return (
     <div className="mt-4 space-y-2">
       {currencyNotice}
-      <Button asChild><Link href={`/signin?return=${encodeURIComponent(`/shop/${productId}`)}`}>{user ? tx("Verify email to buy") : tx("Sign in to buy")}</Link></Button>
+      <Button asChild><Link href={`/signin?return=${encodeURIComponent(shopProductPath(productId, price.country))}`}>{user ? tx("Verify email to buy") : tx("Sign in to buy")}</Link></Button>
     </div>
   );
   return (
@@ -189,11 +200,18 @@ export function MinistryShopPurchases() {
 function ShopPurchaseList({ uid, returnedSession }: { uid: string; returnedSession: string | null }) {
   useI18n();
   const { getIdToken } = useUser();
+  const [retrySession, setRetrySession] = useState<string | null>(null);
+  const lookup = retrySession ?? returnedSession;
   const purchases = useQuery<ShopPurchase[]>({
-    queryKey: ["ministry-shop-purchases", uid],
+    queryKey: ["ministry-shop-purchases", uid, lookup],
+    refetchOnMount: "always",
     queryFn: async () => {
       const token = await getIdToken();
       if (!token) throw new Error("Sign in to see your shop purchases.");
+      if (lookup && /^cs_(test|live)_[A-Za-z0-9_]+$/.test(lookup)) {
+        // Still show the order list and manual retry if Stripe hasn't confirmed yet.
+        await shopRequest("/api/ministry-shop/confirm-return", token, { sessionId: lookup }).catch(() => undefined);
+      }
       return shopRequest("/api/ministry-shop/purchases", token);
     },
   });
@@ -203,6 +221,7 @@ function ShopPurchaseList({ uid, returnedSession }: { uid: string; returnedSessi
       if (!token) throw new Error("Sign in to access downloads.");
       return shopRequest<{ files: { name: string; url: string }[] }>("/api/ministry-shop/download", token, { sessionId });
     },
+    onSuccess: () => { void purchases.refetch(); },
   });
   const orders = purchases.data ?? [];
   const returnedOrder = orders.find(order => order.sessionId === returnedSession);
@@ -225,10 +244,10 @@ function ShopPurchaseList({ uid, returnedSession }: { uid: string; returnedSessi
         return (
           <section className="space-y-3 rounded-xl border p-4" key={order.sessionId}>
             <h2 className="font-semibold">{order.title}</h2>
-            {order.readerEditionId && <Button asChild><Link href={`/shop/read/${order.readerEditionId}`}>{order.purchaseKind === "audio" || order.purchaseKind === "read-listen" ? tx("Read and listen") : tx("Read book")}</Link></Button>}
-            {order.purchaseKind === "audio" ? <p className="text-sm text-muted-foreground">{tx("Audiobook access stays in this account. Open the reader to listen.")}</p> : expired ? <p className="text-sm text-muted-foreground">{tx("Your two-hour download window has ended.")}</p> : (
+            {order.status === "paid" && order.readerEditionId && <Button asChild><Link href={`/shop/read/${order.readerEditionId}`}>{order.purchaseKind === "audio" || order.purchaseKind === "read-listen" ? tx("Read and listen") : tx("Read book")}</Link></Button>}
+            {order.status === "pending" && <p role="status" className="text-sm text-muted-foreground">{tx("Payment is still pending. If you just paid, refresh purchases before trying to pay again.")} <button className="underline" disabled={purchases.isFetching} onClick={() => order.sessionId === lookup ? void purchases.refetch() : setRetrySession(order.sessionId)}>{tx("Refresh purchases")}</button></p>}
+            {order.purchaseKind === "audio" ? order.status === "paid" && <p className="text-sm text-muted-foreground">{tx("Audiobook access stays in this account. Open the reader to listen.")}</p> : expired ? <p className="text-sm text-muted-foreground">{tx("Your two-hour download window has ended.")}</p> : (
               <>
-                {order.status === "pending" && <p className="text-sm text-muted-foreground">{tx("If you just paid, check your payment to get your files.")}</p>}
                 <Button variant="outline" disabled={download.isPending} onClick={() => download.mutate(order.sessionId)}>
                   {selected && download.isPending ? tx("Checking payment…") : tx("Get download links")}
                 </Button>

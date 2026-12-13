@@ -313,12 +313,15 @@ export function registerMinistryShopCommerce(app: Express, verifyToken: VerifyTo
       const catalog = await getShopCatalog();
       const byId = new Map(catalog.map(item => [item.id,item]));
       const purchasable = new Set<string>();
+      const paused = new Set<string>();
       if (configured && enabled && countries.has(country)) {
-        const { rows } = await db.execute<Asset & {product_id: string}>(sql`SELECT assets.* FROM ministry_shop_assets assets
-          WHERE NOT EXISTS (SELECT 1 FROM ministry_shop_sales_controls control
-            WHERE control.product_id = assets.product_id AND control.paused)`);
+        const { rows } = await db.execute<Asset & {product_id: string; paused: boolean}>(sql`
+          SELECT assets.*, coalesce(control.paused, false) AS paused
+          FROM ministry_shop_assets assets LEFT JOIN ministry_shop_sales_controls control
+            ON control.product_id = assets.product_id`);
         const groups = new Map<string, Asset[]>();
         for (const asset of rows) {
+          if (asset.paused) { paused.add(asset.product_id); continue; }
           const group = groups.get(asset.product_id) ?? [];
           group.push(asset);
           groups.set(asset.product_id, group);
@@ -338,7 +341,10 @@ export function registerMinistryShopCommerce(app: Express, verifyToken: VerifyTo
         const countryAllowed = canSellInCountry(item.id, country, detectedCountry);
         const edition = countryAllowed && item.kind === "Book" && audiobooks.configured() ? await audiobooks.currentEdition(item.id) : undefined;
         const audioReady = !!price && price.currency === "USD" && audiobooks.ready(edition);
-        return price ? [[item.id, { ...price, ...conversion, confirmNigeria: needsNigeriaConfirmation(country, detectedCountry),
+        const unavailableReason = !countryAllowed ? "region"
+          : !enabled || !countries.has(country) || !price?.stripeSupported ? undefined
+          : paused.has(item.id) ? "paused" : !purchasable.has(item.id) ? "files" : undefined;
+        return price ? [[item.id, { ...price, ...conversion, unavailableReason, confirmNigeria: needsNigeriaConfirmation(country, detectedCountry),
           ready: countryAllowed && (!detectedCountry || country===detectedCountry || (price.currency === "NGN" && needsNigeriaConfirmation(country, detectedCountry))) && price.stripeSupported && purchasable.has(item.id),
           ...(audioReady ? {audioEditionId:edition!.id,audioAmount:299,readListenAmount:price.amount+299} : {}) }]] : [];
       }))).flat()) });
@@ -411,7 +417,7 @@ export function registerMinistryShopCommerce(app: Express, verifyToken: VerifyTo
         custom_text: { submit: { message: purchaseKind === "audio" ? "Audiobook access is saved to this account. Digitally narrated in English (US male voice)." : `Download within two hours of payment using this same account.${purchaseKind === "read-listen" ? " Audiobook access stays in your account. Digitally narrated in English (US male voice)." : ""}` } },
         line_items: [{ quantity: 1, price_data: { currency: currency.toLowerCase(), unit_amount: amount, product_data: { name: item.title + (purchaseKind === "audio" ? " — Audiobook upgrade" : purchaseKind === "read-listen" ? " — Read + Listen" : "") } } }],
         success_url: `${base}/shop/purchases?session_id={CHECKOUT_SESSION_ID}`,
-        cancel_url: `${base}/shop/${productId}`,
+        cancel_url: `${base}/shop/${productId}${country === "NG" ? "?country=NG" : ""}`,
       }, { idempotencyKey: `365-shop-${fingerprint}` });
       if (session.status !== "open" || !session.url) issue(409, "Checkout is already complete or expired. Check your shop purchases.");
       await db.execute(sql`INSERT INTO ministry_shop_orders
@@ -419,6 +425,20 @@ export function registerMinistryShopCommerce(app: Express, verifyToken: VerifyTo
         VALUES (${session.id}, ${user.uid}, ${productId}, ${amount}, ${currency}, ${JSON.stringify(assets)}::jsonb, ${purchaseKind}, ${edition?.id ?? null}, ${sourceBook?.session_id ?? null})
         ON CONFLICT (session_id) DO NOTHING`);
       res.json({ checkoutUrl: session.url });
+    } catch (error) { sendError(res, error); }
+  });
+
+  // A buyer can return before the webhook arrives. Never trust the redirect as proof of payment.
+  app.post("/api/ministry-shop/confirm-return", async (req, res) => {
+    res.setHeader("Cache-Control", "private, no-store");
+    try {
+      const user = await viewer(req);
+      const parsed = sessionInput.safeParse(req.body);
+      if (!parsed.success) issue(400, "Invalid purchase reference.");
+      const order = await orderFor(parsed.data.sessionId);
+      if (!order || order.firebase_uid !== user.uid) issue(404, "Purchase not found.");
+      const latest = order.status === "pending" ? await confirm(order) : order;
+      res.json({ status: latest.status });
     } catch (error) { sendError(res, error); }
   });
 
