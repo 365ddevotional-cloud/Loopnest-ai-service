@@ -1,3 +1,6 @@
+import { activeLyrics } from "./active-lyrics";
+import { shopSongText } from "./song-lyrics";
+import { usableLyrics } from "../shared/lyrics";
 import multilingual from "../shared/multilingual-releases.json";
 import { verifiedReleaseById } from "../shared/christmas-2026-releases";
 import type { Express, RequestHandler } from "express";
@@ -76,16 +79,23 @@ async function countPdfPages(bytes: Uint8Array): Promise<number> {
   }
 }
 
+async function missingLyrics(item: ShopCatalogProduct) {
+  if (item.kind !== "Music" || usableLyrics(item.lyrics)) return false;
+  const text = shopSongText(item, await activeLyrics());
+  return !text.instrumental && !text.lyrics;
+}
+
 export function registerShopUploads(app: Express, requireAdmin: RequestHandler) {
   app.get("/api/ministry-shop/catalog", route(async (_req, res) => {
     res.set("Cache-Control", "no-store");
-    const [catalog, { rows }] = await Promise.all([getShopCatalog(), db.execute<{ product_id: string; pages: number; files: number }>(sql`
+    const [catalog, texts, { rows }] = await Promise.all([getShopCatalog(), activeLyrics(), db.execute<{ product_id: string; pages: number; files: number }>(sql`
       SELECT product_id, SUM(page_count)::integer AS pages, COUNT(*)::integer AS files
       FROM ministry_shop_assets GROUP BY product_id
       HAVING bool_and(content_type='application/pdf' AND COALESCE(page_count,0)>0)
     `)]);
     const counts = new Map(rows.map(row => [row.product_id, row]));
     res.json(catalog.map(({ coverKey, ...item }) => {
+      if (item.kind === "Music") return { ...item, ...shopSongText(item, texts) };
       const count = counts.get(item.id);
       return item.kind === "Book" && count && count.files === (item.requiredFileCount ?? 1) ? { ...item, pageCount: count.pages } : item;
     }));
@@ -147,6 +157,9 @@ export function registerShopUploads(app: Express, requireAdmin: RequestHandler) 
         ...previous, ...input, id, sourcePrice: `$${(input.priceCents / 100).toFixed(2)}`,
         requiredFileCount: 1, useBasePrice: verifiedReleaseById(id) ? false : true,
       };
+      if (previous?.published && await missingLyrics(payload)) {
+        res.status(409).json({ message: "Add lyrics before updating this published song." }); return;
+      }
       await tx.execute(sql`INSERT INTO ministry_shop_managed_products (id,payload,published)
         VALUES (${id},${JSON.stringify(payload)}::jsonb,${previous?.published === true})
         ON CONFLICT (id) DO UPDATE SET payload=EXCLUDED.payload,updated_at=now()`);
@@ -300,6 +313,9 @@ export function registerShopUploads(app: Express, requireAdmin: RequestHandler) 
       if (!item?.coverKey || assets.rows.length !== 1 ||
           assets.rows[0].content_type !== downloadType(item)) {
         res.status(409).json({ message: "Upload and verify a cover and a download before publishing." }); return;
+      }
+      if (await missingLyrics({ ...item, id: req.params.id })) {
+        res.status(409).json({ message: "Add lyrics before publishing this song." }); return;
       }
       const release = multilingual.find(recording => recording.id === req.params.id);
       if (release) {

@@ -83,10 +83,10 @@ function useAudioPlayer(song: Song | undefined) {
 // ── Lyrics Modal ──────────────────────────────────────────────────────────────
 
 function LyricsModal({ song, open, onClose }: { song: Song; open: boolean; onClose: () => void }) {
-  const paragraphs = song.lyrics?.split(/\n\n+/) ?? [];
+  const paragraphs = song.lyrics?.trim().split(/\r?\n\s*\n+/) ?? [];
   return (
     <Dialog open={open} onOpenChange={onClose}>
-      <DialogContent className="max-w-lg max-h-[80vh] overflow-y-auto">
+      <DialogContent className="max-w-lg max-h-[80dvh] overflow-y-auto overscroll-contain">
         <DialogHeader>
           <DialogTitle className="font-serif text-xl text-primary">{song.title}</DialogTitle>
           {song.artist && (
@@ -110,16 +110,12 @@ function LyricsModal({ song, open, onClose }: { song: Song; open: boolean; onClo
             </p>
           )}
         </DialogHeader>
-        <div className="mt-4 space-y-4">
-          {song.lyrics ? (
-            paragraphs.map((para, i) => (
-              <p key={i} className="text-sm leading-relaxed whitespace-pre-line text-foreground">
-                {para}
-              </p>
-            ))
-          ) : (
-            <p className="text-sm text-muted-foreground italic">Lyrics not yet available.</p>
-          )}
+        <div className="mt-4 min-w-0 space-y-4" translate="no" data-testid="weekly-lyrics">
+          {paragraphs.map((para, i) => (
+            <p dir="auto" key={i} className="text-base leading-7 whitespace-pre-line break-words text-foreground">
+              {para}
+            </p>
+          ))}
         </div>
         <Button
           variant="outline"

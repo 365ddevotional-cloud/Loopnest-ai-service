@@ -28,7 +28,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useUser } from "@/contexts/UserContext";
 import { isMinistryShopAdminEmail } from "@shared/ministry-shop-access";
 import staticCatalog from "@/data/ministry-shop-catalog.json";
-type CatalogProduct = (typeof staticCatalog)[number] & { artworkUrl?: string; description?: string; author?: string; lyrics?: string; previewTitle?: string; previewText?: string; previewEnding?: string; pageCount?: number };
+type CatalogProduct = (typeof staticCatalog)[number] & { artworkUrl?: string; description?: string; author?: string; lyrics?: string; instrumental?: boolean; previewTitle?: string; previewText?: string; previewEnding?: string; pageCount?: number };
 const CatalogContext = createContext<CatalogProduct[]>(staticCatalog);
 import bookPreviewData from "@/data/ministry-shop-book-previews.json";
 
@@ -132,7 +132,7 @@ function SongPreview({ product }: { product: CatalogProduct }) {
       "spiritToneSongId" in product && typeof product.spiritToneSongId === "number") {
     return <SpiritToneTimedPreview songId={product.spiritToneSongId} title={product.title} slug={product.spiritToneSlug} />;
   }
-  if (!track) return product.lyrics ? <details className="mt-4 rounded-lg border p-4"><summary className="font-semibold">{tx("Lyrics")}</summary><p className="mt-3 whitespace-pre-wrap text-sm">{product.lyrics}</p></details> : null;
+  if (!track) return null;
 
   return (
     <section className="mt-4 rounded-xl border border-border bg-muted/30 p-4" aria-label={tx("Song preview")}>
@@ -251,12 +251,6 @@ function SpiritToneReleaseDetails({ slug }: { slug: string }) {
       </dl>
       {song.scriptureText && <p className="mt-3 text-sm italic">{song.scriptureText}</p>}
       <EnglishLyrics slug={slug} />
-      {song.lyrics && (
-        <details className="mt-4 rounded-lg bg-muted/30 p-3">
-          <summary className="cursor-pointer font-semibold">{tx("Read complete lyrics")}</summary>
-          <p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed">{song.lyrics}</p>
-        </details>
-      )}
       <p className="mt-3 text-xs text-muted-foreground">{tx("Complete packages are provided only for recordings with verified original audio, artwork, and lyrics.")}</p>
     </section>
   );
@@ -401,6 +395,16 @@ function ProductDetail({ id, views, sales, price, checking }: { checking: boolea
                 )}
                 {!separateFormats && isSpiritTonePreview && !completePackageReady && <p className="mt-2 text-sm font-semibold text-orange-700 dark:text-orange-300">{tx("Catalog preview · Complete purchase package being prepared")}</p>}
                 <ProductPreview key={`preview-${product.id}`} product={product} />
+                {product.kind === "Music" && product.lyrics && (
+                  <details key={product.id} className="mt-4 rounded-xl border border-primary/30 bg-card">
+                    <summary className="cursor-pointer rounded-xl px-4 py-3 font-semibold text-primary">
+                      {product.instrumental ? tx("Sing-along lyrics (instrumental)") : tx("Lyrics")}
+                    </summary>
+                    <div dir="auto" translate="no" className="max-h-[55dvh] overflow-y-auto overscroll-contain whitespace-pre-wrap break-words px-4 pb-5 text-base leading-7">
+                      {product.lyrics}
+                    </div>
+                  </details>
+                )}
                 {pairedRecording && (
                   <Link href={shopProductPath(pairedRecording.id, price?.country)} className="mt-3 block text-primary underline">
                     {pairedRecording.title}

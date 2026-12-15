@@ -624,7 +624,7 @@ export default function SongDetail() {
       {song.lyrics && (
         <div className="rounded-xl border border-border/40 bg-card p-4 space-y-3" data-testid="section-lyrics">
           <div className="flex items-center justify-between">
-            <h3 className="font-serif text-base font-bold text-foreground uppercase tracking-wider">Lyrics</h3>
+            <h3 className="font-serif text-base font-bold text-foreground uppercase tracking-wider">{/\binstrumental\b/i.test(song.title + " " + song.songType) ? "Sing-along lyrics" : "Lyrics"}</h3>
             <button
               onClick={() => setShowLyrics((v) => !v)}
               className="text-sm text-muted-foreground hover:text-foreground transition-colors"
@@ -634,7 +634,7 @@ export default function SongDetail() {
             </button>
           </div>
           {showLyrics && (
-            <pre className="text-base text-foreground/80 whitespace-pre-wrap font-sans leading-relaxed">
+            <pre dir="auto" translate="no" className="break-words text-base text-foreground/80 whitespace-pre-wrap font-sans leading-relaxed">
               {song.lyrics}
             </pre>
           )}

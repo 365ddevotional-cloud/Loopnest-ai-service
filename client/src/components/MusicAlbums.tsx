@@ -8,7 +8,7 @@ import { isAndroidReader } from "@/lib/android-reader";
 
 type Album = {
   slug: string; title: string; description: string; cover: string;
-  tracks: { slug: string; title: string }[];
+  tracks: { slug: string; title: string; lyrics?: string | null }[];
   editions: { format: "mp3" | "mp4"; productId: string }[];
 };
 
@@ -32,6 +32,12 @@ export default function MusicAlbums({ only }: { only?: string } = {}) {
         <summary className="cursor-pointer font-semibold">Tracklist</summary>
         <ol className="list-decimal pl-6">{album.tracks.map(track => <li key={track.slug}>
           <Link className="underline" href={`/music/${track.slug}`}>{track.title}</Link>
+          {track.lyrics && (
+            <details className="mb-2">
+              <summary className="cursor-pointer py-2 font-semibold text-primary" aria-label={`Lyrics — ${track.title}`}>Lyrics</summary>
+              <div dir="auto" translate="no" className="max-h-[55dvh] overflow-y-auto overscroll-contain whitespace-pre-wrap break-words rounded-lg bg-muted/30 p-3 leading-7">{track.lyrics}</div>
+            </details>
+          )}
         </li>)}</ol>
       </details>
       {!isAndroidReader() && <div className="flex flex-wrap gap-2">{album.editions.map(edition => {

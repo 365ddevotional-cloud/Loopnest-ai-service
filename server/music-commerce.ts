@@ -26,6 +26,7 @@ export type MusicCommerceServices = {
   setArchive: (path: string) => Promise<void>;
   signDownload: (path: string, title: string, extension: "mp3" | "mp4" | "zip", expiresInSeconds?: number) => Promise<string>;
   albums?: typeof musicAlbumStorage;
+  activeLyrics?: () => Promise<Map<string, {lyrics?: string | null}>>;
   verifyAlbumFile?: (path: string, format: AlbumFormat) => Promise<boolean>;
   recordDownloadLinks?: (req: Request, songs: any[], kind: "audio_download" | "video_download") => Promise<void>;
   requireAdmin: (req: Request, res: Response, next: NextFunction) => void;
@@ -168,9 +169,10 @@ export function registerMusicCommerceRoutes(app: Express, services: MusicCommerc
     const albums = services.albums;
     app.get("/api/music-albums", async (_req, res) => {
       try {
-        res.json((await albums.list()).filter(album => album.published).map(album => ({
+        const [list, texts] = await Promise.all([albums.list(), services.activeLyrics?.()]);
+        res.json(list.filter(album => album.published).map(album => ({
           slug: album.slug, title: album.title, description: album.description, cover: album.cover,
-          tracks: album.tracks.map(({ slug, title }) => ({ slug, title })),
+          tracks: album.tracks.map(({ slug, title }) => ({ slug, title, lyrics: texts?.get(slug)?.lyrics })),
           editions: (["mp3", "mp4"] as const).filter(format => Object.keys(album[format]).length)
             .map(format => ({ format, productId: albumProductId(album.revision, format) })),
         })));

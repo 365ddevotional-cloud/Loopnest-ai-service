@@ -37,7 +37,7 @@ function isMusicThumbnail(url, request) {
   return request.destination === "image" && url.pathname.startsWith('/objects/');
 }
 
-// Music library endpoints that benefit from stale-while-revalidate
+// Keep a fallback for offline reading, but always request current lyrics first.
 function isMusicApiPath(url) {
   return (
     url.pathname === '/api/songs/library' ||
@@ -130,33 +130,22 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // ── Music library API: stale-while-revalidate ────────────────────────────
-  // Respond from API cache immediately so the page loads without a spinner;
-  // update the cache quietly in the background.
+  // Refresh text and weekly metadata before using an offline copy.
   if (isMusicApiPath(url)) {
-    event.respondWith(
-      caches.open(API_CACHE_NAME).then((cache) => {
-        return cache.match(event.request).then((cached) => {
-          const fetchAndCache = fetch(event.request).then((response) => {
-            if (response.ok) {
-              event.waitUntil(cache.put(event.request, response.clone()).catch(() => {}));
-            }
-            return response;
-          });
-          if (cached) {
-            event.waitUntil(fetchAndCache.catch(() => {}));
-            return cached;
-          }
-          return fetchAndCache.catch(
-            () =>
-              new Response('[]', {
-                status: 200,
-                headers: { 'Content-Type': 'application/json' },
-              })
-          );
-        });
-      })
-    );
+    event.respondWith((async () => {
+      const cache = await caches.open(API_CACHE_NAME);
+      try {
+        const response = await fetch(event.request);
+        if (response.ok) {
+          event.waitUntil(cache.put(event.request, response.clone()).catch(() => {}));
+          return response;
+        }
+        return (await cache.match(event.request)) || response;
+      } catch {
+        return (await cache.match(event.request)) ||
+          new Response('[]', { headers: { 'Content-Type': 'application/json' } });
+      }
+    })());
     return;
   }
 

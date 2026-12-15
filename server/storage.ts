@@ -1,3 +1,4 @@
+import { publicSongTexts } from "./song-lyrics";
 import { christmasReleaseSlugs } from "../shared/christmas-2026-releases";
 import { db } from "./db";
 import {
@@ -1411,9 +1412,10 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getPublicSongs(): Promise<Song[]> {
-    return db.select().from(songs)
+    const active = await db.select().from(songs)
       .where(eq(songs.isActive, true))
       .orderBy(desc(songs.createdAt));
+    return publicSongTexts(active);
   }
 
   async getSongs(): Promise<Song[]> {

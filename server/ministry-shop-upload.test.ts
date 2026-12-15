@@ -59,6 +59,7 @@ test("admin upload creates private drafts, verifies bytes, publishes explicitly,
     if (q.startsWith("select content_type")) return {rows:assets.get(p[0] as string) ?? []};
     throw new Error("Unexpected database mutation: "+q);
   };
+  const lyricsMock = mock.method(db, "select", () => ({ from: () => ({ where: async () => [] }) }));
   const dbMock = mock.method(db,"execute",execute);
   const transactionMock = mock.method(db,"transaction",async (fn: any) => {
     const snapshot=structuredClone({products,uploads,assets});
@@ -132,5 +133,14 @@ test("admin upload creates private drafts, verifies bytes, publishes explicitly,
     assert.equal(newMusic.status,200);
     assert.equal((await upload("download",Buffer.from("ID3fixture-mp3"),"audio/mpeg",false,newMusic.body.id)).done.status,200);
     assert.equal(assets.get(newMusic.body.id)?.[0].content_type,"audio/mpeg");
-  } finally { dbMock.mock.restore(); transactionMock.mock.restore(); sdkMock.mock.restore(); await pool.end(); }
+    assert.equal((await upload("cover",Buffer.from([137,80,78,71,13,10,26,10,0]),"image/png",false,newMusic.body.id)).done.status,200);
+    const publishMusic = () => send("post",`/api/admin/ministry-shop/products/${newMusic.body.id}/publish`,{rightsConfirmed:true,contentReviewed:true});
+    const rejected = await publishMusic();
+    assert.equal(rejected.status, 409);
+    assert.match(rejected.body.message, /lyrics/);
+    const edit = {...product, id:newMusic.body.id, title:"Fixture music unique", kind:"Music"};
+    assert.equal((await send("put","/api/admin/ministry-shop/products",{...edit, lyrics:"Approved song text"})).status,200);
+    assert.equal((await publishMusic()).status,200);
+    assert.equal((await send("put","/api/admin/ministry-shop/products",edit)).status,409);
+  } finally { lyricsMock.mock.restore(); dbMock.mock.restore(); transactionMock.mock.restore(); sdkMock.mock.restore(); await pool.end(); }
 });

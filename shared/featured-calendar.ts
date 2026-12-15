@@ -1,3 +1,5 @@
+import { usableLyrics } from "./lyrics";
+
 // The seven selected recordings retain their original Houston calendar slots.
 // Unscheduled dates through January 3 intentionally have no feature.
 const holiday: Record<string,string[]> = {
@@ -53,13 +55,18 @@ export const protectedSongs = new Set([...Object.values(holiday).flat(),...archi
 export function houstonDate(now = new Date()) {
   return new Intl.DateTimeFormat("sv-SE",{ timeZone:"America/Chicago",year:"numeric",month:"2-digit",day:"2-digit" }).format(now);
 }
-export function dailySongs<T extends {slug:string, isActive:boolean, audioUrl:string|null}>(library:T[],date=houstonDate()):T[] {
+export function dailySongs<T extends {slug:string, isActive:boolean, audioUrl:string|null, lyrics:string|null}>(library:T[],date=houstonDate()):T[] {
   const active = new Map(library.filter(song=>song.isActive && song.audioUrl).map(song=>[song.slug,song]));
-  if(holiday[date]) return holiday[date].flatMap(slug=>active.has(slug)?[active.get(slug)!]:[]);
+  // Check after choosing the date so a missing text never shifts the rotation.
+  function ready(slug: string) {
+    const song = active.get(slug);
+    return song && usableLyrics(song.lyrics) ? [song] : [];
+  }
+  if (holiday[date]) return holiday[date].flatMap(ready);
   const day = Math.floor((Date.parse(date)-Date.parse("2027-01-04"))/86400000);
   if(day<0 || !Number.isFinite(day)) return [];
   const available = ordinary.filter(slug=>active.has(slug));
-  return available.length ? [active.get(available[day % available.length])!] : [];
+  return available.length ? ready(available[day % available.length]) : [];
 }
 export const seasonalCover = new Map<string,string>([
   ["pull-up-one-more-chair","/music/pull-up-one-more-chair.png"],

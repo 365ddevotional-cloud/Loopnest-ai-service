@@ -1,3 +1,5 @@
+import { activeLyrics } from "./active-lyrics";
+import { withLyrics } from "./song-lyrics";
 import { publishMotion } from "./publish-motion";
 import { dailySongs, protectedSongs, seasonalCover } from "../shared/featured-calendar";
 import { registerWeeklyPlayback } from "./weekly-playback";
@@ -172,6 +174,7 @@ function requireAdmin(req: Request, res: Response, next: NextFunction) {
 // Keep the existing God Got Me artwork tied to that song across the featured
 // banner, library, collection, and detail API responses.
 function withSongArtwork<T extends { id?: number; audioUrl?: string | null; videoUrl?: string | null; slug: string; title: string; coverImageUrl?: string | null }>(song: T) {
+  song = withLyrics(song);
   const measured = (measuredSongDurations as Record<string, { path: string; seconds: number }>)[song.slug];
   const durationSeconds = measured?.path === (song.videoUrl || song.audioUrl) ? measured?.seconds : undefined;
   const edition = musicEdition.get(song.slug);
@@ -199,6 +202,7 @@ export async function registerRoutes(
   registerMusicCommerceRoutes(app, {
     ...musicOrderStorage,
     albums: musicAlbumStorage,
+    activeLyrics,
     verifyAlbumFile: async (path, format) => {
       try {
         const url = await getMusicDownloadUrl(path, "Album verification", format, 30);
@@ -1640,10 +1644,11 @@ export async function registerRoutes(
   // Public: get song by slug (for song detail page)
   app.get("/api/songs/by-slug/:slug", async (req, res) => {
     try {
-      const song = await storage.getSongBySlug(req.params.slug);
-      if (!song || !song.isActive) return res.status(404).json({ message: "Song not found" });
+      const library = await storage.getPublicSongs();
+      const song = library.find(s => s.slug === req.params.slug);
+      if (!song) return res.status(404).json({ message: "Song not found" });
       res.json({...withSongArtwork(song),weeklyStream:protectedSongs.has(song.slug) &&
-        dailySongs(await storage.getPublicSongs()).some(s=>s.id===song.id)});
+        dailySongs(library).some(s=>s.id===song.id)});
     } catch (err) {
       res.status(500).json({ message: "Could not fetch song" });
     }
