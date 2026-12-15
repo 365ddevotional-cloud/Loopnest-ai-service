@@ -1,3 +1,4 @@
+import { seasonalDelivery } from "./seasonal-delivery";
 import { dailySongs, protectedSongs, seasonalCover } from "../shared/featured-calendar";
 import { registerWeeklyPlayback } from "./weekly-playback";
 import { canViewOwnerFeatureUsage } from "../shared/feature-usage";
@@ -192,6 +193,7 @@ export async function registerRoutes(
   httpServer: Server,
   app: Express,
 ): Promise<Server> {
+  seasonalDelivery(app);
   await ensureMusicOrdersTable();
   await ensureMusicAlbumsTable();
   await ensureAudienceAnalyticsTables();
@@ -1611,7 +1613,7 @@ export async function registerRoutes(
       res.set("Cache-Control","private, no-store");
       const picks = dailySongs(await storage.getPublicSongs());
       if(req.query.list==="1") return res.json(picks.map(s=>({...withSongArtwork(s),weeklyStream:true})));
-      const song = picks[0] ?? await storage.getFeaturedSong();
+      const song = picks[0];
       if (!song) return res.status(404).json({ message: "No featured song found" });
       res.json({...withSongArtwork(song),weeklyStream:picks.length>0});
     } catch (err) {
@@ -1740,7 +1742,7 @@ export async function registerRoutes(
       const preview = christmasPreview(song.slug);
       if (preview) {
         res.setHeader("Cache-Control", "private, no-store");
-        if ((await storage.getFeaturedSong())?.id !== song.id) return res.redirect(302, preview);
+        if (!dailySongs(await storage.getPublicSongs()).some(p=>p.id===song.id)) return res.redirect(302, preview);
         return res.redirect(302, await getMusicDownloadUrl(song.audioUrl, song.title, "mp3", 300, true));
       }
       const r2Base = process.env.R2_PUBLIC_URL;
@@ -1750,7 +1752,7 @@ export async function registerRoutes(
       }
 
       const featured = process.env.SPIRIT_TONE_ARCHIVED_PREVIEW_ONLY === "true"
-        ? await storage.getFeaturedSong() : undefined;
+        ? dailySongs(await storage.getPublicSongs())[0] : undefined;
       const decision = getSpiritTonePlaybackDecision({
         enforcementRequested: process.env.SPIRIT_TONE_ARCHIVED_PREVIEW_ONLY === "true",
         mastersPrivateConfirmed: process.env.SPIRIT_TONE_MASTERS_PRIVATE_CONFIRMED === "true",

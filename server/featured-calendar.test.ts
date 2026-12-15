@@ -3,17 +3,20 @@ import assert from "node:assert/strict";
 import {dailySongs,protectedSongs,houstonDate} from "../shared/featured-calendar";
 import {musicAlbumSchema} from "../shared/music-albums";
 const library=[...protectedSongs].map(slug=>({slug,isActive:true,audioUrl:"recording"}));
-test("Christmas calendar through January 3 is unique with or without new songs",()=>{
-  for (const items of [library,library.filter(s=>!["pull-up-one-more-chair","bethlehem-pass-the-joy-along","we-went-home-another-way"].includes(s.slug))]){
-    const seen=new Set<string>();
-    for(let i=0;i<20;i++){
-      const d=new Date(Date.UTC(2026,11,15+i,12));
-      const picks=dailySongs(items,houstonDate(d));
-      assert.equal(picks.length,i<=12&&d.getUTCDate()%2===0?2:1);
-      for(const pick of picks){assert.ok(!seen.has(pick.slug));seen.add(pick.slug);}
-    }
-    assert.equal(seen.size,26);
+test("the seven selections play exactly once without filling vacant dates",()=>{
+  const schedule = new Map([[15,"leave-a-light-in-the-window"],[16,"pull-up-one-more-chair"],[18,"the-shepherds-couldnt-keep-still"],[20,"come-and-see-what-love-has-done"],[22,"bethlehem-pass-the-joy-along"],[24,"manger-light-midnight-groove"],[27,"we-went-home-another-way"]] as [number,string][]);
+  const seen=new Set<string>();
+  for(let i=0;i<20;i++){
+    const d=new Date(Date.UTC(2026,11,15+i,12));
+    const date=houstonDate(d);
+    const title=schedule.get(15+i);
+    const picks=dailySongs(library,date);
+    assert.deepEqual(picks.map(s=>s.slug),title?[title]:[]);
+    assert.deepEqual(dailySongs(library.filter(s=>s.slug!==title),date),[]);
+    for(const pick of picks) seen.add(pick.slug);
   }
+  assert.equal(seen.size,7);
+  assert.deepEqual(dailySongs(library,houstonDate(new Date("2027-01-04T05:59:59Z"))),[]);
   assert.equal(houstonDate(new Date("2027-01-04T05:59:59Z")),"2027-01-03");
   const next=Array.from({length:42},(_,i)=>dailySongs(library,houstonDate(new Date(Date.UTC(2027,0,4+i,6))))[0].slug);
   assert.equal(new Set(next).size,42);

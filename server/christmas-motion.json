@@ -1,0 +1,128 @@
+[
+  {
+    "title": "Pull Up One More Chair",
+    "slug": "pull-up-one-more-chair",
+    "seconds": 301,
+    "number": 1,
+    "mp3": {
+      "sha": "f5773d78c09a565ae6cb739ae616bfddb32b03d879d9c09870342850b1ce6b1b",
+      "bytes": 9597796,
+      "uuid": "ca6138a9-119b-5b09-a935-4cae2447b20b",
+      "format": "mp3"
+    },
+    "mp4": {
+      "sha": "1ad3e8e544176aee3fe5ab076504412689db1facf1c0ba01f89551b6545e1ba9",
+      "bytes": 17777398,
+      "uuid": "e4350edd-d1ec-50db-a179-8c48afd21059",
+      "format": "mp4"
+    }
+  },
+  {
+    "title": "We Went Home Another Way",
+    "slug": "we-went-home-another-way",
+    "seconds": 290,
+    "number": 2,
+    "mp3": {
+      "sha": "259b47e0a0c9ffb0f6d782857a9219b49836fdf74070cffb0e5f86aabc6dacc4",
+      "bytes": 9337223,
+      "uuid": "18374002-269c-55c0-b870-f81bfde7d085",
+      "format": "mp3"
+    },
+    "mp4": {
+      "sha": "cd12e792128d2205c349743c15556c2b0165d9b82b4dd6f4403f6fbd8a9b06e2",
+      "bytes": 17305602,
+      "uuid": "aa34272f-4730-5ec0-b09c-136d283ba10e",
+      "format": "mp4"
+    }
+  },
+  {
+    "title": "Bethlehem, Pass the Joy Along",
+    "slug": "bethlehem-pass-the-joy-along",
+    "seconds": 329,
+    "number": 3,
+    "mp3": {
+      "sha": "5cec617e301effcf27887f5ece509cd9ac7cc95e6d4267d532564e4d2e599f28",
+      "bytes": 10296774,
+      "uuid": "ebd17265-8eff-5f01-9147-29014d80408f",
+      "format": "mp3"
+    },
+    "mp4": {
+      "sha": "e30518da772efab354640311217f50deb410b8c1a5e9b9b61b56998df3fdd15c",
+      "bytes": 19419775,
+      "uuid": "c38e7e5c-e0ae-5097-aa11-a6f6f9aef28f",
+      "format": "mp4"
+    }
+  },
+  {
+    "title": "Leave a Light in the Window",
+    "slug": "leave-a-light-in-the-window",
+    "seconds": 332,
+    "number": 4,
+    "mp3": {
+      "sha": "3e72e46e2c977d6da8ebb4d2163226185fa2108db6f2f9918c660792ae86b53c",
+      "bytes": 10469628,
+      "uuid": "4fc3d7a6-a238-5584-9c68-356a7ceb625b",
+      "format": "mp3"
+    },
+    "mp4": {
+      "sha": "0e99373f8289901c8938529ad17310cf721de3bc2fadf471749e6fb2dab46529",
+      "bytes": 20588719,
+      "uuid": "4acf262c-32a3-5fdb-9185-bf75bdc6af9e",
+      "format": "mp4"
+    }
+  },
+  {
+    "title": "The Shepherds Couldn’t Keep Still",
+    "slug": "the-shepherds-couldnt-keep-still",
+    "seconds": 335,
+    "number": 5,
+    "mp3": {
+      "sha": "65bc38bb722c3c77d71ae9f62c4ea47ad56c9c3da34855f330d842dbe141f258",
+      "bytes": 10194647,
+      "uuid": "a734f9c0-c499-5e9d-8bae-c7345aadd1d9",
+      "format": "mp3"
+    },
+    "mp4": {
+      "sha": "f5a20608a2dce582f36e4ef2d3ff60203d86907edc0a77eeadc81a42a46e81fa",
+      "bytes": 20251471,
+      "uuid": "bac0e168-007b-56cc-8060-29714cd8e949",
+      "format": "mp4"
+    }
+  },
+  {
+    "title": "Manger Light, Midnight Groove",
+    "slug": "manger-light-midnight-groove",
+    "seconds": 324,
+    "number": 6,
+    "mp3": {
+      "sha": "f6ebdba6043985cc936691a3fdc6c559be4c44a2720708094377bbf7d3ede1d1",
+      "bytes": 9953201,
+      "uuid": "883ff797-8f74-5962-bab4-91c9bc098577",
+      "format": "mp3"
+    },
+    "mp4": {
+      "sha": "45f1c1c672dee3964272281af7eb439e51b12f2f2d88c150b522bab0b12107f3",
+      "bytes": 18393826,
+      "uuid": "d72f609c-c8e4-5682-8a54-4886278ffb8b",
+      "format": "mp4"
+    }
+  },
+  {
+    "title": "Come and See What Love Has Done",
+    "slug": "come-and-see-what-love-has-done",
+    "seconds": 340,
+    "number": 7,
+    "mp3": {
+      "sha": "e8f05105f82925dac0d3dab41b82e5f392b3289298530d14a31b184484d0feb0",
+      "bytes": 10389094,
+      "uuid": "9de7e51c-d305-584c-9d5b-bf4fda2de6a2",
+      "format": "mp3"
+    },
+    "mp4": {
+      "sha": "6e5d6e4c403dcd19fa80523a3d455a2856bdf055b188da001085bdfc6f627a18",
+      "bytes": 19512975,
+      "uuid": "25a88cce-c4f4-53dc-abf8-99cf58898ba9",
+      "format": "mp4"
+    }
+  }
+]
