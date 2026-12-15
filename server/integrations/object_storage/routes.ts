@@ -1,3 +1,4 @@
+import seasonal from "../../christmas-motion.json";
 import multilingual from "../../../shared/multilingual-releases.json";
 import type { Express } from "express";
 import { randomUUID } from "crypto";
@@ -54,7 +55,10 @@ export async function getMusicDownloadUrl(objectPath: string, title: string, ext
   const safeTitle = title.normalize("NFKD").replace(/[\u0300-\u036f]/g, "")
     .replace(/[^a-zA-Z0-9 _!-]/g, "").trim().slice(0, 100);
   const release = multilingual.find(item => key === `uploads/${item.uuid}` && extension === "mp3");
-  if (release) {
+  const motion = seasonal.flatMap(s=>[s.mp3,s.mp4]).find(f=>key==="uploads/"+f.uuid);
+  if (motion && motion.format!==extension) throw new Error("Incorrect edition");
+  const master = motion ? motion.sha+"."+motion.format : release ? release.master.sha256+".mp3" : undefined;
+  if (master) {
     const privateBucket = process.env.SHOP_R2_PRIVATE_BUCKET;
     const accessKeyId = process.env.SHOP_R2_ACCESS_KEY_ID ?? process.env.SHOP_IMPORT_R2_ACCESS_KEY_ID;
     const secretAccessKey = process.env.SHOP_R2_SECRET_ACCESS_KEY ?? process.env.SHOP_IMPORT_R2_SECRET_ACCESS_KEY;
@@ -63,8 +67,8 @@ export async function getMusicDownloadUrl(objectPath: string, title: string, ext
     const client = new S3Client({region:"auto", endpoint:`https://${process.env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com`,
       credentials: { accessKeyId, secretAccessKey }});
     try {
-      return await getSignedUrl(client,new GetObjectCommand({Bucket:privateBucket,Key:`music-releases/${release.master.sha256}.mp3`,
-        ResponseContentDisposition:`${inlineAudio ? "inline" : "attachment"}; filename*=UTF-8''${encodeURIComponent(title)}.mp3`,
+      return await getSignedUrl(client,new GetObjectCommand({Bucket:privateBucket,Key:"music-releases/"+master,
+        ResponseContentDisposition:`${inlineAudio ? "inline" : "attachment"}; filename*=UTF-8''${encodeURIComponent(title)}.${extension}`,
         ResponseContentType:inlineAudio ? "audio/mpeg" : "application/octet-stream"}),{expiresIn:Math.min(900,Math.max(1,expiresInSeconds))});
     } finally {client.destroy();}
   }

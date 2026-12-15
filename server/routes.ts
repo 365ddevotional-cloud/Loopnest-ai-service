@@ -1,4 +1,4 @@
-import { seasonalDelivery } from "./seasonal-delivery";
+import { publishMotion } from "./publish-motion";
 import { dailySongs, protectedSongs, seasonalCover } from "../shared/featured-calendar";
 import { registerWeeklyPlayback } from "./weekly-playback";
 import { canViewOwnerFeatureUsage } from "../shared/feature-usage";
@@ -193,7 +193,6 @@ export async function registerRoutes(
   httpServer: Server,
   app: Express,
 ): Promise<Server> {
-  seasonalDelivery(app);
   await ensureMusicOrdersTable();
   await ensureMusicAlbumsTable();
   await ensureAudienceAnalyticsTables();
@@ -246,6 +245,10 @@ export async function registerRoutes(
   catch { console.error("[Ministry Shop] Shop tables could not be prepared."); }
   const verifyShopToken = async (token: string) => (await import("./firebase-admin")).auth.verifyIdToken(token);
   registerMinistryShopRoutes(app, verifyShopToken);
+  void publishMotion().catch(e=>{
+    const stage=/^(delivery [0-9]+|checksum|release validation|new title conflict|existing title conflict|inactive song)$/.test(e?.message)?e.message:e?.code || e?.name;
+    console.error("Motion import stopped",stage);
+  });
   registerBibleCardTranslation(app, conversationPool);
   registerMinistryShopCommerce(app, verifyShopToken, requireAdmin);
 

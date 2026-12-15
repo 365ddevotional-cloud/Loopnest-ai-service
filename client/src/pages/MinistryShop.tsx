@@ -1,3 +1,4 @@
+import MusicAlbums from "@/components/MusicAlbums";
 import MusicPurchasePanel from "@/components/MusicPurchasePanel";
 import { seasonalCover, protectedSongs } from "@shared/featured-calendar";
 import { shopCurrencies } from "@shared/shop-countries";
@@ -73,7 +74,7 @@ function ProductArtwork({ product, detail = false, artworkUrl }: { product: Cata
     retry: false,
     staleTime: 5 * 60 * 1000,
   });
-  const resolvedArtwork = productEdition.get(product.id)?.art || product.artworkUrl || (detail && slug ? sourceSong?.coverImageUrl : undefined) || artworkUrl || `/shop-art/${product.id}.webp`;
+  const resolvedArtwork = seasonalCover.get(slug || "") || (product.id==="christmasinmotion" ? "/music/christmas-in-motion.png" : null) || productEdition.get(product.id)?.art || product.artworkUrl || (detail && slug ? sourceSong?.coverImageUrl : undefined) || artworkUrl || `/shop-art/${product.id}.webp`;
   // A 404 on the placeholder may occur before the source artwork query resolves.
   // Reset fallback state when the real artwork becomes available.
   useEffect(() => { setFailed(false); }, [resolvedArtwork]);
@@ -90,7 +91,7 @@ function ProductArtwork({ product, detail = false, artworkUrl }: { product: Cata
           alt={detail ? `${product.title} artwork` : ""}
           loading={detail ? "eager" : "lazy"}
           decoding="async"
-          className={`h-full w-full ${detail || product.kind === "Book" ? "object-contain p-1.5" : "object-cover"}`}
+          className={`h-full w-full ${detail || product.kind === "Book" || product.id==="christmasinmotion" || seasonalCover.has(slug || "") ? "object-contain p-1.5" : "object-cover"}`}
           onError={() => setFailed(true)}
         />
       ) : "spiritToneSlug" in product ? (
@@ -444,7 +445,7 @@ function ProductDetail({ id, views, sales, price, checking }: { checking: boolea
 const seasonalRecordings = new Set(["str8b10f8f5", "stra124aabe", "strfb6b9417", "str02fec75c"]);
 function shopTopic(item: CatalogProduct) {
   if (item.kind === "Book") return getBookTopic(item);
-  if (seasonalRecordings.has(item.id) || /christmas|navidad|nativity/i.test(item.title)) return "Christmas";
+  if (seasonalCover.has(item.spiritToneSlug || "") || seasonalRecordings.has(item.id) || /christmas|navidad|nativity/i.test(item.title)) return "Christmas";
   if (/instrumental/i.test(item.title)) return "Instrumentals";
   if (/reloaded|reloded|reloa?ded|remix|remaster/i.test(item.title)) return "Remixes & new versions";
   if (/shepherd|pastures|commandments|lazarus|moses|burning bush|abraham|joseph|walked on water|cloud by day|not by might|no weapon|the way, the truth/i.test(item.title)) return "Scripture songs";
@@ -547,6 +548,14 @@ function ShopCatalog() {
     ? families.sort((a, b) => (productEdition.get(a.item.id)?.family ?? a.item.title).localeCompare(productEdition.get(b.item.id)?.family ?? b.item.title))
     : orderReleases(families, g => familyKey(g.item.id), g => g.newest.postedAt,
         [...new Set(favorites?.products.map(familyKey))]);
+  if (params?.productId === "christmasinmotion") return (
+    <main className="mx-auto max-w-3xl space-y-4 px-3 py-6">
+      <Helmet><title>Christmas in Motion | 365 Ministry Shop</title></Helmet>
+      <Link href="/shop" className="text-primary underline">← Back to 365 Ministry Shop</Link>
+      <MusicAlbums only="christmas-in-motion" />
+      <p className="text-sm">Choose a song in the tracklist to hear a preview or explore individual editions.</p>
+    </main>
+  );
   if (params?.productId === "romans-series") return <RomansSeries prices={prices} />;
   if (params) return <ProductDetail checking={isFetching && !prices} id={params.productId} views={views} sales={sales} price={prices?.products[params.productId]} />;
 
@@ -691,7 +700,7 @@ function ShopCatalog() {
                   {edition && <p className="mb-2 text-xs">{edition.flags} {edition.languages.join(" + ")}</p>}
                   <div className="mt-auto flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
                     <div className="min-w-0 space-y-1">
-                      {seasonalCover.has(product.spiritToneSlug || "") ? <span className="block text-sm font-semibold">MP3 · MP4</span> : price
+                      {product.id==="christmasinmotion" ? <span className="text-sm font-semibold">7 songs · MP3 and MP4 albums</span> : seasonalCover.has(product.spiritToneSlug || "") ? <span className="block text-sm font-semibold">MP3 · MP4</span> : price
                         ? <span className="block text-sm font-bold tabular-nums text-orange-800 dark:text-orange-300">{formatShopPrice(price)}</span>
                         : /^\$\d+\.\d{2}$/.test(product.sourcePrice || "")
                           ? <span className="block text-xs text-muted-foreground">{isFetching && !prices ? tx("Checking prices…") : tx("Local price unavailable")}</span>
@@ -699,7 +708,7 @@ function ShopCatalog() {
                       {"spiritToneSlug" in product && !price?.ready &&
                         <span className="block text-xs font-semibold text-muted-foreground">{tx("45-sec preview · View recording options")}</span>}
                     </div>
-                    {!isAndroidReader() && !!prices && !product.spiritToneSlug && !!product.requiredFileCount && !price?.ready && <span className="text-xs font-semibold text-orange-800 dark:text-orange-300">{checkoutNotice(price)}</span>}
+                    {!isAndroidReader() && !!prices && product.id!=="christmasinmotion" && !product.spiritToneSlug && !!product.requiredFileCount && !price?.ready && <span className="text-xs font-semibold text-orange-800 dark:text-orange-300">{checkoutNotice(price)}</span>}
                     <ProductViews total={views?.[product.id]} />
                 {sales && <span className="ml-2 text-xs text-muted-foreground">{sales[product.id] ?? 0} paid sales</span>}
                   </div>

@@ -6,7 +6,7 @@ export const musicAlbumSchema = z.object({
   slug,
   title: z.string().trim().min(1).max(180),
   description: z.string().trim().min(1).max(3000),
-  cover: z.string().regex(/^\/objects\/uploads\/[a-f0-9-]{36}$/),
+  cover: z.union([z.literal("/music/christmas-in-motion.png"),z.string().regex(/^\/objects\/uploads\/[a-f0-9-]{36}$/)]),
   slugs: z.array(slug).min(7).max(50).refine(items => new Set(items).size === items.length, "Choose distinct songs."),
   mp3: prices,
   mp4: prices,

@@ -12,14 +12,15 @@ type Album = {
   editions: { format: "mp3" | "mp4"; productId: string }[];
 };
 
-export default function MusicAlbums() {
+export default function MusicAlbums({ only }: { only?: string } = {}) {
   const [selected, setSelected] = useState<string>();
   const { data: catalog } = useMusicCatalog();
   const { data } = useQuery<Album[]>({ queryKey: ["/api/music-albums"] });
-  if (!data?.length) return null;
+  const albums = data?.filter(a=>!only || a.slug===only);
+  if (!albums?.length) return null;
   return <section id="music-albums" className="space-y-4">
     <h2 className="font-serif text-2xl font-bold">Music Albums</h2>
-    {data.map(album => <article key={album.slug} className="rounded-xl border p-4 space-y-4">
+    {albums.map(album => <article key={album.slug} className="rounded-xl border p-4 space-y-4">
       <div className="flex flex-wrap gap-4">
         <img src={album.cover} alt={`${album.title} album cover`} className="h-36 w-36 rounded-lg object-cover" />
         <div className="min-w-48 flex-1">
@@ -27,7 +28,7 @@ export default function MusicAlbums() {
           <p>{album.description}</p><p>{album.tracks.length} tracks</p>
         </div>
       </div>
-      <details>
+      <details open={!!only}>
         <summary className="cursor-pointer font-semibold">Tracklist</summary>
         <ol className="list-decimal pl-6">{album.tracks.map(track => <li key={track.slug}>
           <Link className="underline" href={`/music/${track.slug}`}>{track.title}</Link>
