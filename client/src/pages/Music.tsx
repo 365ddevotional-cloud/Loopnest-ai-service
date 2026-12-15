@@ -1,3 +1,4 @@
+import {useDailySongs} from "@/components/SongOfTheWeek";
 import MusicAlbums from "@/components/MusicAlbums";
 import { ChristmasInstrumentalLink } from "@/components/ChristmasInstrumentalLink";
 import { musicEdition, recordingGroups } from "@shared/song-editions";
@@ -264,7 +265,7 @@ export default function Music() {
   const androidReader = isAndroidReader();
   const { data: catalog } = useMusicCatalog();
   const canBuyAudio = (song: Song) => isPaidMusicSlug(song.slug) && (song.audioUrl?.startsWith("/objects/uploads/") || ("fiveSongEligible" in song && song.fiveSongEligible === true));
-  const canBuyVideo = (song: Song) => isPaidMusicSlug(song.slug) && !!song.videoUrl && song.videoDownloadStatus !== "disabled";
+  const canBuyVideo = (song: Song) => isPaidMusicSlug(song.slug) && (!!song.videoUrl || ("paidVideo" in song && !!song.paidVideo)) && song.videoDownloadStatus !== "disabled";
   const pricesFor = (song: Song) => {
     if (androidReader || !catalog || formatFilter === "all") return undefined;
     const mp3 = catalog.products.find(p => p.id === song.slug) ?? catalog.singleSongOffer;
@@ -276,14 +277,8 @@ export default function Music() {
   };
   const [showFilters, setShowFilters] = useState(false);
 
-  const today = new Date().toISOString().split("T")[0];
-  const featured = songs.find(
-    (s) =>
-      s.featuredWeekStart &&
-      s.featuredWeekEnd &&
-      s.featuredWeekStart <= today &&
-      s.featuredWeekEnd >= today,
-  );
+  const {data:daily=[]}=useDailySongs();
+  const featured=daily[0];
 
   // Build unique filter options from songs
   const languages = useMemo(() => {
@@ -407,10 +402,12 @@ export default function Music() {
         <div id="weekly-song" className="space-y-2">
           <h2 className="font-serif text-lg font-semibold text-foreground flex items-center gap-2">
             <span className="w-2 h-2 rounded-full bg-amber-500 inline-block animate-pulse" />
-            Song of the Week
+            {daily.length===2?"Songs of the Week":"Song of the Week"}
           </h2>
-          <SongCard song={featured} isFeatured isActive={currentSong?.id === featured.id} isPlaying={isPlaying} onPlay={handleSongClick} />
-          <RecordingLanguages editions={activeEditions.filter(e => e.family === musicEdition.get(featured.slug)?.family)} />
+          {daily.map(item=><div key={item.id}>
+            <SongCard song={item} isFeatured isActive={currentSong?.id === item.id} isPlaying={isPlaying} onPlay={handleSongClick} />
+            <RecordingLanguages editions={activeEditions.filter(e => e.family === musicEdition.get(item.slug)?.family)} />
+          </div>)}
         </div>
       )}
 
@@ -649,7 +646,7 @@ export default function Music() {
               <SongCard
                 key={song.id}
                 song={song}
-                isFeatured={song.id === featured?.id}
+                isFeatured={daily.some(s=>s.id===song.id)}
                 isActive={currentSong?.id === song.id}
                 isPlaying={isPlaying}
                 onPlay={handleSongClick}

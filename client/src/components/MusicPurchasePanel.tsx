@@ -1,3 +1,4 @@
+import { protectedSongs } from "@shared/featured-calendar";
 import { isAndroidReader } from "@/lib/android-reader";
 import { formatMusicPrice } from "../../../shared/music-regions";
 import { auth } from "@/lib/firebase";
@@ -109,7 +110,8 @@ export default function MusicPurchasePanel({ productId, songTitle }: { productId
       if (!response.ok) throw new Error("Download access could not be checked."); return response.json();
     },
   });
-  const freeAccess = access?.lifetimeFreeDownloads === true;
+  const slugs = catalog?.products.find(p=>p.id===productId)?.slugs ?? getMusicProduct(productId)?.slugs;
+  const freeAccess = access?.lifetimeFreeDownloads === true && !!slugs && !slugs.some(slug=>protectedSongs.has(slug));
   const album = productId.startsWith("album:");
   const five = productId.startsWith("five:");
   const video = productId.startsWith("video:");

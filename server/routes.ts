@@ -1,3 +1,5 @@
+import { dailySongs, protectedSongs, seasonalCover } from "../shared/featured-calendar";
+import { registerWeeklyPlayback } from "./weekly-playback";
 import { canViewOwnerFeatureUsage } from "../shared/feature-usage";
 import { startNaturalDevotionalNarration } from "./natural-devotional-narration";
 import measuredSongDurations from "./song-durations.json";
@@ -173,6 +175,11 @@ function withSongArtwork<T extends { id?: number; audioUrl?: string | null; vide
   const durationSeconds = measured?.path === (song.videoUrl || song.audioUrl) ? measured?.seconds : undefined;
   const edition = musicEdition.get(song.slug);
   if (edition) song = { ...song, title: recordingTitle(edition, song.title), coverImageUrl: edition.art ?? song.coverImageUrl };
+  if (protectedSongs.has(song.slug)) {
+    return {...song,durationSeconds,coverImageUrl:seasonalCover.get(song.slug) ?? song.coverImageUrl, audioUrl:song.audioUrl ? `/api/songs/${song.id}/audio` : null,
+      videoUrl:null, paidVideo:!!song.videoUrl, downloadStatus:"paid",
+      fiveSongEligible: /^\/objects\/uploads\/[a-f0-9-]{36}$/.test(song.audioUrl || "") };
+  }
   if (christmasPreview(song.slug) && song.audioUrl) {
     return { ...song, durationSeconds, audioUrl: `/api/songs/${song.id}/audio`, fiveSongEligible: /^\/objects\/uploads\/[a-f0-9-]{36}$/.test(song.audioUrl) };
   }
@@ -1279,7 +1286,20 @@ export async function registerRoutes(
   });
 
   // Object Storage Routes
+  // Never turn a known weekly master path into a public storage redirect.
+  app.get("/objects/:objectPath(*)", async (req,res,next)=>{
+    try {
+      const key = req.params.objectPath;
+      if (!key.startsWith("uploads/")) return next();
+      if (!/^uploads\/[a-f0-9-]{36}$/.test(key)) return res.status(404).end();
+      const {rows} = await conversationPool.query("SELECT slug FROM songs WHERE audio_url=$1 OR video_url=$1", ["/objects/"+key]);
+      const match = rows.some(s=>protectedSongs.has(s.slug));
+      if(match) return res.status(402).end();
+      next();
+    } catch {res.status(503).end();}
+  });
   registerObjectStorageRoutes(app);
+  registerWeeklyPlayback(app,storage,path=>getMusicDownloadUrl(path,"Weekly playback","mp3",120,true));
 
   // Prayer Attachment Routes (accessible to admin and users who own the request)
   app.get("/api/prayer-requests/:id/attachments", async (req, res) => {
@@ -1588,9 +1608,12 @@ export async function registerRoutes(
   // Public: get currently featured song
   app.get("/api/songs/featured", async (req, res) => {
     try {
-      const song = await storage.getFeaturedSong();
+      res.set("Cache-Control","private, no-store");
+      const picks = dailySongs(await storage.getPublicSongs());
+      if(req.query.list==="1") return res.json(picks.map(s=>({...withSongArtwork(s),weeklyStream:true})));
+      const song = picks[0] ?? await storage.getFeaturedSong();
       if (!song) return res.status(404).json({ message: "No featured song found" });
-      res.json(withSongArtwork(song));
+      res.json({...withSongArtwork(song),weeklyStream:picks.length>0});
     } catch (err) {
       console.error("Error fetching featured song:", err);
       res.status(500).json({ message: "Could not fetch featured song" });
@@ -1601,7 +1624,8 @@ export async function registerRoutes(
   app.get("/api/songs/library", async (req, res) => {
     try {
       const allSongs = await storage.getPublicSongs();
-      res.json(allSongs.map(withSongArtwork));
+      const current = new Set(dailySongs(allSongs).map(s=>s.id));
+      res.json(allSongs.map(s=>({...withSongArtwork(s),weeklyStream:current.has(s.id)})));
     } catch (err) {
       console.error("Error fetching public songs:", err);
       res.status(500).json({ message: "Could not fetch songs" });
@@ -1613,7 +1637,8 @@ export async function registerRoutes(
     try {
       const song = await storage.getSongBySlug(req.params.slug);
       if (!song || !song.isActive) return res.status(404).json({ message: "Song not found" });
-      res.json(withSongArtwork(song));
+      res.json({...withSongArtwork(song),weeklyStream:protectedSongs.has(song.slug) &&
+        dailySongs(await storage.getPublicSongs()).some(s=>s.id===song.id)});
     } catch (err) {
       res.status(500).json({ message: "Could not fetch song" });
     }
@@ -2854,7 +2879,7 @@ export async function registerRoutes(
     try {
       const uid = (req as any).uid as string;
       const songs = await storage.getUserSavedSongs(uid);
-      res.json(songs);
+      res.json(songs.map(row=>({...row,song:withSongArtwork(row.song)})));
     } catch (err) {
       console.error("Get saved songs:", err);
       res.status(500).json({ message: "Could not fetch saved songs" });
@@ -2893,7 +2918,7 @@ export async function registerRoutes(
     try {
       const uid = (req as any).uid as string;
       const songs = await storage.getUserFavoriteSongs(uid);
-      res.json(songs);
+      res.json(songs.map(row=>({...row,song:withSongArtwork(row.song)})));
     } catch (err) {
       console.error("Get favorites:", err);
       res.status(500).json({ message: "Could not fetch favorites" });
@@ -2944,7 +2969,7 @@ export async function registerRoutes(
     try {
       const uid = (req as any).uid as string;
       const history = await storage.getUserDownloadHistory(uid);
-      res.json(history);
+      res.json(history.map(row=>({...row,song:row.song ? withSongArtwork(row.song) : null})));
     } catch (err) {
       res.status(500).json({ message: "Could not fetch download history" });
     }
@@ -2968,7 +2993,7 @@ export async function registerRoutes(
     try {
       const uid = (req as any).uid as string;
       const history = await storage.getUserPlaybackHistory(uid);
-      res.json(history);
+      res.json(history.map(row=>({...row,song:row.song ? withSongArtwork(row.song) : null})));
     } catch {
       res.status(500).json({ message: "Failed to get playback history" });
     }

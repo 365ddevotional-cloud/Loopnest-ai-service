@@ -304,7 +304,23 @@ const songControlColors = {
 const controlInteraction = "font-semibold transition hover:brightness-110 active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 const songActionClass = `flex min-w-0 flex-col items-center gap-1 break-words rounded-lg border border-black/10 px-1 py-2 text-sm ${controlInteraction}`;
 
+export function useDailySongs() {
+  return useQuery<Song[]>({queryKey:["/api/songs/featured","list"], staleTime:30000,
+    refetchInterval:60000,refetchOnWindowFocus:true,retry:1,
+    queryFn:async()=>{
+      const r=await fetch("/api/songs/featured?list=1",{cache:"no-store"});
+      if(!r.ok) throw Error("Song selection unavailable");
+      const data=await r.json();
+      return Array.isArray(data)?data:[data];
+    }
+  });
+}
+
 export function SongOfTheWeek() {
+  const {data}=useDailySongs();
+  return <>{data?.map((song,index)=><DailySong key={song.id} song={song} index={index}/>)}</>;
+}
+function DailySong({song,index}:{song:Song,index:number}) {
   const { className: christmasBackground } = useChristmasBackground();
   const christmas = Boolean(christmasBackground);
   const colors = songControlColors[christmas ? "christmas" : "regular"];
@@ -313,12 +329,6 @@ export function SongOfTheWeek() {
     color: christmas && control === "testimony" ? "#332307" : "#FFFFFF",
   });
   const { toast } = useToast();
-  const { data: song, isLoading } = useQuery<Song>({
-    queryKey: ["/api/songs/featured"],
-    staleTime: 10 * 60 * 1000,
-    retry: 1,
-  });
-
   const family = song && musicEdition.get(song.slug)?.family;
   const { data: library } = useQuery<Song[]>({ queryKey: ["/api/songs/library"], enabled: !!family });
   const editions = family ? (library ?? []).flatMap(s => {
@@ -394,7 +404,7 @@ export function SongOfTheWeek() {
     }
   };
 
-  if (isLoading) return null;
+
   if (!song) return null;
 
   const hasCover = !!song.coverImageUrl;
@@ -403,7 +413,7 @@ export function SongOfTheWeek() {
     <>
       <div
         ref={playerSection}
-        id="song-of-the-week-full"
+        id={index ? "song-of-the-week-second" : "song-of-the-week-full"}
         className="rounded-2xl overflow-hidden shadow-xl border border-border/30"
         data-testid="section-song-of-the-week"
       >
@@ -673,19 +683,15 @@ export function SongOfTheWeek() {
 // ── Mini Preview Card (placed above the devotional) ───────────────────────────
 
 export function SongMiniCard({ compact = false }: { compact?: boolean } = {}) {
-  const { data: song } = useQuery<Song>({
-    queryKey: ["/api/songs/featured"],
-    staleTime: 10 * 60 * 1000,
-    retry: 1,
-  });
-
+  const {data}=useDailySongs();
+  const song=data?.[0];
   const { isPlaying: miniIsPlaying, togglePlay } = useAudioPlayer(song);
 
   const handlePlayPause = () => {
     trackFeatureUsage("weekly_song_open");
     // Start inside the tap so iPhone keeps user activation. Navigation and
     // scrolling must not delay or synthesize the audio-start gesture.
-    togglePlay();
+    if(data?.length!==2) togglePlay();
     document.getElementById("song-of-the-week-full")?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
@@ -696,7 +702,7 @@ export function SongMiniCard({ compact = false }: { compact?: boolean } = {}) {
         <img src={song.coverImageUrl} alt="" width={240} height={240}
           className="mx-auto aspect-square w-full max-w-60 rounded object-contain" />
       ) : <Music2 className="mx-auto size-6 shrink-0 text-primary" aria-hidden="true" />}
-      <span>Song of the Week</span>
+      <span>{data?.length===2?"2 Songs Today":"Song of the Week"}</span>
     </>;
     return song ? (
       <button type="button" className={tileClass} onClick={handlePlayPause} aria-pressed={miniIsPlaying}

@@ -41,8 +41,7 @@ function isMusicThumbnail(url, request) {
 function isMusicApiPath(url) {
   return (
     url.pathname === '/api/songs/library' ||
-    url.pathname === '/api/songs/collections' ||
-    url.pathname === '/api/songs/featured'
+    url.pathname === '/api/songs/collections'
   );
 }
 
@@ -97,7 +96,8 @@ self.addEventListener('fetch', (event) => {
 
   // Stream media directly. Never buffer/cache audio, video or partial Range
   // responses as thumbnails; native media owns seeking and byte ranges.
-  if (event.request.headers.has('range') ||
+  if (url.pathname === '/api/songs/featured' || /^\/api\/songs\/\d+\/listen\//.test(url.pathname) ||
+      event.request.headers.has('range') ||
       event.request.destination === 'audio' || event.request.destination === 'video' ||
       /^\/api\/songs\/[^/]+\/(audio|video)$/.test(url.pathname) ||
       (url.pathname.startsWith('/objects/') && event.request.destination !== 'image')) return;

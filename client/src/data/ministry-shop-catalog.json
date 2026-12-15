@@ -1350,5 +1350,49 @@
     "spiritToneSlug": "the-joy-of-the-lord-is-my-strength",
     "spiritToneSongId": 62,
     "postedAt": "2026-11-13T04:58:10-06:00"
+  },
+  {
+    "id": "st154",
+    "title": "Come and See What Love Has Done",
+    "kind": "Music",
+    "sourcePrice": "$0.50",
+    "requiredFileCount": 1,
+    "packageFormat": "zip",
+    "spiritToneSlug": "come-and-see-what-love-has-done",
+    "spiritToneSongId": 154,
+    "postedAt": "2026-12-15T07:00:00-06:00"
+  },
+  {
+    "id": "st152",
+    "title": "Manger Light, Midnight Groove",
+    "kind": "Music",
+    "sourcePrice": "$0.50",
+    "requiredFileCount": 1,
+    "packageFormat": "zip",
+    "spiritToneSlug": "manger-light-midnight-groove",
+    "spiritToneSongId": 152,
+    "postedAt": "2026-12-15T07:00:00-06:00"
+  },
+  {
+    "id": "st150",
+    "title": "The Shepherds Couldn’t Keep Still",
+    "kind": "Music",
+    "sourcePrice": "$0.50",
+    "requiredFileCount": 1,
+    "packageFormat": "zip",
+    "spiritToneSlug": "the-shepherds-couldnt-keep-still",
+    "spiritToneSongId": 150,
+    "postedAt": "2026-12-15T07:00:00-06:00"
+  },
+  {
+    "id": "st149",
+    "title": "Leave a Light in the Window",
+    "kind": "Music",
+    "sourcePrice": "$0.50",
+    "requiredFileCount": 1,
+    "packageFormat": "zip",
+    "spiritToneSlug": "leave-a-light-in-the-window",
+    "spiritToneSongId": 149,
+    "postedAt": "2026-12-15T07:00:00-06:00"
   }
 ]

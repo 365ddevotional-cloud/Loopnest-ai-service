@@ -7,6 +7,7 @@ import { createHash, randomUUID } from "crypto";
 import { getMusicProduct, musicProducts, heavenBundleId, fiveSongCollectionPriceCents } from "../shared/music-products";
 import { albumProductId, musicAlbumSchema, parseAlbumProductId, type AlbumFormat, type StoredMusicAlbum } from "../shared/music-albums";
 import type { musicAlbumStorage } from "./music-album-storage";
+import { protectedSongs } from "../shared/featured-calendar";
 import { getDownloadAccess } from "./download-access";
 
 export type MusicOrder = {
@@ -271,7 +272,10 @@ export function registerMusicCommerceRoutes(app: Express, services: MusicCommerc
           return res.status(409).json({ message: "This MP4 file is temporarily unavailable." });
         }
       }
-      if (getDownloadAccess(claims).lifetimeFreeDownloads) {
+      const paidFeature = product.slugs.some(slug=>protectedSongs.has(slug));
+      if(paidFeature && isAndroidReaderRequest(req)) return res.sendStatus(403);
+      if(paidFeature && req.body.downloadPolicyAccepted!==true) return res.status(400).json({message:"Please confirm the download policy before paying."});
+      if (!paidFeature && getDownloadAccess(claims).lifetimeFreeDownloads) {
         if (edition) {
           const downloads = await Promise.all(edition.files.map(file => services.signDownload(file.path!, file.title, edition.format)
             .then(url => ({ title: file.title, url }))));

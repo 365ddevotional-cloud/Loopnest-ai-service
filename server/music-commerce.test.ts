@@ -477,3 +477,17 @@ test("checkout never opens a payment session for an unavailable MP4 file", async
   assert.equal((await f.checkout("video:track")).status, 409);
   assert.equal(f.created.length, 0);
 });
+
+test("weekly purchases never issue a free link, including a five-pack and a privileged account", async()=>{
+  for(const product of ["single:leave-a-light-in-the-window","video:leave-a-light-in-the-window","five:a,b,c,d,leave-a-light-in-the-window"]){
+    const f=fixture({getSong:async(slug:string)=>({slug,title:slug,isActive:true,audioUrl:archive,videoUrl:archive,videoDownloadStatus:"paid"})});
+    const checkout=await f.checkout(product,"owner");
+    assert.equal(checkout.status,200);
+    assert.equal(f.created.length,1);
+    assert.equal(f.signed.length,0);
+    assert.equal((await f.post("download",{sessionId:"cs_test_1"},"owner")).status,403);
+    assert.equal(f.signed.length,0);
+    f.pay();
+    assert.equal((await f.post("download",{sessionId:"cs_test_1"},"owner")).status,200);
+  }
+});

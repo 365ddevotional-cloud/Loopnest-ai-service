@@ -1,3 +1,4 @@
+import Hls from "hls.js";
 import { queryClient } from "@/lib/queryClient";
 import { trackFeatureUsage } from "@/lib/feature-usage";
 import { createContext, useContext, useState, useEffect, useRef, useCallback, useMemo, type ReactNode } from "react";
@@ -133,6 +134,7 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
 
   // A ref initializer is evaluated on EVERY render. Construct exactly once,
   // and keep native media playback independent of Web Audio/route lifecycles.
+  const hls = useRef<Hls|null>(null);
   const audioRef = useRef<HTMLAudioElement>(null!);
   if (!audioRef.current) {
     audioRef.current = new Audio();
@@ -369,7 +371,7 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
             playTrackRef.current.accumulated = track.accumulated + delta;
             if (playTrackRef.current.accumulated >= 10 && !playCountedRef.current.has(song.id)) {
               playCountedRef.current.add(song.id);
-              if (queryClient.getQueryData<{ id: number }>(["/api/songs/featured"])?.id === song.id) {
+              if (queryClient.getQueryData<Song[]>(["/api/songs/featured","list"])?.some(s=>s.id===song.id)) {
                 trackFeatureUsage("weekly_song_play");
               }
               fetch(`/api/songs/${song.id}/events`, {
@@ -464,6 +466,7 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
       if (pendingReadyRef.current) audio.removeEventListener("loadedmetadata", pendingReadyRef.current);
       if (dbSyncRef.current) clearTimeout(dbSyncRef.current);
       audio.pause();
+      hls.current?.destroy(); hls.current=null;
     };
   }, []);
 
@@ -548,7 +551,24 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
       ? saved.lastPosition : 0;
 
     audio.pause();
-    audio.src = `/api/songs/${song.id}/audio`;
+    hls.current?.destroy();
+    hls.current=null;
+    const weekly = queryClient.getQueryData<Song[]>(["/api/songs/featured","list"]);
+    const full = weekly ? weekly.some(s=>s.id===song.id) : "weeklyStream" in song && song.weeklyStream;
+    const stream = `/api/songs/${song.id}/listen/index.m3u8`;
+    if(full && audio.canPlayType?.("application/vnd.apple.mpegurl")) audio.src=stream;
+    else if(full && Hls.isSupported()) {
+      const instance = new Hls({maxBufferLength:24,manifestLoadingTimeOut:65000});
+      hls.current=instance;
+      instance.loadSource(stream);
+      instance.attachMedia(audio);
+      instance.on(Hls.Events.ERROR,(_,e)=>{
+        if(e.fatal && hls.current===instance){
+          instance.destroy(); hls.current=null;
+          setPlaybackError("The stream is unavailable. Please try again.");
+        }
+      });
+    } else audio.src = `/api/songs/${song.id}/audio`;
     audio.playbackRate = settingsRef.current.defaultSpeed;
     setPlaybackError(null);
     setCurrentSong(song);
@@ -639,6 +659,7 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
     if (pendingReadyRef.current) audio.removeEventListener("loadedmetadata", pendingReadyRef.current);
     pendingReadyRef.current = null;
     audio.pause();
+    hls.current?.destroy(); hls.current=null;
     audio.removeAttribute("src");
     audio.load();
     setPlaybackError(null);

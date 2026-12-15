@@ -1,3 +1,5 @@
+import MusicPurchasePanel from "@/components/MusicPurchasePanel";
+import { seasonalCover, protectedSongs } from "@shared/featured-calendar";
 import { shopCurrencies } from "@shared/shop-countries";
 import { getBookTopic, WEEKLY_BOOKS_PATH } from "@/lib/shop-books";
 import { useWeeklyBooks } from "@/hooks/useWeeklyBooks";
@@ -329,6 +331,7 @@ function ProductDetail({ id, views, sales, price, checking }: { checking: boolea
   });
   const description = product?.description ? product.description.split(/\n\n+/) : descriptions?.[id];
   const isSpiritTonePreview = !!product && "spiritToneSlug" in product && typeof product.spiritToneSlug === "string";
+  const separateFormats = !!product?.spiritToneSlug && seasonalCover.has(product.spiritToneSlug);
   const completePackageReady = isSpiritTonePreview && price?.ready === true;
 
   useEffect(() => {
@@ -390,26 +393,30 @@ function ProductDetail({ id, views, sales, price, checking }: { checking: boolea
                 <BookPageCount product={product} />
                 <ProductViews total={views?.[product.id]} />
                 {sales && <span className="ml-2 text-xs text-muted-foreground">{sales[product.id] ?? 0} paid sales</span>}
-                {price && <p className="mt-2 text-xl font-bold text-orange-800 dark:text-orange-300">{formatShopPrice(price)}</p>}
-                {!price && product.sourcePrice && /^\$\d+\.\d{2}$/.test(product.sourcePrice) && (
+                {!separateFormats && price && <p className="mt-2 text-xl font-bold text-orange-800 dark:text-orange-300">{formatShopPrice(price)}</p>}
+                {!separateFormats && !price && product.sourcePrice && /^\$\d+\.\d{2}$/.test(product.sourcePrice) && (
                   <p className="mt-2 text-sm font-semibold text-orange-800 dark:text-orange-300">{checking ? tx("Checking prices…") : tx("Local price unavailable")}
                   </p>
                 )}
-                {isSpiritTonePreview && !completePackageReady && <p className="mt-2 text-sm font-semibold text-orange-700 dark:text-orange-300">{tx("Catalog preview · Complete purchase package being prepared")}</p>}
+                {!separateFormats && isSpiritTonePreview && !completePackageReady && <p className="mt-2 text-sm font-semibold text-orange-700 dark:text-orange-300">{tx("Catalog preview · Complete purchase package being prepared")}</p>}
                 <ProductPreview key={`preview-${product.id}`} product={product} />
                 {pairedRecording && (
                   <Link href={shopProductPath(pairedRecording.id, price?.country)} className="mt-3 block text-primary underline">
                     {pairedRecording.title}
                   </Link>
                 )}
-                {product.kind !== "Membership" && <OwnerLibraryFiles key={`owner-files-${product.id}`} productId={product.id} />}
-                {isSpiritTonePreview && !completePackageReady && product.spiritToneSlug && !isAndroidReader() && (
+                {separateFormats && !isAndroidReader() && <>
+                  <MusicPurchasePanel productId={`single:${product.spiritToneSlug}`} songTitle={product.title} />
+                  <MusicPurchasePanel productId={`video:${product.spiritToneSlug}`} songTitle={product.title} />
+                </>}
+                {product.kind !== "Membership" && !protectedSongs.has(product.spiritToneSlug || "") && <OwnerLibraryFiles key={`owner-files-${product.id}`} productId={product.id} />}
+                {!separateFormats && isSpiritTonePreview && !completePackageReady && product.spiritToneSlug && !isAndroidReader() && (
                   <Link href={`/music/${encodeURIComponent(product.spiritToneSlug)}`} className="mt-3 inline-flex min-h-11 items-center rounded-lg bg-teal-800 px-4 text-sm font-semibold text-white hover:bg-teal-900">
                     {tx("View MP3 purchase options")}
                   </Link>
                 )}
                 {product.id === "sOkZu" && <><GoldSandboxCheckout /><GoldMemberDownloads /></>}
-                {!checking && product.kind !== "Membership" && (!isSpiritTonePreview || completePackageReady) && (
+                {!separateFormats && !checking && product.kind !== "Membership" && (!isSpiritTonePreview || completePackageReady) && (
                   isAndroidReader() || product.sourcePrice
                     ? <ShopCheckout key={`checkout-${product.id}`} productId={product.id} price={price} />
                     : <p className="mt-3 text-sm font-semibold text-orange-800 dark:text-orange-300">{tx("Coming soon. Pricing and downloads are being prepared.")}</p>
@@ -684,7 +691,7 @@ function ShopCatalog() {
                   {edition && <p className="mb-2 text-xs">{edition.flags} {edition.languages.join(" + ")}</p>}
                   <div className="mt-auto flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
                     <div className="min-w-0 space-y-1">
-                      {price
+                      {seasonalCover.has(product.spiritToneSlug || "") ? <span className="block text-sm font-semibold">MP3 · MP4</span> : price
                         ? <span className="block text-sm font-bold tabular-nums text-orange-800 dark:text-orange-300">{formatShopPrice(price)}</span>
                         : /^\$\d+\.\d{2}$/.test(product.sourcePrice || "")
                           ? <span className="block text-xs text-muted-foreground">{isFetching && !prices ? tx("Checking prices…") : tx("Local price unavailable")}</span>

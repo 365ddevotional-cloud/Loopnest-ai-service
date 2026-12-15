@@ -79,8 +79,8 @@ export default function MusicAlbumAdmin({ songs }: { songs: Song[] }) {
         <Button variant="ghost" size="sm" disabled={index === album.slugs.length-1} onClick={() => move(index,1)}>Down</Button>
         <Button variant="ghost" size="sm" onClick={() => setAlbum({...album,slugs:album.slugs.filter(s => s !== slug)})}>Remove</Button>
       </li>)}</ol>
-      <p>{album.slugs.length} tracks. Add at least 12. Enter regional prices in minor currency units, one per line. For example, US=550.</p>
-      <Button variant="outline" onClick={() => { const units = Math.max(9, Math.round(album.slugs.length * 0.75)); setAudio(`US=${units*50}`); setVideo(`US=${units*125}`); }}>Use suggested U.S. prices</Button>
+      <p>{album.slugs.length} tracks. Add at least 7. Enter regional prices in minor currency units, one per line. For example, US=550.</p>
+      <Button variant="outline" onClick={() => { const units = Math.max(6, Math.round(album.slugs.length * 0.75)); setAudio(`US=${units*50}`); setVideo(`US=${units*125}`); }}>Use suggested U.S. prices</Button>
       <label className="block">MP3 prices<textarea className="block w-full rounded border bg-background p-2" value={audio} onChange={e => setAudio(e.target.value)} /></label>
       <label className="block">MP4 prices<textarea className="block w-full rounded border bg-background p-2" value={video} onChange={e => setVideo(e.target.value)} /></label>
       <details><summary>Preview album</summary><p className="font-semibold">{album.title}</p><p>{album.description}</p><p>{album.slugs.length} tracks</p></details>

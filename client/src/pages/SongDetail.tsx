@@ -547,7 +547,7 @@ export default function SongDetail() {
           <MusicPurchasePanel productId={heavenTrackSlugs.includes(song.slug) ? song.slug : `single:${song.slug}`} songTitle={song.title} />
         </div>
       )}
-      {paidRelease && song.videoUrl && song.videoDownloadStatus !== "disabled" && (
+      {paidRelease && (song.videoUrl || ("paidVideo" in song && !!song.paidVideo)) && song.videoDownloadStatus !== "disabled" && (
         <MusicPurchasePanel productId={`video:${song.slug}`} songTitle={song.title} />
       )}
 

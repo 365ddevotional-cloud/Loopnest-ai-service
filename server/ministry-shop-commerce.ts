@@ -1,3 +1,4 @@
+import { protectedSongs } from "../shared/featured-calendar";
 import { shopCurrencies } from "../shared/shop-countries";
 import { estimateShopPrice, shopRate } from "./shop-estimates";
 import { getDownloadAccess } from "./download-access";
@@ -181,6 +182,7 @@ export function registerMinistryShopCommerce(app: Express, verifyToken: VerifyTo
       if (!id.success) issue(400,"Choose a book or song.");
       const item = await getShopProduct(id.data);
       if (!item || !["Book","Music"].includes(item.kind)) issue(404,"Item unavailable.");
+      if (item.spiritToneSlug && protectedSongs.has(item.spiritToneSlug)) issue(402,"Purchase this featured recording to download it.");
       const files: {name:string; url:string; type:string}[] = [];
       const {rows} = await db.execute<Asset>(sql`SELECT object_key,file_name,content_type,size_bytes FROM ministry_shop_assets WHERE product_id=${item.id} ORDER BY object_key`);
       if (r2 && bucket && rows.length && await canSell(item.id,rows,item)) {

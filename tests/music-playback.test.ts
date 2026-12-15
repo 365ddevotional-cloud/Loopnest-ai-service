@@ -112,6 +112,7 @@ test('route pages remain mounted during playback updates and still navigate', as
   const code=`import React, {memo,Suspense,useEffect} from 'react';
     import {Route,Switch,Router as WRouter} from 'wouter';
     import {memoryLocation} from 'wouter/memory-location';
+    import {BIBLE_CARD_EDITOR_PATH} from '../client/src/share/cardCampaign';
     export const mounts={};
     ${[...names].map(n=>`function ${n}(){useEffect(()=>{mounts['${n}']=(mounts['${n}']||0)+1},[]);return null;}`).join('\n')}
     ${router}

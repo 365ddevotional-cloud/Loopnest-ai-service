@@ -1,3 +1,4 @@
+import { seasonalCover } from "../shared/featured-calendar";
 import { getShopSalesCounts } from "./ministry-shop-sales-counts";
 import { createHmac } from "node:crypto";
 import type { Express } from "express";
@@ -17,10 +18,10 @@ export function registerMinistryShopRoutes(app: Express, verifyToken: VerifyToke
     res.set("Cache-Control", "public, max-age=180, stale-while-revalidate=300");
     try {
       const { rows } = await db.execute<{
-        id: number; cover_image_url: string | null; language: string | null;
+        id: number; slug: string; cover_image_url: string | null; language: string | null;
         genre: string | null; song_type: string | null;
       }>(sql`
-        SELECT id, cover_image_url, language, genre, song_type
+        SELECT id, slug, cover_image_url, language, genre, song_type
         FROM songs WHERE is_active = true
       `);
       const catalog = await getShopCatalog();
@@ -40,7 +41,7 @@ export function registerMinistryShopRoutes(app: Express, verifyToken: VerifyToke
         // This specific original image already exists in the app. Do not
         // assign this cover to the other version of God Got Me (song #2).
         const source = row.id === 24 && !row.cover_image_url
-          ? "/music/god-got-me.jpg" : row.cover_image_url?.trim();
+          ? "/music/god-got-me.jpg" : seasonalCover.get(row.slug) ?? row.cover_image_url?.trim();
         if (source && ((source.startsWith("/") && !source.startsWith("//")) || /^https:\/\//i.test(source))) {
           artwork[key] = source;
         }
