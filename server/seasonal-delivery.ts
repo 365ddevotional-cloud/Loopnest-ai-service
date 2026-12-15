@@ -26,8 +26,8 @@ export function seasonalDelivery(app:Express) {
     if(!file || !Buffer.isBuffer(req.body) || req.body.length!==file.bytes ||
         createHash("sha256").update(req.body).digest("hex")!==file.sha)return res.sendStatus(422);
     const env=process.env;
-    const accessKeyId=env.SHOP_IMPORT_R2_ACCESS_KEY_ID ?? env.SHOP_R2_ACCESS_KEY_ID;
-    const secretAccessKey=env.SHOP_IMPORT_R2_SECRET_ACCESS_KEY ?? env.SHOP_R2_SECRET_ACCESS_KEY;
+    const accessKeyId=env.SHOP_R2_ACCESS_KEY_ID ?? env.SHOP_IMPORT_R2_ACCESS_KEY_ID;
+    const secretAccessKey=env.SHOP_R2_SECRET_ACCESS_KEY ?? env.SHOP_IMPORT_R2_SECRET_ACCESS_KEY;
     const Bucket=env.SHOP_R2_PRIVATE_BUCKET;
     if(!Bucket || Bucket===env.R2_BUCKET_NAME || !accessKeyId || !secretAccessKey || !env.R2_ACCOUNT_ID)
       return res.sendStatus(503);
