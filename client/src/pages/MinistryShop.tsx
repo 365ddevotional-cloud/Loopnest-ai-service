@@ -505,15 +505,16 @@ function ListeningRows(){
 function WeeklyBook({book,price}:{book:CatalogProduct;price?:NonNullable<ReturnType<typeof useShopPrices>["data"]>["products"][string]}){
   const [open,setOpen]=useState(false);
   const sample=book.previewText?.trim()||bookPreviews[book.id]?.excerpt;
+  const excerpt=sample||book.description?.trim();
   const image=book.artworkUrl||("image" in book && typeof book.image==="string"?book.image:"/shop-art/"+book.id+".webp");
   const href=shopProductPath(book.id,price?.country);
   return <div className="space-y-2">
     <Link href={href} className="block"><FeatureArt label={tx("Book of the Week")} image={image} book title={book.title} credit={book.author||undefined} price={!isAndroidReader()&&price?.ready?formatShopPrice(price):undefined}/></Link>
     <div className="flex gap-2">
-      {sample && <Button className="min-h-11 flex-1 gap-2 bg-teal-800 text-white hover:bg-teal-900" aria-expanded={open} onClick={()=>setOpen(!open)}><BookOpen size={17}/>{tx(open?"Close sample":"Read sample")}</Button>}
+      {excerpt && <Button className="min-h-11 flex-1 gap-2 bg-teal-800 text-white hover:bg-teal-900" aria-expanded={open} onClick={()=>setOpen(!open)}><BookOpen size={17}/>{tx(open?"Close":sample?"Read sample":"About this book")}</Button>}
       <Button variant="outline" className="min-h-11 flex-1" asChild><Link href={href}>{tx("View book")}</Link></Button>
     </div>
-    {open && <div className="max-h-60 overflow-y-auto whitespace-pre-wrap rounded-xl border bg-card p-4 leading-7">{sample}</div>}
+    {open && <div className="max-h-60 overflow-y-auto whitespace-pre-wrap rounded-xl border bg-card p-4 leading-7">{excerpt}</div>}
   </div>;
 }
 
@@ -659,7 +660,7 @@ function ShopCatalog() {
           <Music2 aria-hidden className="absolute -z-10 size-10 text-white/60"/>
           {image && <><img src={image} loading="lazy" alt="" className="absolute inset-0 -z-10 h-full w-full scale-110 object-cover opacity-50 blur-sm" onError={e=>e.currentTarget.style.visibility="hidden"}/>
             <img src={image} loading="lazy" alt="" className="h-full w-full object-contain" onError={e=>e.currentTarget.style.visibility="hidden"}/></>}
-          <span className="absolute left-1.5 top-1.5 rounded-md bg-black/80 px-2 py-1 text-xs font-bold text-white">{video?"▶ MP4":"♫ MP3"}</span>
+          <span className="absolute bottom-1.5 left-1.5 rounded-md bg-black/80 px-2 py-1 text-xs font-bold text-white">{video?"▶ MP4":"♫ MP3"}</span>
           {!android&&price&&<span className={badge}>{price}</span>}
         </div>
         <h3 className="mt-1.5 line-clamp-2 text-sm font-semibold leading-snug">{track.title}</h3>
@@ -677,9 +678,8 @@ function ShopCatalog() {
         <div className="relative">
           <ProductArtwork product={p} artworkUrl={spiritToneArt?.artwork[p.id]}/>
           {!!label && (!android||reader) && <span className={badge}>{label}</span>}
-          {track?.mp4 && <span className="absolute left-1.5 top-1.5 rounded-md bg-black/80 px-2 py-1 text-xs font-bold text-white">▶ MP4</span>}
         </div>
-        <h3 className="mt-1 line-clamp-2 break-words text-sm font-semibold leading-snug">{title}</h3>
+        <h3 className="mt-1 line-clamp-2 break-words text-sm font-semibold leading-snug">{track?.mp4 && <span className="mr-1 inline-block rounded bg-teal-900 px-1.5 py-0.5 text-xs text-white">▶ MP4</span>}{title}</h3>
         {canViewVisits && <div className="flex flex-wrap gap-2 text-xs"><ProductViews total={views?.[p.id]}/>{sales && <span>{sales[p.id]??0} paid sales</span>}</div>}
       </Link>
       <RecordingLanguages shop editions={editions}/>

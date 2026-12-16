@@ -34,16 +34,17 @@ export function ShopShelf({title,children,count,wide=false,grid=false}:{
 export function FeatureArt({image,title,label,credit,book,price}:{
   image?:string|null;title:string;label:string;credit?:string|null;book?:boolean;price?:string
 }) {
-  return <div className="relative isolate flex min-h-48 items-center overflow-hidden rounded-2xl bg-teal-950 text-white shadow-sm sm:min-h-64">
+  const poster = image && !book;
+  return <div className={`relative isolate min-h-48 items-center overflow-hidden rounded-2xl bg-teal-950 text-white shadow-sm sm:min-h-64 ${poster?"flex flex-col-reverse sm:flex-row":"flex"}`}>
     {image && <img src={image} alt="" aria-hidden className="absolute inset-0 -z-20 h-full w-full scale-110 object-cover opacity-70 blur-sm" />}
     <div className="absolute inset-0 -z-10 bg-gradient-to-r from-black/95 via-black/65 to-transparent" />
-    <div className="min-w-0 flex-1 space-y-2 py-5 pl-4 pr-2 sm:pl-8">
+    <div className={`min-w-0 flex-1 pl-4 pr-2 sm:pl-8 ${poster?"w-full space-y-1 bg-black/70 py-2.5 sm:space-y-2 sm:bg-transparent sm:py-5":"space-y-2 py-5"}`}>
       <p className="text-[11px] font-bold uppercase tracking-widest text-amber-300 sm:text-sm">{label}</p>
       <h2 className="break-words font-serif text-xl font-bold leading-tight text-white sm:text-3xl md:text-4xl">{title}</h2>
       {credit && <p className="text-sm italic text-white sm:text-lg">{credit}</p>}
       {price && <span className="inline-block rounded-lg bg-black/65 px-2 py-1 font-bold text-white">{price}</span>}
     </div>
-    {image && <img src={image} alt="" className={book?"mr-3 my-3 w-[39%] max-w-48 rounded-md shadow-xl":"w-[46%] max-w-72 rounded-lg shadow-xl"} />}
+    {image && <img src={image} alt="" className={book?"mr-3 my-3 w-[39%] max-w-48 rounded-md shadow-xl":"w-full max-h-[48svh] object-contain sm:w-[48%] sm:max-w-md sm:rounded-lg sm:shadow-xl"} />}
   </div>;
 }
 
