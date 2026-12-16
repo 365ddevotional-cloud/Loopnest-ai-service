@@ -72,9 +72,9 @@ export function prefersNaira() {
   return typeof navigator !== "undefined" && /^[a-z]{2,3}(?:-[a-z]{4})?-NG(?:-|$)/i.test(navigator.language || "");
 }
 
-export function useMusicCatalog() {
+export function useMusicCatalog(country?: string) {
   const { deviceCountry: located, locationResolved, retryDeviceLocation } = useDeviceMusicCountry();
-  const deviceCountry = located || (prefersNaira() ? "NG" : "");
+  const deviceCountry = country || located || (prefersNaira() ? "NG" : "");
   const query = useQuery<MusicCatalog>({ queryKey: ["/api/music-commerce/catalog", "device-location-v2", deviceCountry], enabled: locationResolved && !isAndroidReader(), staleTime: 0, retry: false,
     refetchOnMount: "always", refetchOnWindowFocus: "always", refetchOnReconnect: "always", refetchInterval: 60000,
     queryFn: async () => {
@@ -87,9 +87,9 @@ export function useMusicCatalog() {
     } });
   return { ...query, data: query.isError || !locationResolved ? undefined : query.data, deviceCountry, locationResolved, retryDeviceLocation };
 }
-export default function MusicPurchasePanel({ productId, songTitle }: { productId: string; songTitle?: string }) {
+export default function MusicPurchasePanel({ productId, songTitle, country }: { productId: string; songTitle?: string; country?: string }) {
   const androidReader = isAndroidReader();
-  const { data: catalog, isLoading, error, deviceCountry } = useMusicCatalog();
+  const { data: catalog, isLoading, error, deviceCountry } = useMusicCatalog(country);
   const { user, getIdToken, signUserOut, loading, emailVerified } = useUser();
   const [, setLocation] = useLocation();
   const { toast } = useToast();

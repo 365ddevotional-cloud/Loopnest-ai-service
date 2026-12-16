@@ -1,10 +1,15 @@
-import MusicAlbums from "@/components/MusicAlbums";
-import MusicPurchasePanel from "@/components/MusicPurchasePanel";
+import { WeeklyMusicFeature } from "@/components/SongOfTheWeek";
+import { FeatureArt, Features, ShopShelf } from "@/components/ShopShelf";
+import { useMusicPlayer } from "@/contexts/MusicPlayerContext";
+import { heavenTrackSlugs } from "@shared/music-products";
+import { formatMusicPrice } from "@shared/music-regions";
+import MusicAlbums, { type Album } from "@/components/MusicAlbums";
+import MusicPurchasePanel, { useMusicCatalog } from "@/components/MusicPurchasePanel";
 import { seasonalCover, protectedSongs } from "@shared/featured-calendar";
 import { shopCurrencies } from "@shared/shop-countries";
 import { getBookTopic, WEEKLY_BOOKS_PATH } from "@/lib/shop-books";
 import { useWeeklyBooks } from "@/hooks/useWeeklyBooks";
-import { useChristmasBackground } from "@/hooks/useChristmasBackground";
+
 import { christmasInstrumentals } from "@/lib/christmas-instrumentals";
 import { productEdition, recordingTitle, recordingGroups } from "@shared/song-editions";
 import { RecordingLanguages } from "@/components/RecordingLanguages";
@@ -19,7 +24,7 @@ import { songLanguageCategories } from "@shared/song-languages";
 import { createContext, useContext, useEffect, useState } from "react";
 import { Link, useRoute } from "wouter";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Bell, BookOpen, Eye, Headphones, Music2, Search, ShoppingBag, Sparkles, TreePine } from "lucide-react";
+import { BookOpen, Eye, Headphones, Music2, Search, Sparkles } from "lucide-react";
 import { Helmet } from "react-helmet-async";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -44,6 +49,7 @@ const viewKey = ["/api/ministry-shop/views"] as const;
 type ShopProduct = CatalogProduct;
 type ShopMusicMetadata = { language: string; genre: string; songType: string };
 type ShopArtworkResponse = {
+  recordings?: Recording[];
   artwork: Record<string, string>;
   metadata: Record<string, ShopMusicMetadata>;
 };
@@ -81,7 +87,7 @@ function ProductArtwork({ product, detail = false, artworkUrl }: { product: Cata
   const detailAspect = product.kind === "Book" ? "aspect-[2/3]" : "aspect-square";
   const frame = detail
     ? `w-full max-w-md self-start justify-self-center rounded-xl ${detailAspect}`
-    : "aspect-[4/3] w-full rounded-lg";
+    : `w-full rounded-xl ${detailAspect}`;
 
   return (
     <div className={`flex items-center justify-center overflow-hidden bg-muted/60 text-muted-foreground ${frame}`}>
@@ -91,7 +97,7 @@ function ProductArtwork({ product, detail = false, artworkUrl }: { product: Cata
           alt={detail ? `${product.title} artwork` : ""}
           loading={detail ? "eager" : "lazy"}
           decoding="async"
-          className={`h-full w-full ${detail || product.kind === "Book" || product.id==="christmasinmotion" || seasonalCover.has(slug || "") ? "object-contain p-1.5" : "object-cover"}`}
+          className={product.kind==="Book" || detail ? "h-full w-full object-contain" : "h-full w-full object-cover"}
           onError={() => setFailed(true)}
         />
       ) : "spiritToneSlug" in product ? (
@@ -309,7 +315,7 @@ function RomansSeries({ prices }: { prices?: ReturnType<typeof useShopPrices>["d
   );
 }
 
-function ProductDetail({ id, views, sales, price, checking }: { checking: boolean; sales?: Record<string,number>; id: string; views?: Record<string, number>; price?: { amount: number; currency: string; country: string; ready: boolean } }) {
+function ProductDetail({ id, views, sales, price, checking, track, country }: { track?:Recording; country?:string; checking: boolean; sales?: Record<string,number>; id: string; views?: Record<string, number>; price?: { amount: number; currency: string; country: string; ready: boolean } }) {
   useI18n();
   const catalog = useContext(CatalogContext);
   const product = catalog.find(item => item.id === id);
@@ -371,7 +377,7 @@ function ProductDetail({ id, views, sales, price, checking }: { checking: boolea
 
   return (
     <main className="mx-auto max-w-6xl py-3 sm:px-4 sm:py-6">
-      <Link href="/shop" className="text-sm font-semibold text-primary hover:underline">{tx("← Back to 365 Ministry Shop")}</Link>
+      <Link href={product?.kind==="Music"?"/shop/music":product?.kind==="Book"?WEEKLY_BOOKS_PATH:"/shop"} className="text-sm font-semibold text-primary hover:underline">{tx("← Back to 365 Ministry Shop")}</Link>
       <section className="mt-4 rounded-2xl border border-border bg-card p-4 sm:p-7">
         {product ? (
           <>
@@ -388,12 +394,12 @@ function ProductDetail({ id, views, sales, price, checking }: { checking: boolea
                 <BookPageCount product={product} />
                 <ProductViews total={views?.[product.id]} />
                 {sales && <span className="ml-2 text-xs text-muted-foreground">{sales[product.id] ?? 0} paid sales</span>}
-                {!separateFormats && price && <p className="mt-2 text-xl font-bold text-orange-800 dark:text-orange-300">{formatShopPrice(price)}</p>}
-                {!separateFormats && !price && product.sourcePrice && /^\$\d+\.\d{2}$/.test(product.sourcePrice) && (
+                {!separateFormats && (!track || completePackageReady) && price && <p className="mt-2 text-xl font-bold text-orange-800 dark:text-orange-300">{track && tx("Complete package") + " · "}{formatShopPrice(price)}</p>}
+                {!track && !separateFormats && !price && product.sourcePrice && /^\$\d+\.\d{2}$/.test(product.sourcePrice) && (
                   <p className="mt-2 text-sm font-semibold text-orange-800 dark:text-orange-300">{checking ? tx("Checking prices…") : tx("Local price unavailable")}
                   </p>
                 )}
-                {!separateFormats && isSpiritTonePreview && !completePackageReady && <p className="mt-2 text-sm font-semibold text-orange-700 dark:text-orange-300">{tx("Catalog preview · Complete purchase package being prepared")}</p>}
+                {!track && !separateFormats && isSpiritTonePreview && !completePackageReady && <p className="mt-2 text-sm font-semibold text-orange-700 dark:text-orange-300">{tx("Catalog preview · Complete purchase package being prepared")}</p>}
                 <ProductPreview key={`preview-${product.id}`} product={product} />
                 {product.kind === "Music" && product.lyrics && (
                   <details key={product.id} className="mt-4 rounded-xl border border-primary/30 bg-card">
@@ -410,12 +416,13 @@ function ProductDetail({ id, views, sales, price, checking }: { checking: boolea
                     {pairedRecording.title}
                   </Link>
                 )}
-                {separateFormats && !isAndroidReader() && <>
-                  <MusicPurchasePanel productId={`single:${product.spiritToneSlug}`} songTitle={product.title} />
-                  <MusicPurchasePanel productId={`video:${product.spiritToneSlug}`} songTitle={product.title} />
-                </>}
+                {!isAndroidReader() && track && <section aria-label={tx("Recording options")} className="mt-4 space-y-2">
+                  {track.mp4 && <MusicPurchasePanel country={country} productId={`video:${track.slug}`} songTitle={product.title}/>}
+                  {track.mp3 && <MusicPurchasePanel country={country} productId={audioId(track.slug)} songTitle={product.title}/>}
+                </section>}
+                {separateFormats && !track && <Link className="block py-3 underline" href={`/music/${product.spiritToneSlug}`}>{tx("View song details")}</Link>}
                 {product.kind !== "Membership" && !protectedSongs.has(product.spiritToneSlug || "") && <OwnerLibraryFiles key={`owner-files-${product.id}`} productId={product.id} />}
-                {!separateFormats && isSpiritTonePreview && !completePackageReady && product.spiritToneSlug && !isAndroidReader() && (
+                {!track && !separateFormats && isSpiritTonePreview && !completePackageReady && product.spiritToneSlug && !isAndroidReader() && (
                   <Link href={`/music/${encodeURIComponent(product.spiritToneSlug)}`} className="mt-3 inline-flex min-h-11 items-center rounded-lg bg-teal-800 px-4 text-sm font-semibold text-white hover:bg-teal-900">
                     {tx("View MP3 purchase options")}
                   </Link>
@@ -436,7 +443,7 @@ function ProductDetail({ id, views, sales, price, checking }: { checking: boolea
               <div className="mt-3 space-y-3 break-words text-sm leading-relaxed text-muted-foreground sm:text-base">
                 {description?.length
                   ? description.map((paragraph, index) => <p className="whitespace-pre-wrap" key={index}>{paragraph}</p>)
-                  : <p>{isSpiritTonePreview && !completePackageReady ? tx("Explore this SpiritTone recording and its original credits below. The downloadable package will be available after original master, artwork, and lyrics verification.") : isPending ? tx("Loading description…") : tx("The description is currently unavailable.")}</p>}
+                  : <p>{!track && isSpiritTonePreview && !completePackageReady ? tx("Explore this SpiritTone recording and its original credits below. The downloadable package will be available after original master, artwork, and lyrics verification.") : isPending ? tx("Loading description…") : tx("The description is currently unavailable.")}</p>}
               </div>
             </div>
           </>
@@ -460,8 +467,58 @@ function shopTopic(item: CatalogProduct) {
 const names = typeof Intl.DisplayNames === "function" ? new Intl.DisplayNames(["en"], {type:"region"}) : null;
 const regionLabel = (code:string) => (names?.of(code) || code) + " · " + shopCurrencies[code];
 const regions = Object.keys(shopCurrencies).sort((a,b)=>regionLabel(a).localeCompare(regionLabel(b)));
+const badge="absolute bottom-1.5 right-1.5 max-w-[94%] rounded-lg bg-black/80 px-2 py-1 text-right text-xs font-bold tabular-nums text-white sm:text-sm";
+const audioId=(slug:string)=>heavenTrackSlugs.includes(slug)?slug:"single:"+slug;
+type Recording={key:string;title:string;slug:string;mp4:boolean;mp3:boolean};
+function musicTopic(p:ShopProduct,genre:string){
+  if (shopTopic(p)==="Christmas") return "Christmas Songs";
+  const description=[genre,p.title].join(" ");
+  if(p.instrumental||/instrumental/i.test(description)) return "Instrumentals";
+  if(/caribbean|calypso|soca|kompa/i.test(description)) return "Caribbean Gospel";
+  if(/reggae|dancehall/i.test(description)) return "Reggae Gospel";
+  if(/\brap\b|hip[ -]?hop/i.test(description)) return "Gospel Rap";
+  if(/worship|praise/i.test(description)) return "Praise & Worship";
+  return shopTopic(p);
+}
+function readHistory(uid?:string):{id:string;editionId:string}[]{
+  if(!uid) return [];
+  try{
+    const rows=JSON.parse(localStorage.getItem("365-reader-history:"+uid)||"[]");
+    return Array.isArray(rows)?rows.filter(r=>typeof r?.id==="string"&&typeof r?.editionId==="string"):[];
+  }catch{return []}
+}
+function ListeningRows(){
+  const {recentlyPlayed,recommendations}=useMusicPlayer();
+  const rows = [
+    {title:"Recently Played",list:recentlyPlayed},
+    {title:"You May Also Like",list:recommendations}
+  ];
+  return <>{rows.map(({title,list})=>{
+    const label=tx(title);
+    return <ShopShelf title={label} count={list.length} key={label}>{list.map(s=><li key={s.slug}>
+      <Link className="block" href={"/music/"+s.slug}>
+        {s.coverImageUrl?<img src={s.coverImageUrl} alt="" loading="lazy" className="aspect-square w-full rounded-xl object-cover"/>:<Music2 className="aspect-square h-auto w-full rounded-xl bg-muted p-8"/>}
+        <h3 className="mt-1 line-clamp-2 text-sm font-semibold">{s.title}</h3>
+      </Link></li>)}</ShopShelf>;
+  })}</>;
+}
+function WeeklyBook({book,price}:{book:CatalogProduct;price?:NonNullable<ReturnType<typeof useShopPrices>["data"]>["products"][string]}){
+  const [open,setOpen]=useState(false);
+  const sample=book.previewText?.trim()||bookPreviews[book.id]?.excerpt;
+  const image=book.artworkUrl||("image" in book && typeof book.image==="string"?book.image:"/shop-art/"+book.id+".webp");
+  const href=shopProductPath(book.id,price?.country);
+  return <div className="space-y-2">
+    <Link href={href} className="block"><FeatureArt label={tx("Book of the Week")} image={image} book title={book.title} credit={book.author||undefined} price={!isAndroidReader()&&price?.ready?formatShopPrice(price):undefined}/></Link>
+    <div className="flex gap-2">
+      {sample && <Button className="min-h-11 flex-1 gap-2 bg-teal-800 text-white hover:bg-teal-900" aria-expanded={open} onClick={()=>setOpen(!open)}><BookOpen size={17}/>{tx(open?"Close sample":"Read sample")}</Button>}
+      <Button variant="outline" className="min-h-11 flex-1" asChild><Link href={href}>{tx("View book")}</Link></Button>
+    </div>
+    {open && <div className="max-h-60 overflow-y-auto whitespace-pre-wrap rounded-xl border bg-card p-4 leading-7">{sample}</div>}
+  </div>;
+}
+
 function ShopCatalog() {
-  const christmas = Boolean(useChristmasBackground().className);
+
   useI18n();
   const catalog = useContext(CatalogContext);
   const [, params] = useRoute("/shop/:productId");
@@ -470,10 +527,10 @@ function ShopCatalog() {
   const { isAdmin } = useAuth();
   const canViewVisits = isAdmin || (emailVerified && isMinistryShopAdminEmail(user?.email));
   const countIdentity = isAdmin ? "admin-session" : user?.uid;
-  const { data: spiritToneArt } = useQuery<ShopArtworkResponse>({
+  const { data: spiritToneArt, isPending:artPending, isError:artError, refetch:retryArt } = useQuery<ShopArtworkResponse>({
     queryKey: ["/api/ministry-shop/spirit-tone-artwork"],
     queryFn: async ({ signal }) => {
-      const response = await fetch("/api/ministry-shop/spirit-tone-artwork", { signal });
+      const response = await fetch("/api/ministry-shop/spirit-tone-artwork?formats=1", { signal });
       if (!response.ok) throw new Error("Artwork unavailable");
       return response.json();
     },
@@ -513,89 +570,158 @@ function ShopCatalog() {
   });
   const sales = canViewVisits ? salesQuery.data : undefined;
   const views = canViewVisits ? visitCounts : undefined;
-  const [filter, setFilter] = useState<(typeof filters)[number]>("All");
-  const [topic, setTopic] = useState("");
-  const [query, setQuery] = useState("");
-  const [musicLanguage, setMusicLanguage] = useState("all");
-  const [musicGenre, setMusicGenre] = useState("all");
-  const favorites = useReleaseFavorites();
-  const [musicOrder, setMusicOrder] = useState<"newest" | "az">("newest");
-  const normalizedQuery = query.trim().toLocaleLowerCase();
-  const musicMetadata = spiritToneArt?.metadata ?? {};
-  const musicLanguageFor = (p: ShopProduct) =>
-    productEdition.get(p.id)?.languages.map(l => l === "U.S. English" ? "English" : l).join(", ") || musicMetadata[p.id]?.language || "Unspecified";
-  const musicGenreFor = (p: ShopProduct) =>
-    "spiritToneSlug" in p ? musicMetadata[p.id]?.genre !== "Unspecified" && musicMetadata[p.id]?.genre ? musicMetadata[p.id].genre : musicMetadata[p.id]?.songType || "Unspecified" : "Unspecified";
-  const musicProducts = catalog.filter(p => p.kind === "Music" && !p.replacedBy);
-  const languages = Array.from(new Set(musicProducts.flatMap(p => songLanguageCategories(musicLanguageFor(p))))).sort();
-  const genres = Array.from(new Set(musicProducts.map(musicGenreFor))).sort();
-  const eligibleProducts = catalog.filter(item => !item.replacedBy && (item.id !== "sOkZu" || filter === "Membership") &&
-    (filter === "All" || item.kind === filter) &&
-    [item.title, productEdition.get(item.id)?.title, productEdition.get(item.id)?.languages.join(" ")].join(" ").toLocaleLowerCase().includes(normalizedQuery) &&
-    (item.kind !== "Music" || (
-      (musicLanguage === "all" || songLanguageCategories(musicLanguageFor(item)).includes(musicLanguage)) &&
-      (musicGenre === "all" || musicGenreFor(item) === musicGenre)
-    )));
-  const showTopics = filter === "Book" || filter === "Music";
-  const topicCounts = new Map<string, number>();
-  if (showTopics) for (const {item} of recordingGroups(eligibleProducts, p => productEdition.get(p.id))) {
-    const name = shopTopic(item);
-    topicCounts.set(name, (topicCounts.get(name) ?? 0) + 1);
+  const page=params?.productId;
+  const format=page==="videos"?"mp4":page==="audio"?"mp3":undefined;
+  const filter=page==="weekly-books"?"Book":page==="music"||format?"Music":page==="membership"?"Membership":"All";
+  const showMusic=filter==="All"||filter==="Music";
+  const showBooks=filter==="All"||filter==="Book";
+  const android=isAndroidReader();
+  const country=selected||deviceCountry||prices?.country;
+  const {data:offers}=useMusicCatalog(country);
+  const {data:albums=[]}=useQuery<Album[]>({queryKey:["/api/music-albums"]});
+  const {books,isPending:weeklyPending}=useWeeklyBooks();
+  const favorites=useReleaseFavorites();
+  const [query,setQuery]=useState("");
+  useEffect(()=>{ if(page) window.scrollTo(0,0); },[page]);
+  const [musicLanguage,setMusicLanguage]=useState("all");
+  const [musicGenre,setMusicGenre]=useState("all");
+  const [musicOrder,setMusicOrder]=useState<"newest"|"az">("newest");
+  const search=query.trim().toLocaleLowerCase();
+  const matches=(...parts:(string|undefined)[])=>parts.join(" ").toLocaleLowerCase().includes(search);
+  const recordings=spiritToneArt?.recordings??[];
+  const bySlug=new Map(recordings.map(s=>[s.slug,s]));
+  const products=new Map(catalog.filter(p=>!p.replacedBy).map(p=>[p.id,p]));
+  const slugFor=(p:ShopProduct)=>p.spiritToneSlug||productEdition.get(p.id)?.slug;
+  const metadata=spiritToneArt?.metadata??{};
+  const musicLanguageFor=(p:ShopProduct)=>productEdition.get(p.id)?.languages.map(l=>l==="U.S. English"?"English":l).join(", ")||metadata[p.id]?.language||"Unspecified";
+  const musicGenreFor=(p:ShopProduct)=>metadata[p.id]?.genre && metadata[p.id].genre!=="Unspecified"?metadata[p.id].genre:metadata[p.id]?.songType||"Unspecified";
+  const relevant=(language:string,genre:string)=>(musicLanguage==="all"||songLanguageCategories(language).includes(musicLanguage))&&(musicGenre==="all"||musicGenre===genre);
+  const musicProducts=catalog.filter(p=>p.kind==="Music"&&!p.replacedBy);
+  const languages=Array.from(new Set([...musicProducts.map(musicLanguageFor),...Object.values(metadata).map(m=>m.language)].flatMap(l=>songLanguageCategories(l)))).sort();
+  const genres=Array.from(new Set([...musicProducts.map(musicGenreFor),...Object.values(metadata).map(m=>m.genre==="Unspecified"?m.songType:m.genre)])).sort();
+  const eligible=catalog.filter(p=>!p.replacedBy && (filter==="All"?p.kind!=="Membership":p.kind===filter) &&
+    matches(p.title,p.author,productEdition.get(p.id)?.title,productEdition.get(p.id)?.languages.join(" ")) &&
+    (p.kind!=="Music" || (p.id!=="christmasinmotion" && relevant(musicLanguageFor(p),musicGenreFor(p)))));
+  const newest=orderReleases(eligible,p=>p.id,p=>p.postedAt);
+  const groups=recordingGroups(newest,p=>productEdition.get(p.id));
+  if(musicOrder==="az") groups.sort((a,b)=>a.item.title.localeCompare(b.item.title));
+  const tracks=recordings.filter(s=>{
+    const p=products.get(s.key);
+    const m=metadata[s.key];
+    return matches(s.title,p?.title,m?.language) && relevant(p?musicLanguageFor(p):m?.language||"Unspecified",p?musicGenreFor(p):m?.genre==="Unspecified"?m.songType:m?.genre||"Unspecified");
+  });
+  if(musicOrder==="az") tracks.sort((a,b)=>a.title.localeCompare(b.title));
+  const mp4s=tracks.filter(t=>t.mp4);
+  const mp3s=tracks.filter(t=>t.mp3);
+  const priceFor=(id:string)=>{
+    const quote=offers?.products.find(p=>p.id===id)??(id.startsWith("video:")?offers?.videoSongOffer:id.startsWith("single:")?offers?.singleSongOffer:undefined);
+    return offers && quote?.ready && quote.cents!=null ? formatMusicPrice(quote.cents,offers.currency):"";
+  };
+  const albumList=albums.filter(a=>(!format||a.editions.some(e=>e.format===format))&&matches(a.title,...a.tracks.map(t=>t.title))&&
+    ((musicLanguage==="all"&&musicGenre==="all")||a.tracks.some(t=>tracks.some(r=>r.slug===t.slug))));
+  const albumSlug=page==="christmasinmotion"?"christmas-in-motion":page?.startsWith("album--")?page.slice(7):"";
+  if (albumSlug) return <main className="mx-auto max-w-3xl space-y-4 py-4">
+    <Link href="/shop/music" className="underline">{tx("← Back to music")}</Link>
+    <MusicAlbums only={albumSlug} country={country}/>
+  </main>;
+  if(page==="romans-series") return <RomansSeries prices={prices}/>;
+  if(page?.startsWith("mp4--")||page?.startsWith("mp3--")){
+    const video=page.startsWith("mp4--");
+    const track=bySlug.get(page.slice(5));
+    const product=track && products.get(track.key);
+    const back=video?"/shop/videos":"/shop/audio";
+    return <main className="mx-auto max-w-xl space-y-4 py-4">
+      <Link href={back} className="font-semibold text-primary underline">← {video?tx("Music videos"):tx("MP3 songs")}</Link>
+      {track && (video?track.mp4:track.mp3)?<>
+        <FeatureArt title={track.title} image={coverFor(track)} label={video?"MP4 · Music video":"MP3 · Audio"} credit="SpiritTone Records"/>
+        {!android && <MusicPurchasePanel key={page} country={country} productId={video?"video:"+track.slug:audioId(track.slug)} songTitle={track.title}/>}
+        {product && <ProductPreview key={page} product={product}/>}
+        {product?.lyrics && <details key={"lyrics-"+page}><summary className="cursor-pointer py-2 font-bold">{tx("Lyrics")}</summary><div dir="auto" className="whitespace-pre-wrap" translate="no">{product.lyrics}</div></details>}
+        <Link className="block text-primary underline" href={"/music/"+track.slug}>{tx("Song details and lyrics")}</Link>
+        {track.mp3 && track.mp4 && <Link className="block text-primary underline" href={"/shop/"+(video?"mp3--":"mp4--")+track.slug}>{video?tx("View MP3 audio"):tx("View MP4 video")}</Link>}
+      </>:<p role="status">{artPending?tx("Loading…"):tx("This edition is temporarily unavailable.")}</p>}
+    </main>;
   }
-  const topicNames = [...new Set([...topicCounts.keys(), ...(filter === "Book" ? ["Christmas"] : []), ...(topic ? [topic] : [])])].sort((a, b) =>
-    a === b ? 0 : a === "Christmas" ? -1 : b === "Christmas" ? 1 : a.localeCompare(b));
-  const visibleProducts = showTopics && topic ? eligibleProducts.filter(item => shopTopic(item) === topic) : eligibleProducts;
-  const newest = orderReleases(visibleProducts, p => p.id, p => p.postedAt);
-  const families = recordingGroups(newest, p => productEdition.get(p.id));
-  const familyKey = (id: string) => productEdition.get(id)?.family ?? id;
-  const groups = filter === "Music" && musicOrder === "az"
-    ? families.sort((a, b) => (productEdition.get(a.item.id)?.family ?? a.item.title).localeCompare(productEdition.get(b.item.id)?.family ?? b.item.title))
-    : orderReleases(families, g => familyKey(g.item.id), g => g.newest.postedAt,
-        [...new Set(favorites?.products.map(familyKey))]);
-  if (params?.productId === "christmasinmotion") return (
-    <main className="mx-auto max-w-3xl space-y-4 px-3 py-6">
-      <Helmet><title>Christmas in Motion | 365 Ministry Shop</title></Helmet>
-      <Link href="/shop" className="text-primary underline">← Back to 365 Ministry Shop</Link>
-      <MusicAlbums only="christmas-in-motion" />
-      <p className="text-sm">Choose a song in the tracklist to hear a preview or explore individual editions.</p>
-    </main>
-  );
-  if (params?.productId === "romans-series") return <RomansSeries prices={prices} />;
-  if (params) return <ProductDetail checking={isFetching && !prices} id={params.productId} views={views} sales={sales} price={prices?.products[params.productId]} />;
-
-  return (
-    <main className="mx-auto max-w-6xl space-y-4 py-3 sm:space-y-5 sm:px-5 sm:py-6">
-      <Helmet>
-        <title>365 Ministry Shop | 365 Daily Devotional</title>
-        <meta name="description" content="Browse books, worship music and digital resources from 365 Daily Devotional." />
-      </Helmet>
-
-      <header className={`rounded-xl px-4 py-3 text-white sm:px-5 sm:py-4 ${christmas
-        ? "relative mt-4 border border-[#17603d] bg-[#103b2a] pt-7 sm:pt-7"
-        : "bg-gradient-to-br from-slate-950 to-teal-950"}`}>
-        {christmas && <div aria-hidden="true" className="pointer-events-none absolute -top-5 left-1/2 flex -translate-x-1/2 items-center gap-1 rounded-full border border-[#e2b95e] bg-[#fff2c9] px-2 py-0.5" data-testid="shop-christmas-decoration">
-          <span className="mt-1 size-2 rounded-full bg-[#b4233b]" />
-          <span className="relative">
-            <TreePine className="size-7 fill-[#17603d] text-[#17603d]" />
-            <span className="absolute left-[9px] top-[13px] size-1 rounded-full bg-[#e84354]" />
-            <span className="absolute left-[16px] top-[17px] size-1 rounded-full bg-[#e84354]" />
-          </span>
-          <span className="mt-1 size-2 rounded-full bg-[#b4233b]" />
-          <Bell className="ml-0.5 size-4 fill-[#17603d] text-[#17603d]" />
-        </div>}
-        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-          <Link href="/shop/sOkZu" className="inline-flex w-full justify-center sm:w-auto min-h-10 items-center gap-2 rounded-lg bg-amber-300 px-3 text-sm font-bold text-slate-950 hover:bg-amber-200"><Sparkles size={16} aria-hidden="true" />{tx("SpiritTone Gold membership")}</Link>
-          <h1 className="flex items-center gap-2 font-sans text-lg font-bold tracking-tight text-white sm:text-2xl">
-            <ShoppingBag size={17} className="shrink-0 text-orange-300" aria-hidden="true" /> 365 Ministry Shop
-          </h1>
-
-          {!isAndroidReader() && <Link href="/music#music-albums" className="inline-flex min-h-9 items-center rounded-md px-1.5 text-xs font-semibold text-white underline decoration-white/40 underline-offset-4 hover:bg-white/10 sm:text-sm">Music albums and singles</Link>}
-          <Link href="/shop/purchases" className="inline-flex min-h-9 items-center rounded-md px-1.5 text-xs font-semibold text-white underline decoration-white/40 underline-offset-4 hover:bg-white/10 sm:text-sm">{tx("Shop purchases")}</Link>
+  if(page && !["weekly-books","music","membership","audio","videos"].includes(page)){
+    const p=products.get(page);
+    const track=p && bySlug.get(slugFor(p)||"");
+    return <ProductDetail key={page} checking={isFetching&&!prices} id={page} views={views} sales={sales} price={prices?.products[page]} track={track} country={country}/>;
+  }
+  function coverFor(track:Recording){
+    return seasonalCover.get(track.slug)||productEdition.get(track.key)?.art||products.get(track.key)?.artworkUrl||spiritToneArt?.artwork[track.key]|| (products.has(track.key)?"/shop-art/"+track.key+".webp":undefined);
+  }
+  function mediaCard(track:Recording,video:boolean){
+    const image=coverFor(track);
+    const price=priceFor(video?"video:"+track.slug:audioId(track.slug));
+    return <li key={track.slug} className="min-w-0">
+      <Link className="block" href={"/shop/"+(video?"mp4--":"mp3--")+track.slug}>
+        <div className={`relative isolate flex items-center justify-center overflow-hidden rounded-xl bg-teal-950 ${video?"aspect-video":"aspect-square"}`}>
+          <Music2 aria-hidden className="absolute -z-10 size-10 text-white/60"/>
+          {image && <><img src={image} loading="lazy" alt="" className="absolute inset-0 -z-10 h-full w-full scale-110 object-cover opacity-50 blur-sm" onError={e=>e.currentTarget.style.visibility="hidden"}/>
+            <img src={image} loading="lazy" alt="" className="h-full w-full object-contain" onError={e=>e.currentTarget.style.visibility="hidden"}/></>}
+          <span className="absolute left-1.5 top-1.5 rounded-md bg-black/80 px-2 py-1 text-xs font-bold text-white">{video?"▶ MP4":"♫ MP3"}</span>
+          {!android&&price&&<span className={badge}>{price}</span>}
         </div>
-        {!isAndroidReader() && prices && !Object.values(prices.products).some(price => price.ready) && (
-          <p className="text-xs leading-tight text-orange-200">{tx("Checkout is currently unavailable.")}</p>
-        )}
-      </header>
+        <h3 className="mt-1.5 line-clamp-2 text-sm font-semibold leading-snug">{track.title}</h3>
+      </Link>
+    </li>;
+  }
+  function card({item:p,editions}:typeof groups[number],reader?:string){
+    const price=prices?.products[p.id];
+    const title=recordingTitle(productEdition.get(p.id),p.title);
+    const track=bySlug.get(slugFor(p)||"");
+    const single=track?.mp3 ? priceFor(audioId(track.slug)):"";
+    const label=reader?tx("Resume"):single?"MP3 "+single:price?.ready?formatShopPrice(price):p.kind==="Music"?tx("Preview"):price?checkoutNotice(price):"";
+    return <li key={p.id} className="min-w-0">
+      <Link href={reader||shopProductPath(p.id,price?.country)} className="block rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
+        <div className="relative">
+          <ProductArtwork product={p} artworkUrl={spiritToneArt?.artwork[p.id]}/>
+          {!!label && (!android||reader) && <span className={badge}>{label}</span>}
+          {track?.mp4 && <span className="absolute left-1.5 top-1.5 rounded-md bg-black/80 px-2 py-1 text-xs font-bold text-white">▶ MP4</span>}
+        </div>
+        <h3 className="mt-1 line-clamp-2 break-words text-sm font-semibold leading-snug">{title}</h3>
+        {canViewVisits && <div className="flex flex-wrap gap-2 text-xs"><ProductViews total={views?.[p.id]}/>{sales && <span>{sales[p.id]??0} paid sales</span>}</div>}
+      </Link>
+      <RecordingLanguages shop editions={editions}/>
+    </li>;
+  }
+  function shelf(title:string,items:typeof groups,grid=false){
+    return <ShopShelf key={title} title={tx(title)} count={items.length} grid={grid}>{items.map(g=>card(g))}</ShopShelf>;
+  }
+  const topicRows=new Map<string,typeof groups>();
+  for(const g of groups){
+    const p=g.item;
+    const name=p.kind==="Membership"?"Membership":p.kind==="Book"?getBookTopic(p):musicTopic(p,musicGenreFor(p));
+    if (!topicRows.has(name)) topicRows.set(name,[]);
+    topicRows.get(name)!.push(g);
+  }
+  const popular=(favorites?.products??[]).flatMap(id=>groups.filter(g=>g.item.id===id)).slice(0,10);
+  const featured=books.flatMap(b=>products.get(b.id)??[]);
+  const history=readHistory(user?.uid).flatMap(entry=>{
+    const item=products.get(entry.id);
+    return item?.kind==="Book"?[card({item,newest:item,editions:[]},"/shop/read/"+encodeURIComponent(entry.editionId))]:[];
+  });
+  const visibleAlbums=showMusic && albumList.length>0;
+  const results=!!search||musicLanguage!=="all"||musicGenre!=="all"||musicOrder==="az";
+  const noResults=!(showMusic && (visibleAlbums||(!format?tracks.length:format==="mp4"?mp4s.length:mp3s.length))) && (format||!groups.length);
+  return (<main className="mx-auto min-w-0 max-w-6xl space-y-5 pb-8 sm:px-4">
+    <Helmet><title>{filter==="Book"?"Books":format==="mp4"?"MP4 Videos":filter==="Music"?"Music":"365 Ministry Shop"} | 365 Daily Devotional</title></Helmet>
+    <h1 className="sr-only">365 Ministry Shop</h1>
+    <nav aria-label={tx("Product categories")} className="flex items-center gap-1.5 overflow-x-auto">
+      {filters.map(value=><Link key={value} href={value==="Book"?WEEKLY_BOOKS_PATH:value==="Music"?"/shop/music":value==="Membership"?"/shop/membership":"/shop"}
+        aria-current={filter===value?"page":undefined} className={`flex min-h-11 flex-1 items-center justify-center rounded-xl border px-2 text-sm font-semibold ${filter===value?"border-teal-900 bg-teal-900 text-white":"bg-card"}`}>{tx(value==="Book"?"Books":value)}</Link>)}
+    </nav>
+    {filter==="Music" && !format && !results && <WeeklyMusicFeature/>}
+    {showBooks && !results && <Features label={tx("Books of the Week")}>{featured.map(book=><WeeklyBook key={book.id} book={book} price={prices?.products[book.id]}/>)}</Features>}
+    {filter==="Book"&&!results&&!featured.length&&<p role="status">{weeklyPending?tx("Loading books…"):tx("No books are featured this week.")}</p>}
+    {showMusic && <div className="flex gap-2 overflow-x-auto text-sm font-semibold">
+      {[["/shop/music","All music"],["/shop/videos","MP4 Videos"],["/shop/audio","MP3 Audio"]].map(([url,text])=>
+        <Link key={url} href={url} aria-current={page===url.slice(6)?"page":undefined} className={`inline-flex min-h-11 shrink-0 items-center rounded-full border px-3 ${page===url.slice(6)?"bg-teal-900 text-white":"bg-card"}`}>{tx(text)}</Link>)}
+    </div>}
+    <details className="text-sm">
+      <summary className="min-h-9 cursor-pointer font-semibold text-primary"><Search className="mr-1 inline size-4"/>{tx("Search and filters")} · {prices?.country||tx("Prices")}</summary>
+      <div className="space-y-3 py-3">
+        <Input aria-label={tx("Search books and music")} value={query} onChange={e=>setQuery(e.target.value)} placeholder={tx("Search books and music")}/>
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <label htmlFor="shop-region">{tx("Prices for")}</label>
         <select id="shop-region" className="max-w-full rounded-md border bg-background p-2" value={selected || deviceCountry}
@@ -621,49 +747,6 @@ function ShopCatalog() {
             Object.values(prices.products).some(price=>price.estimateMajor!==undefined) ? tx("≈ indicates an estimated local value.") : null}
         </span>
       </div>
-      {(filter === "All" || filter === "Book") && (!normalizedQuery || "romans apostolic scripture commentary moses afolabi".includes(normalizedQuery)) &&
-        catalog.some(item => item.kind === "Book" && !item.replacedBy && romansVolumes.some(volume => volume.id === item.id)) && (
-          <section aria-labelledby="shop-romans-series" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-teal-800/30 bg-teal-50 px-4 py-3 dark:bg-teal-950/30">
-            <div>
-              <h2 id="shop-romans-series" className="font-serif text-lg font-bold">{romansSeriesTitle}</h2>
-              <p className="text-sm text-muted-foreground">Moses Afolabi · Romans 1–16</p>
-            </div>
-            <Button asChild size="sm" className={christmas ? "bg-[#a51f32] text-white hover:bg-[#8f1928]" : undefined}><Link href={romansSeriesPath}>{tx("Browse the five-volume series")}</Link></Button>
-          </section>
-        )}
-
-      <section aria-labelledby="shop-catalog">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 id="shop-catalog" className="sr-only sm:not-sr-only sm:font-sans sm:text-lg sm:font-bold">{tx("Explore the catalog")}</h2>
-          <label className="relative w-full sm:max-w-xs">
-            <span className="sr-only">{tx("Search books and music")}</span>
-            <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-            <Input value={query} onChange={event => setQuery(event.target.value)} placeholder={tx("Search books and music")} className="h-9 pl-9" />
-          </label>
-        </div>
-        <div className="my-2 flex flex-wrap items-center gap-1.5" aria-label={tx("Product categories")}>
-          {filters.map(value => (
-            <Button type="button" key={value} size="sm" className={`px-2.5 text-xs sm:text-sm ${christmas && filter === value ? "bg-[#17603d] text-white hover:bg-[#134e33]" : ""}`} variant={filter === value ? "default" : "outline"} aria-pressed={filter === value} onClick={() => { setFilter(value); setTopic(""); }}>
-              {value === "Book" ? tx("Books") : tx(value)}
-            </Button>
-          ))}
-        </div>
-        {showTopics && (
-          <fieldset className="mb-3 rounded-xl border border-teal-800/20 bg-teal-50/60 px-3 pb-3 dark:bg-teal-950/25">
-            <legend className="px-1 text-xs font-semibold tracking-wide text-teal-900 dark:text-teal-200">{tx(filter === "Music" ? "Music collections" : "Book topics")}</legend>
-            <div className="mt-1 flex flex-wrap gap-1.5">
-              {["", ...topicNames].map(name => (
-                <button key={name} type="button" aria-pressed={topic === name} onClick={() => setTopic(name)}
-                  className={`inline-flex min-h-9 items-center gap-2 rounded-full border px-3 text-xs font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600 ${topic === name
-                    ? "border-teal-900 bg-teal-900 text-white dark:border-teal-300 dark:bg-teal-300 dark:text-teal-950"
-                    : "border-border bg-background text-foreground hover:border-teal-500"}`}>
-                  {tx(name || (filter === "Music" ? "All music" : "All books"))}
-                  <span className="tabular-nums opacity-75">{name ? topicCounts.get(name) ?? 0 : eligibleProducts.length}</span>
-                </button>
-              ))}
-            </div>
-          </fieldset>
-        )}
         {(filter === "All" || filter === "Music") && (
           <div className="mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-border/60 bg-muted/20 p-2" aria-label={tx("Music discovery filters")}>
             <label className="min-w-28 flex-1 text-xs font-semibold text-muted-foreground sm:max-w-52"> {tx("Song language")} <select value={musicLanguage} onChange={event => setMusicLanguage(event.target.value)}
@@ -686,44 +769,34 @@ function ShopCatalog() {
             </label>}
           </div>
         )}
-        <p aria-live="polite" className="mb-2 text-xs text-muted-foreground">
-          {groups.length ? tx(groups.length === 1 ? "{count} item" : "{count} items", {count: groups.length}) : tx("No matching items. Try a different title or category.")}
-        </p>
-        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-5">
-          {groups.map(({item: product, editions}) => {
-            const edition = productEdition.get(product.id);
-            const title = recordingTitle(edition, product.title);
-            const price = prices?.products[product.id];
-            return (
-              <li key={product.id} className="flex flex-col">
-                <Link href={shopProductPath(product.id, price?.country)} className="flex flex-1 min-w-0 flex-col rounded-xl border border-border bg-card p-2.5 font-sans shadow-sm transition-colors hover:border-teal-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary sm:p-3">
-                  <ProductArtwork product={product} artworkUrl={spiritToneArt?.artwork[product.id]} />
-                  <p className="mt-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{tx(product.kind)}</p>
-                  <h3 title={title} className="mb-2 mt-0.5 break-words text-sm font-bold leading-snug text-teal-900 dark:text-teal-200 sm:text-base">{title}</h3>
-                  <BookPageCount product={product} />
-                  {edition && <p className="mb-2 text-xs">{edition.flags} {edition.languages.join(" + ")}</p>}
-                  <div className="mt-auto flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
-                    <div className="min-w-0 space-y-1">
-                      {product.id==="christmasinmotion" ? <span className="text-sm font-semibold">7 songs · MP3 and MP4 albums</span> : seasonalCover.has(product.spiritToneSlug || "") ? <span className="block text-sm font-semibold">MP3 · MP4</span> : price
-                        ? <span className="block text-sm font-bold tabular-nums text-orange-800 dark:text-orange-300">{formatShopPrice(price)}</span>
-                        : /^\$\d+\.\d{2}$/.test(product.sourcePrice || "")
-                          ? <span className="block text-xs text-muted-foreground">{isFetching && !prices ? tx("Checking prices…") : tx("Local price unavailable")}</span>
-                          : null}
-                      {"spiritToneSlug" in product && !price?.ready &&
-                        <span className="block text-xs font-semibold text-muted-foreground">{tx("45-sec preview · View recording options")}</span>}
-                    </div>
-                    {!isAndroidReader() && !!prices && product.id!=="christmasinmotion" && !product.spiritToneSlug && !!product.requiredFileCount && !price?.ready && <span className="text-xs font-semibold text-orange-800 dark:text-orange-300">{checkoutNotice(price)}</span>}
-                    <ProductViews total={views?.[product.id]} />
-                {sales && <span className="ml-2 text-xs text-muted-foreground">{sales[product.id] ?? 0} paid sales</span>}
-                  </div>
-                </Link>
-                <RecordingLanguages shop editions={editions} />
-              </li>
-            );
-          })}
-        </ul>
-      </section>
-
+      </div>
+    </details>
+    {results&&<button className="text-sm font-semibold underline" onClick={()=>{setQuery("");setMusicLanguage("all");setMusicGenre("all");setMusicOrder("newest")}}>{tx("Clear filters")}</button>}
+    {showMusic && artError && <p role="alert">{tx("Recording formats could not be loaded.")} <button onClick={()=>void retryArt()} className="underline">{tx("Retry")}</button></p>}
+    {format && artPending && <p role="status">{tx("Loading music…")}</p>}
+    {showMusic && format!=="mp3" && <ShopShelf title={tx("MP4 Music Videos")} count={mp4s.length} wide grid={format==="mp4"}>{mp4s.map(t=>mediaCard(t,true))}</ShopShelf>}
+    {showMusic && format!=="mp4" && <ShopShelf title={tx("MP3 Songs")} count={mp3s.length} grid={format==="mp3"}>{mp3s.map(t=>mediaCard(t,false))}</ShopShelf>}
+    {visibleAlbums && <ShopShelf title={tx("Music Albums")} count={albumList.length}>{albumList.map(a=>
+      <li key={a.slug}><Link href={"/shop/album--"+a.slug} className="block">
+        <div className="relative"><img src={a.cover} loading="lazy" className="aspect-square w-full rounded-xl object-cover" alt=""/>
+          <span className={badge}>{a.editions.filter(e=>!format||e.format===format).map(e=>[e.format.toUpperCase(),!android&&priceFor(e.productId)].filter(Boolean).join(" ")).join(" · ")}</span></div>
+        <h3 className="mt-1 text-sm font-semibold">{a.title}</h3></Link></li>)}</ShopShelf>}
+    {noResults && !artPending && !artError && <p role="status">{tx("No matching items. Try a different title or category.")}</p>}
+    {!format && (results?shelf("Results",groups,true):<>
+      {showBooks && <ShopShelf title={tx("Continue Reading")} count={history.length}>{history}</ShopShelf>}
+      {showMusic && <ListeningRows/>}
+      {filter!=="Membership" && shelf("Recently Added",groups.slice(0,10))}
+      {shelf("Most Popular",popular)}
+      {[...topicRows].map(([name,items])=>shelf(name,items))}
+      {showBooks && groups.some(g=>romansVolumes.some(v=>v.id===g.item.id)) &&
+        <Link className="block rounded-lg border p-3 font-semibold text-primary" href={romansSeriesPath}>{romansSeriesTitle} ›</Link>}
+    </>)}
+    <nav className="flex flex-wrap gap-4 py-2 font-semibold text-primary underline">
+      <Link href="/shop/purchases">{tx("Shop purchases")}</Link>
+      <Link href="/music/purchases">{tx("Music purchases")}</Link>
+      <Link href="/music">{tx("SpiritTone Music")}</Link>
+      <Link href="/shop/sOkZu">{tx("SpiritTone Gold membership")}</Link>
+    </nav>
       <section className="rounded-2xl border border-orange-500/25 bg-orange-500/5 p-6 sm:p-8">
         <h2 className="font-serif text-2xl font-semibold">{tx("Have something to share?")}</h2>
         <p className="mt-2 max-w-2xl text-muted-foreground"> {tx("If you create books, music, or other resources, tell us what you would like to sell through the 365 Ministry Shop. We review each proposal before accepting products.")} </p>
@@ -742,43 +815,11 @@ function BookPageCount({ product }: { product: CatalogProduct }) {
     : tx("Page count unavailable")}</p>;
 }
 
-function WeeklyBooks() {
-  const { books, isPending, isError } = useWeeklyBooks();
-  const { data: prices } = useShopPrices();
-  return (
-    <main className="mx-auto max-w-3xl space-y-4 px-4 py-6">
-      <Helmet><title>{tx("Books of the Week")} | 365 Ministry Shop</title></Helmet>
-      <Link href="/shop" className="text-sm font-semibold text-primary underline">{tx("Browse the ministry shop")}</Link>
-      <h1 className="font-serif text-3xl font-bold">{tx("Books of the Week")}</h1>
-      {isPending && <p role="status">{tx("Loading books…")}</p>}
-      {!books.length && !isPending && <p>{tx(isError ? "The featured books are temporarily unavailable." : "No books are featured this week.")}</p>}
-      <ol className="space-y-3">
-        {books.map(book => {
-          const price = prices?.products[book.id];
-          return (
-            <li key={book.id}>
-              <Link href={shopProductPath(book.id, price?.country)} className="grid grid-cols-[min(44%,12rem)_minmax(0,1fr)] items-center gap-3 rounded-xl border bg-card p-3 hover:border-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary sm:gap-5 sm:p-4">
-                <img src={book.artworkUrl || book.image} alt="" width={192} height={288} className="aspect-[2/3] w-full rounded object-contain" />
-                <div className="min-w-0">
-                  <h2 className="break-words text-lg font-semibold leading-tight text-primary sm:text-xl md:text-2xl">{book.title}</h2>
-                  <p className="text-sm text-muted-foreground">{book.pageCount ? tx(book.pageCount === 1 ? "{count} page" : "{count} pages", { count: book.pageCount }) : tx("Page count unavailable")}</p>
-                  <p className="mt-1 font-semibold">{price ? formatShopPrice(price) : tx("Price unavailable")}</p>
-                </div>
-              </Link>
-            </li>
-          );
-        })}
-      </ol>
-    </main>
-  );
-}
-
 export default function MinistryShop() {
   useI18n();
   const catalog = useQuery<CatalogProduct[]>({ queryKey: ["/api/ministry-shop/catalog"], staleTime: 30000 });
   const [purchases] = useRoute("/shop/purchases");
-  const [weekly] = useRoute(WEEKLY_BOOKS_PATH);
-  if (weekly) return <WeeklyBooks />;
-  return <CatalogContext.Provider value={catalog.data ?? staticCatalog}>{purchases ? <MinistryShopPurchases /> : <ShopCatalog />}</CatalogContext.Provider>;
+  const [,route]=useRoute("/shop/:productId");
+  return <CatalogContext.Provider value={catalog.data ?? staticCatalog}>{purchases ? <MinistryShopPurchases /> : <ShopCatalog key={route?.productId||"all"} />}</CatalogContext.Provider>;
 }
 

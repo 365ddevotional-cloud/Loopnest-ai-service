@@ -1,3 +1,5 @@
+import { validBundleArchive, videoDownloadPath } from "./music-commerce";
+import { isPaidMusicSlug } from "../shared/music-products";
 import { seasonalCover } from "../shared/featured-calendar";
 import { getShopSalesCounts } from "./ministry-shop-sales-counts";
 import { createHmac } from "node:crypto";
@@ -18,21 +20,27 @@ export function registerMinistryShopRoutes(app: Express, verifyToken: VerifyToke
     res.set("Cache-Control", "public, max-age=180, stale-while-revalidate=300");
     try {
       const { rows } = await db.execute<{
-        id: number; slug: string; cover_image_url: string | null; language: string | null;
+        id: number; slug: string; title: string; audio_url: string | null; video_url: string | null; video_download_status: string; cover_image_url: string | null; language: string | null;
         genre: string | null; song_type: string | null;
       }>(sql`
-        SELECT id, slug, cover_image_url, language, genre, song_type
-        FROM songs WHERE is_active = true
+        SELECT id, slug, title, cover_image_url, language, genre, song_type,
+          audio_url, video_url, video_download_status
+        FROM songs WHERE is_active = true ORDER BY created_at DESC, id DESC
       `);
       const catalog = await getShopCatalog();
-      const allowed = new Set(catalog.filter(
-        item => "spiritToneSongId" in item && typeof item.spiritToneSongId === "number"
-      ).map(item => item.spiritToneSongId));
+      const bySlug = new Map(catalog.filter(p => p.spiritToneSlug).map(p => [p.spiritToneSlug, p.id]));
+      const byId = new Map(catalog.filter(p => p.spiritToneSongId).map(p => [p.spiritToneSongId, p.id]));
+      const recordings = [];
       const artwork: Record<string, string> = {};
       const metadata: Record<string, { language: string; genre: string; songType: string }> = {};
       for (const row of rows) {
-        if (!allowed.has(row.id)) continue;
-        const key = `st${String(row.id).padStart(3, "0")}`;
+        const key = bySlug.get(row.slug) || byId.get(row.id) || `song-${row.id}`;
+        // Never expose the media path. Checkout rechecks the file and entitlement.
+        const mp3 = validBundleArchive(row.audio_url);
+        const mp4 = row.video_download_status !== "disabled" && !!videoDownloadPath(row.video_url);
+        if (isPaidMusicSlug(row.slug) && (mp3 || mp4)) {
+          recordings.push({ key, slug: row.slug, title: row.title, mp3, mp4 });
+        }
         metadata[key] = {
           language: row.language || "Unspecified",
           genre: row.genre || "Unspecified",
@@ -46,7 +54,7 @@ export function registerMinistryShopRoutes(app: Express, verifyToken: VerifyToke
           artwork[key] = source;
         }
       }
-      res.json({ artwork, metadata });
+      res.json({ artwork, metadata, recordings });
     } catch {
       res.status(503).json({ message: "SpiritTone catalog metadata is temporarily unavailable." });
     }

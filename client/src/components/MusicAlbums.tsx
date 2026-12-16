@@ -6,15 +6,15 @@ import MusicPurchasePanel, { useMusicCatalog } from "./MusicPurchasePanel";
 import { formatMusicPrice } from "../../../shared/music-regions";
 import { isAndroidReader } from "@/lib/android-reader";
 
-type Album = {
+export type Album = {
   slug: string; title: string; description: string; cover: string;
   tracks: { slug: string; title: string; lyrics?: string | null }[];
   editions: { format: "mp3" | "mp4"; productId: string }[];
 };
 
-export default function MusicAlbums({ only }: { only?: string } = {}) {
+export default function MusicAlbums({ only, country }: { only?: string; country?: string } = {}) {
   const [selected, setSelected] = useState<string>();
-  const { data: catalog } = useMusicCatalog();
+  const { data: catalog } = useMusicCatalog(country);
   const { data } = useQuery<Album[]>({ queryKey: ["/api/music-albums"] });
   const albums = data?.filter(a=>!only || a.slug===only);
   if (!albums?.length) return null;
@@ -52,7 +52,7 @@ export default function MusicAlbums({ only }: { only?: string } = {}) {
           {savings > 0 && catalog ? ` · Save ${formatMusicPrice(savings, catalog.currency)}` : ""}
         </Button>;
       })}</div>}
-      {album.editions.some(edition => edition.productId === selected) && selected && <MusicPurchasePanel productId={selected} />}
+      {album.editions.some(edition => edition.productId === selected) && selected && <MusicPurchasePanel key={selected} country={country} productId={selected} />}
     </article>)}
   </section>;
 }

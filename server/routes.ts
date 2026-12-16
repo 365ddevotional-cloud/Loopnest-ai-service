@@ -27,7 +27,7 @@ import { registerMinistryShopCommerce } from "./ministry-shop-commerce";
 import { registerMinistryShopRoutes } from "./ministry-shop";
 import { registerBibleCardTranslation } from "./bible-card-translation";
 import { registerAdminAuth } from "./admin-auth";
-import { registerMusicCommerceRoutes } from "./music-commerce";
+import { registerMusicCommerceRoutes, videoDownloadPath } from "./music-commerce";
 import { ensureAudienceAnalyticsTables, recordBrowserVisit, recordAudienceSongEvent, getAudienceAnalytics, savePlayStoreVisit, recordFeatureUsage, getFeatureUsage } from "./audience-analytics";
 import { ensureMusicOrdersTable, musicOrderStorage } from "./music-commerce-storage";
 import { getMusicDownloadUrl } from "./integrations/object_storage/routes";
@@ -173,7 +173,7 @@ function requireAdmin(req: Request, res: Response, next: NextFunction) {
 
 // Keep the existing God Got Me artwork tied to that song across the featured
 // banner, library, collection, and detail API responses.
-function withSongArtwork<T extends { id?: number; audioUrl?: string | null; videoUrl?: string | null; slug: string; title: string; coverImageUrl?: string | null }>(song: T) {
+function withSongArtwork<T extends { id?: number; audioUrl?: string | null; videoUrl?: string | null; videoDownloadStatus?: string | null; slug: string; title: string; coverImageUrl?: string | null }>(song: T) {
   song = withLyrics(song);
   const measured = (measuredSongDurations as Record<string, { path: string; seconds: number }>)[song.slug];
   const durationSeconds = measured?.path === (song.videoUrl || song.audioUrl) ? measured?.seconds : undefined;
@@ -183,6 +183,10 @@ function withSongArtwork<T extends { id?: number; audioUrl?: string | null; vide
     return {...song,durationSeconds,coverImageUrl:seasonalCover.get(song.slug) ?? song.coverImageUrl, audioUrl:song.audioUrl ? `/api/songs/${song.id}/audio` : null,
       videoUrl:null, paidVideo:!!song.videoUrl, downloadStatus:"paid",
       fiveSongEligible: /^\/objects\/uploads\/[a-f0-9-]{36}$/.test(song.audioUrl || "") };
+  }
+  // Paid videos are fulfilled through the signed purchase flow only.
+  if (song.videoDownloadStatus !== "disabled" && videoDownloadPath(song.videoUrl)) {
+    song = { ...song, videoUrl: null, paidVideo: true };
   }
   if (christmasPreview(song.slug) && song.audioUrl) {
     return { ...song, durationSeconds, audioUrl: `/api/songs/${song.id}/audio`, fiveSongEligible: /^\/objects\/uploads\/[a-f0-9-]{36}$/.test(song.audioUrl) };
@@ -1301,8 +1305,11 @@ export async function registerRoutes(
       const key = req.params.objectPath;
       if (!key.startsWith("uploads/")) return next();
       if (!/^uploads\/[a-f0-9-]{36}$/.test(key)) return res.status(404).end();
-      const {rows} = await conversationPool.query("SELECT slug FROM songs WHERE audio_url=$1 OR video_url=$1", ["/objects/"+key]);
-      const match = rows.some(s=>protectedSongs.has(s.slug));
+      const {rows} = await conversationPool.query(
+        "SELECT slug, video_url, video_download_status FROM songs WHERE audio_url=$1 OR video_url=$1 OR right(video_url, length($2::text))=$2",
+        ["/objects/"+key, key]);
+      const match = rows.some(s => protectedSongs.has(s.slug) ||
+        (s.video_download_status !== "disabled" && videoDownloadPath(s.video_url) === "/objects/"+key));
       if(match) return res.status(402).end();
       next();
     } catch {res.status(503).end();}

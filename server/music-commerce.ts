@@ -43,7 +43,7 @@ export function validBundleArchive(path: unknown): path is string {
 
 // Video URLs may be stored as an object path or as the public R2 URL. Only
 // known uploads in our own bucket can become paid download products.
-function videoDownloadPath(url: unknown): string | null {
+export function videoDownloadPath(url: unknown): string | null {
   if (typeof url !== "string") return null;
   const key = url.replace(/^https?:\/\/[^/]+\/?/, "").replace(/^\/?objects\//, "")
     .replace(/^\/?\.private\//, "").replace(/^\/+/, "");

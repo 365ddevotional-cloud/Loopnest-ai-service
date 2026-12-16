@@ -2,6 +2,7 @@ import { trackFeatureUsage } from "@/lib/feature-usage";
 import { useChristmasBackground } from "@/hooks/useChristmasBackground";
 import { featureTileClass } from "@/components/homeFeatureTile";
 import { translateAppText as tx } from "@/utils/i18n";
+import { SongMiniCard } from "@/components/SongOfTheWeek";
 import { ShopFeature } from "@/components/ShopFeature";
 import { GooglePlayReviewLink } from "@/components/GooglePlayReviewLink";
 import { useQuery } from "@tanstack/react-query";
@@ -207,7 +208,8 @@ export default function SundaySchool() {
       </Helmet>
 
       <div className={`max-w-4xl mx-auto space-y-10 ${christmasBackground}`} style={christmasStyle}>
-        <div className="grid grid-cols-2 divide-x overflow-hidden rounded-xl border border-border/70" data-testid="sunday-school-feature-strip">
+        <div className="grid grid-cols-3 divide-x overflow-hidden rounded-xl border border-border/70" data-testid="sunday-school-feature-strip">
+          <SongMiniCard compact />
           <ShopFeature compact christmas={christmas} />
           <Link href="/sunday-school/translation" onClick={() => trackFeatureUsage("language_open")} className={`${featureTileClass} flex-col gap-0.5 text-center ${christmas ? "!bg-[#a51f32] !text-white hover:!bg-[#8f1928]" : ""}`}>
             <Globe2 className={`h-4 w-4 ${christmas ? "text-white" : "text-primary"}`} aria-hidden="true" />

@@ -8,6 +8,7 @@ import {PreparedAudioPlayer,PreparedScriptureCredit} from '@/components/Prepared
 import { useI18n } from "@/hooks/useI18n";
 import { ContentLanguageNotice } from "@/components/ContentLanguageNotice";
 import { ScriptureLinks } from "@/components/ScriptureReading";
+import { SongMiniCard } from "@/components/SongOfTheWeek";
 import { ShopFeature } from "@/components/ShopFeature";
 import { useQuery } from "@tanstack/react-query";
 import { useParams, Link } from "wouter";
@@ -189,7 +190,7 @@ export default function SundaySchoolLessonPage() {
       </Helmet>
 
       <div className="max-w-3xl mx-auto space-y-6">
-        <ShopFeature />
+        <div className="grid grid-cols-2 divide-x overflow-hidden rounded-xl border"><SongMiniCard compact /><ShopFeature compact /></div>
         <ReadingLanguageNotice/>
         {!(lesson as any)._translatedTo&&<ContentLanguageNotice />}
         <PreparedScriptureCredit source={lesson}/>

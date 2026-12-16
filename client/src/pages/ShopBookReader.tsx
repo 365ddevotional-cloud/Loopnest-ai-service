@@ -33,6 +33,15 @@ export default function ShopBookReader() {
   }
   const reader=useQuery<ReaderEdition>({queryKey:['shop-reader',user?.uid,editionId],enabled:!!user && !!editionId,retry:false,queryFn:()=>call('')});
   const book=reader.data;
+  useEffect(() => {
+    if (!user || !book || !editionId) return;
+    try {
+      const key = "365-reader-history:" + user.uid;
+      const previous = JSON.parse(localStorage.getItem(key) || "[]");
+      const entry = { id: book.productId, editionId };
+      localStorage.setItem(key, JSON.stringify([entry, ...previous.filter((p: {id:string}) => p.id !== entry.id)].slice(0, 10)));
+    } catch { /* Reader access and position are managed by the server. */ }
+  }, [user?.uid, book?.productId, editionId]);
   const latest=useRef({index,speed,book}); latest.current={index,speed,book};
   const save=async () => {
     const state=latest.current;

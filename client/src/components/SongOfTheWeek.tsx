@@ -1,3 +1,4 @@
+import { FeatureArt, Features } from "./ShopShelf";
 import { trackFeatureUsage } from "@/lib/feature-usage";
 import { useChristmasBackground } from "@/hooks/useChristmasBackground";
 import { ChristmasInstrumentalLink } from "@/components/ChristmasInstrumentalLink";
@@ -316,7 +317,12 @@ export function SongOfTheWeek() {
   const {data}=useDailySongs();
   return <>{data?.map((song,index)=><DailySong key={song.id} song={song} index={index}/>)}</>;
 }
-function DailySong({song,index}:{song:Song,index:number}) {
+export function WeeklyMusicFeature() {
+  const {data,isPending,isError}=useDailySongs();
+  if (!data?.length) return <p role="status">{isPending?"Loading music…":isError?"Weekly music is unavailable.":"No song is scheduled today. Explore the music below."}</p>;
+  return <Features label="Song of the Week">{data.map((song,index)=><DailySong key={song.id} song={song} index={index} shop />)}</Features>;
+}
+function DailySong({song,index,shop=false}:{song:Song,index:number,shop?:boolean}) {
   const { className: christmasBackground } = useChristmasBackground();
   const christmas = Boolean(christmasBackground);
   const colors = songControlColors[christmas ? "christmas" : "regular"];
@@ -404,6 +410,33 @@ function DailySong({song,index}:{song:Song,index:number}) {
   if (!song) return null;
 
   const hasCover = !!song.coverImageUrl;
+  if (shop) return <div ref={playerSection} className="space-y-2">
+    <Link href={`/music/${song.slug}`} className="block">
+      <FeatureArt title={song.title} label="Song of the Week" credit={song.artist || song.labelName} image={song.coverImageUrl}/>
+    </Link>
+    <div className="flex items-center gap-2 text-xs tabular-nums">
+      {formatTime(currentTime)}
+      <input type="range" className="min-w-0 flex-1 accent-teal-800" aria-label="Playback position" min={0} max={duration||1} value={Math.min(currentTime,duration||1)} disabled={!duration} onChange={e=>seek(Number(e.target.value))}/>
+      {duration?formatTime(duration):"–:––"}
+    </div>
+    <div className="flex gap-2">
+      <Button className="min-h-11 flex-1 gap-2 bg-teal-800 text-white hover:bg-teal-900" onClick={togglePlay} disabled={audioLoading}>
+        {isPlaying?<Pause size={17}/>:<Play size={17}/>}{audioLoading?"Loading…":isPlaying?"Pause":"Play"}
+      </Button>
+      <Button className="min-h-11 flex-1 gap-2" variant="outline" onClick={()=>setShowLyrics(true)}><FileText size={16}/>Lyrics</Button>
+      <Button variant="outline" className="size-11" aria-label="Favorite" aria-pressed={isFavorite} onClick={toggleFavorite}><Heart size={18} className={isFavorite?"fill-current":""}/></Button>
+    </div>
+    {audioError && <p role="alert">{audioError}</p>}
+    <div className="flex flex-wrap justify-between gap-x-3 text-sm font-semibold text-primary">
+      <button className="min-h-10" onClick={handleShare}>Share</button>
+      <button className="min-h-10" onClick={()=>setShowTestimony(true)}>Testimony</button>
+      <Link className="inline-flex min-h-10 items-center underline" href={`/music/${song.slug}`}>{isAndroidReader()?"Song details":"Buy & Download"}</Link>
+    </div>
+    <RecordingLanguages editions={editions}/>
+    <ChristmasInstrumentalLink slug={song.slug} />
+    <LyricsModal song={song} open={showLyrics} onClose={()=>setShowLyrics(false)} />
+    <TestimonyModal song={song} open={showTestimony} onClose={()=>setShowTestimony(false)} />
+  </div>;
 
   return (
     <>
@@ -681,14 +714,15 @@ function DailySong({song,index}:{song:Song,index:number}) {
 export function SongMiniCard({ compact = false }: { compact?: boolean } = {}) {
   const {data}=useDailySongs();
   const song=data?.[0];
+  const [,openShop]=useLocation();
   const { isPlaying: miniIsPlaying, togglePlay } = useAudioPlayer(song);
 
   const handlePlayPause = () => {
     trackFeatureUsage("weekly_song_open");
     // Start inside the tap so iPhone keeps user activation. Navigation and
     // scrolling must not delay or synthesize the audio-start gesture.
-    if(data?.length!==2) togglePlay();
-    document.getElementById("song-of-the-week-full")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    if(data?.length===1 && !miniIsPlaying) togglePlay();
+    openShop("/shop/music");
   };
 
   if (compact) {
@@ -705,7 +739,7 @@ export function SongMiniCard({ compact = false }: { compact?: boolean } = {}) {
         aria-label={`Song of the Week: ${song.title}`} data-testid="home-weekly-song">
         {label}
       </button>
-    ) : <Link href="/music" className={tileClass} onClick={() => trackFeatureUsage("weekly_song_open")}>{label}</Link>;
+    ) : <Link href="/shop/music" className={tileClass} onClick={() => trackFeatureUsage("weekly_song_open")}>{label}</Link>;
   }
   if (!song) return null;
 
