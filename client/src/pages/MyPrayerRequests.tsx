@@ -282,7 +282,7 @@ export default function MyPrayerRequests() {
                         >
                           <div className="flex items-center justify-between gap-2 mb-1 flex-wrap">
                             <span className="text-xs font-medium text-muted-foreground">
-                              {msg.senderType === "admin" ? (/Moses Afolabi\s*$/i.test(msg.message) ? "Moses Afolabi" : tx("Ministry Team")) : msg.senderType === "automated" ? tx("365 Daily Devotional (automated)") : tx("You")}
+                              {msg.senderType === "admin" ? (/Moses Afolabi\s*$/i.test(msg.message) ? "Moses Afolabi" : tx("Ministry Team")) : msg.senderType === "automated" ? "365 Daily Devotional" : tx("You")}
                             </span>
                             <span className="text-xs text-muted-foreground">
                               {msg.createdAt ? format(new Date(msg.createdAt), "MMM d, h:mm a") : ""}

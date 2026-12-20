@@ -1448,7 +1448,7 @@ function PrayerInbox() {
                     >
                       <div className="flex items-center justify-between gap-2 mb-1 flex-wrap">
                         <span className="text-xs font-medium text-muted-foreground">
-                          {msg.senderType === "admin" ? (/Moses Afolabi\s*$/i.test(msg.message) ? "Moses Afolabi" : "Admin") : msg.senderType === "automated" ? "365 Daily Devotional (automated)" : "User"}
+                          {msg.senderType === "admin" ? (/Moses Afolabi\s*$/i.test(msg.message) ? "Moses Afolabi" : "Admin") : msg.senderType === "automated" ? "365 Daily Devotional" : "User"}
                         </span>
                         <div className="flex items-center gap-2">
                           {msg.senderType === "admin" && (
@@ -2165,7 +2165,7 @@ function MessagesInbox() {
                                 <Sparkles className="w-3 h-3" />
                                 AI Assistant
                               </>
-                            ) : msg.senderType === "automated" ? "365 Daily Devotional (automated)" : "Admin"}
+                            ) : msg.senderType === "automated" ? "365 Daily Devotional" : "Admin"}
                           </span>
                           <span className="text-xs text-muted-foreground">
                             {msg.createdAt ? format(new Date(msg.createdAt), "MMM d, h:mm a") : ""}
