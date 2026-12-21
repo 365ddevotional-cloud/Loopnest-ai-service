@@ -14,7 +14,8 @@ import {S3Client,HeadObjectCommand} from '@aws-sdk/client-s3';
 Object.assign(process.env,{DATABASE_URL:'postgres://fixture:fixture@localhost/unused',NODE_ENV:'test',
  R2_ACCOUNT_ID:'fixture',R2_BUCKET_NAME:'public-fixture',SHOP_R2_PRIVATE_BUCKET:'private-fixture',
  SHOP_R2_ACCESS_KEY_ID:'fixture',SHOP_R2_SECRET_ACCESS_KEY:'fixture',STRIPE_SECRET_KEY:'sk_test_fixture',
- STRIPE_SHOP_WEBHOOK_SECRET:'whsec_isolated_before_eden',SHOP_STRIPE_COUNTRIES:'US',SHOP_CHECKOUT_ENABLED:'true'});
+ STRIPE_SHOP_WEBHOOK_SECRET:'whsec_isolated_before_eden',SHOP_STRIPE_COUNTRIES:'US,NG',SHOP_CHECKOUT_ENABLED:'true',
+ MUSIC_REGIONAL_PRICES_JSON:JSON.stringify({US:{single:50,five:299},NG:{single:20000,five:100000}})});
 const {db,pool}=await import('./db');
 const {registerMinistryShopCommerce}=await import('./ministry-shop-commerce');
 
@@ -67,7 +68,7 @@ test('Before Eden: isolated checkout, signed payment confirmation, complete 275-
  process.env.OWNER_LIBRARY_BACKUP_EMAIL='reader@example.invalid'; // Obsolete overrides cannot grant owner access.
  registerMinistryShopCommerce(app,async token=>{
   if(token==='invalid')throw new Error('Invalid test identity');
-  return {uid:token,email:token==='owner1'||token==='unverified-owner'?'365ddevotional@gmail.com':token==='owner2'?'smefas37@gmail.com':'reader@example.invalid',email_verified:!['unverified','unverified-owner'].includes(token)};
+  return {uid:token,email:token==='owner1'||token==='unverified-owner'?'365ddevotional@gmail.com':token==='owner2'?'smefas37@gmail.com':token==='buyer'?'reader@example.invalid':`${token}@example.invalid`,email_verified:!['unverified','unverified-owner'].includes(token)};
  },(_req,res)=>{res.sendStatus(401);},{stripe});
  const buy=(overrides:any={},who='buyer')=>request(app).post('/api/ministry-shop/checkout').set('authorization','Bearer '+who).send({productId:bookId,country:'US',currency:'USD',amount:999,acceptedDownloadPolicy:true,...overrides});
  const download=(sessionId:string,who='buyer')=>request(app).post('/api/ministry-shop/download').set('authorization','Bearer '+who).send({sessionId});
@@ -116,6 +117,10 @@ test('Before Eden: isolated checkout, signed payment confirmation, complete 275-
   assert.equal((await PDFDocument.load(customerFile.body)).getPageCount(),275);
   order.download_expires_at=new Date(Date.now()-1000).toISOString();assert.equal((await download(order.session_id)).status,410,'expired access rejected');
   order.download_expires_at=expires;assert.equal((await event('charge.refunded',{payment_intent:'pi_isolated'})).status,204);assert.equal((await download(order.session_id)).status,403,'refunded purchase cannot download');
+  const nigeria=await buy({country:'NG',currency:'NGN',amount:399600,confirmNigeria:true},'nigerian-reader');
+  assert.equal(nigeria.status,200,JSON.stringify(nigeria.body));assert.equal(nigeria.body.checkoutUrl,'https://checkout.stripe.com/isolated-fixture');
+  const ngOrder=orders.find(o=>o.firebase_uid==='nigerian-reader');assert.ok(ngOrder);assert.equal(ngOrder.status,'pending');assert.equal(ngOrder.currency,'NGN');assert.equal(ngOrder.amount,399600);
+  assert.equal((await download(ngOrder.session_id,'nigerian-reader')).status,403,'Nigeria checkout must also be paid before download');
  }finally{dbMock.mock.restore();selectMock.mock.restore();transaction.mock.restore();storage.mock.restore();await pool.end();}
 });
 
