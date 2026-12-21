@@ -425,7 +425,7 @@ export default function Bible() {
               className="p-4 md:p-6"
             >
               <div className={`prose prose-stone ${bibleFontSizeClasses[fontSize]} max-w-none`}>
-                {syncError && <p role="status" className="text-sm">Couldn’t refresh your promise highlights. Check your connection and reopen the Bible.</p>}
+                {syncError && <p role="status" className="text-sm">{syncError}</p>}
                 {chapterData.verses.map((verse) => {
                   const userHighlight = verseHighlights.get(verse.verse);
                   const key = `${position.bookId}:${position.chapter}:${verse.verse}`;

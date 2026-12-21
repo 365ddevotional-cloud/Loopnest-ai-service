@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { BookOpen, Check, ChevronLeft, Highlighter, X } from "lucide-react";
 import { useLocation } from "wouter";
 import { highlights, inks, promiseKey, type PromiseStyle } from "@shared/promise-marks";
-import { promiseAppearance, usePromiseMarks } from "@/hooks/usePromiseMarks";
+import { promiseAppearance, promiseSyncMessage, usePromiseMarks } from "@/hooks/usePromiseMarks";
 import type { ClaimedItem } from "./GameTypes";
 import { rememberRound } from "./promise-draft";
 import "./promise-highlights.css";
@@ -78,8 +78,8 @@ function HighlightFlow({claimed, resume, dark, children}: Props) {
     try {
       await save(selected, style);
       setStep("saved");
-    } catch {
-      setError("Your save wasn’t confirmed. Check your connection and try again.");
+    } catch (error) {
+      setError(promiseSyncMessage(error));
     } finally { setBusy(false); }
   }
 
@@ -151,7 +151,7 @@ function HighlightFlow({claimed, resume, dark, children}: Props) {
           {!hasFormat && <p>Choose bold, a text color or a highlight color to save.</p>}
         </>}
         {step === "saved" && uid && <>
-          <p>{countText(selected.length)} saved. Choose a reference to read the full verse. Tap its number in the Bible to remove the formatting.</p>
+          <p>{countText(selected.length)} saved. Choose a reference to open the full verse in your Bible.</p>
           <div className="pm-links">
             {selected.map(key => <a key={key} href={bibleUrl(key)}><BookOpen size={16}/>{unique.get(key)?.ref}</a>)}
           </div>
@@ -169,7 +169,10 @@ function HighlightFlow({claimed, resume, dark, children}: Props) {
               <button className="pm-primary" type="button" onClick={() => signIn(false)}>Sign in</button>
             </>}
           </>}
-          {step === "saved" && <button className="pm-primary" type="button" onClick={() => setStep(null)}>Done</button>}
+          {step === "saved" && uid && <>
+            <button type="button" onClick={() => setStep(null)}>Done</button>
+            <a className="pm-primary" href={bibleUrl(selected[0])}><BookOpen size={18}/> Open in my Bible</a>
+          </>}
         </div>
       </>}
     </dialog>

@@ -14,7 +14,7 @@ const update = z.object({
 }).strict();
 
 export function registerPromiseMarks(app: Express, pool: Pick<Pool, "query">,
-  verify: (token: string) => Promise<string>) {
+  verify: (token: string) => Promise<{ uid: string; email?: string; email_verified?: boolean }>) {
   const path = "/api/user/bible/promise-marks";
   let ready: Promise<unknown> | undefined;
   const account: RequestHandler = async (req, res, next) => {
@@ -25,8 +25,9 @@ export function registerPromiseMarks(app: Express, pool: Pick<Pool, "query">,
       return;
     }
     try {
-      res.locals.promiseUid = await verify(bearer.slice(7));
-      if (!res.locals.promiseUid) throw new Error();
+      const claims = await verify(bearer.slice(7));
+      if (!claims.uid || !claims.email || claims.email_verified !== true) throw new Error();
+      res.locals.promiseUid = claims.uid;
     } catch {
       res.status(401).json({ message: "Sign in with a verified email account." });
       return;

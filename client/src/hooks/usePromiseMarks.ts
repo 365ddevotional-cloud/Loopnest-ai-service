@@ -3,6 +3,13 @@ import { useUser } from "@/contexts/UserContext";
 import { highlights, inks, type PromiseMarks, type PromiseStyle } from "@shared/promise-marks";
 
 const endpoint = "/api/user/bible/promise-marks";
+const signInMessage = "Please sign in again with your verified email to sync your Bible highlights.";
+class PromiseSyncError extends Error {}
+
+export function promiseSyncMessage(error: unknown) {
+  return error instanceof PromiseSyncError ? error.message :
+    "Couldn’t confirm your Bible highlights. Please try again.";
+}
 
 export function promiseAppearance(style: PromiseStyle, dark: boolean) {
   const background = highlights[style.highlight];
@@ -19,9 +26,12 @@ export function usePromiseMarks() {
   const client = useQueryClient();
   const queryKey = [endpoint, uid];
   async function request(method: string, body?: object, signal?: AbortSignal) {
-    if (!user || !uid) throw new Error("Sign in with your verified email to continue.");
+    if (!user || !uid) throw new PromiseSyncError(signInMessage);
     const send = async (refresh: boolean) => {
-      const token = await user.getIdToken(refresh);
+      const token = await user.getIdToken(refresh).catch((error: unknown) => {
+        if ((error as {code?: string})?.code === "auth/network-request-failed") throw error;
+        throw new PromiseSyncError(signInMessage);
+      });
       return fetch(endpoint, {
         method, cache: "no-store", signal,
         headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
@@ -30,9 +40,10 @@ export function usePromiseMarks() {
     };
     let response = await send(false);
     if (response.status === 401) response = await send(true);
-    if (response.status === 401) throw new Error("Please sign in again with a verified email.");
+    if (response.status === 401) throw new PromiseSyncError(signInMessage);
+    if (response.status === 400) throw new PromiseSyncError("Please check the selected verses and formatting, then try again.");
     if (!response.ok || (method !== "GET" && response.status !== 204)) {
-      throw new Error("Could not sync with your Bible. Please try again.");
+      throw new PromiseSyncError("Bible highlights are temporarily unavailable. Please try again shortly.");
     }
     return response;
   }
@@ -60,7 +71,8 @@ export function usePromiseMarks() {
   }
 
   return {
-    uid, loading, marks: uid ? query.data : undefined, syncError: !!uid && query.isError,
+    uid, loading, marks: uid ? query.data : undefined,
+    syncError: uid && query.isError ? promiseSyncMessage(query.error) : null,
     save: (keys: string[], style: PromiseStyle) => change(keys, style),
     remove: (key: string) => change([key]),
   };

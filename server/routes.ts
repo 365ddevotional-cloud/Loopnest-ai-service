@@ -105,7 +105,7 @@ async function getFirebaseCerts(): Promise<Record<string, string>> {
 
 const FIREBASE_PROJECT_ID = process.env.VITE_FIREBASE_PROJECT_ID || "loopnest-app";
 
-async function verifyFirebaseToken(idToken: string, requireVerifiedEmail = false): Promise<string> {
+async function verifyFirebaseToken(idToken: string): Promise<string> {
   const certs = await getFirebaseCerts();
   const client = new OAuth2Client();
   const ticket = await (client as any).verifySignedJwtWithCertsAsync(
@@ -115,9 +115,6 @@ async function verifyFirebaseToken(idToken: string, requireVerifiedEmail = false
     [`https://securetoken.google.com/${FIREBASE_PROJECT_ID}`]
   );
   const payload = ticket.getPayload() as Record<string, any>;
-  if (requireVerifiedEmail && (!payload.email || payload.email_verified !== true)) {
-    throw new Error("Verified email required");
-  }
   return payload.sub as string;
 }
 
@@ -262,7 +259,8 @@ export async function registerRoutes(
     console.error("Motion import stopped",stage);
   });
   registerBibleCardTranslation(app, conversationPool);
-  registerPromiseMarks(app, conversationPool, token => verifyFirebaseToken(token, true));
+  // Use the app's Firebase project in firebase-admin, independent of legacy VITE settings.
+  registerPromiseMarks(app, conversationPool, verifyShopToken);
   registerMinistryShopCommerce(app, verifyShopToken, requireAdmin);
 
   registerAsvChapters(app);

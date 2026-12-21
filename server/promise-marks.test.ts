@@ -23,8 +23,12 @@ test("only the authenticated uid can supply the owner of a bounded, validated ba
   const app = express();
   app.use(express.json());
   registerPromiseMarks(app, pool, async token => {
-    if (token !== "valid") throw new Error("unverified");
-    return "reader-a";
+    if (token === "invalid") throw new Error("invalid token");
+    return {
+      uid: token === "missing-id" ? "" : "reader-a",
+      email: token === "missing-email" ? undefined : "a@example.test",
+      email_verified: token !== "unverified",
+    };
   });
   const server = app.listen(0, "127.0.0.1");
   t.after(() => { server.close(); });
@@ -39,7 +43,9 @@ test("only the authenticated uid can supply the owner of a bounded, validated ba
   const key = "matthew:11:28";
   const style = { bold: true, ink: "Blue", highlight: "Yellow" };
   for (const method of ["GET", "DELETE", "PUT"]) {
-    assert.equal((await send(method, undefined, "unverified")).status, 401);
+    for (const token of ["unverified", "invalid", "missing-email", "missing-id"]) {
+      assert.equal((await send(method, undefined, token)).status, 401);
+    }
   }
   for (const body of [
     {keys:[key], style, uid:"other"}, {keys:[], style}, {keys:Array(8).fill(key), style},
