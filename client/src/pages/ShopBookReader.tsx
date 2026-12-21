@@ -1,3 +1,5 @@
+import {Volume2} from 'lucide-react';
+import {SholaPlayer,type SholaHandle} from '@/components/SholaPlayer';
 import { translateAppText as tx } from "@/utils/i18n";
 import { useI18n } from "@/hooks/useI18n";
 import { useEffect, useRef, useState } from "react";
@@ -14,6 +16,7 @@ export default function ShopBookReader() {
   const natural=!!naturalParams;
   const {user,getIdToken}=useUser();
   const editionId=naturalParams?.editionId??params?.editionId??'';
+  const shola=useRef<SholaHandle>(null);
   const audio=useRef<HTMLAudioElement>(null);
   const requestVersion=useRef(0);
   const timer=useRef<ReturnType<typeof setTimeout>>();
@@ -26,12 +29,12 @@ export default function ShopBookReader() {
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState('');
   const [narrationVoice,setNarrationVoice]=useState('');
-  async function call(path:string,method='GET',body?:object) {
+  async function call(path:string,method='GET',body?:object,signal?:AbortSignal) {
     const token=await getIdToken();
     if(!token) throw new Error('Sign in to open this book.');
-    const response=await fetch(`${natural?'/api/natural-voice/books':'/api/ministry-shop/reader'}/${editionId}${path}`,{method,headers:{Authorization:`Bearer ${token}`,...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined});
+    const response=await fetch(`${natural?'/api/natural-voice/books':'/api/ministry-shop/reader'}/${editionId}${path}`,{signal,method,headers:{Authorization:`Bearer ${token}`,...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined});
     const data=await response.json();
-    if(!response.ok) throw new Error(data.message??'Book unavailable.');
+    if(!response.ok) throw Object.assign(new Error(data.message??'Book unavailable.'),{status:response.status});
     return data;
   }
   const reader=useQuery<ReaderEdition>({queryKey:['shop-reader',natural,user?.uid,editionId],enabled:!!user && !!editionId,retry:false,queryFn:()=>call('')});
@@ -49,7 +52,7 @@ export default function ShopBookReader() {
   const save=async () => {
     const state=latest.current;
     const paragraph=state.book?.paragraphs[state.index];
-    if(paragraph) await call('/position','PUT',{paragraphId:paragraph.id,seconds:audio.current?.currentTime??0,speed:state.speed});
+    if(paragraph) await call('/position','PUT',{paragraphId:paragraph.id,seconds:natural?(shola.current?.seconds()??0):(audio.current?.currentTime??0),speed:state.speed});
   };
   useEffect(()=> {
     if(!book) return;
@@ -66,6 +69,7 @@ export default function ShopBookReader() {
   useEffect(()=>{const player=audio.current;return ()=>{player?.pause();nextRecording.current=undefined;};},[book?.id,user?.uid]);
 
   async function start(nextIndex:number,seconds=0,attempt=0,version?:number) {
+    if(natural){shola.current?.jump(nextIndex);return;}
     if(!book?.audioOwned || !book.paragraphs[nextIndex]) return;
     const current=version ?? ++requestVersion.current;
     clearTimeout(timer.current);timer.current=undefined;
@@ -113,7 +117,7 @@ export default function ShopBookReader() {
     } else await start(index,resumeSeconds.current);
   }
   if(!user) return <main className="mx-auto max-w-3xl p-6"><h1 className="text-2xl font-bold">{tx("Your book reader")}</h1><Button asChild className="mt-5"><Link href={`/signin?return=${encodeURIComponent((natural?'/shop/listen/':'/shop/read/')+editionId)}`}>{tx("Sign in to read")}</Link></Button></main>;
-  return <main className="mx-auto max-w-3xl px-4 py-7 pb-44">
+  return <main className="mx-auto max-w-3xl px-4 py-7 pb-64">
     <Link href={natural?'/shop/natural-voice':'/shop/purchases'} className="text-primary underline">{natural?'← Natural Voice Books':tx("← Your purchases")}</Link>
     {reader.isLoading && <p className="mt-5">{tx("Opening your book…")}</p>}
     {reader.error && <p role="alert" className="mt-5">{reader.error.message} {natural&&<Link className="underline" href="/shop/natural-voice">View the monthly plan</Link>}</p>}
@@ -132,10 +136,15 @@ export default function ShopBookReader() {
       </article>
       <section aria-label={tx("Audiobook player")} className="fixed inset-x-0 bottom-0 z-40 border-t bg-background p-3 shadow-lg">
         <div className="mx-auto max-w-3xl space-y-2">
-          {book.audioOwned ? <>
+          {book.audioOwned && natural ? <SholaPlayer key={user.uid+':'+editionId+':'+book.id} ref={shola}
+            parts={book.paragraphs} initial={Math.max(0,book.paragraphs.findIndex(p=>p.id===book.position?.paragraphId))}
+            seconds={book.position?.seconds} rate={book.position?.speed} onRate={setSpeed} onPauseSave={()=>void save().catch(()=>{})}
+            request={(paragraphId,signal)=>call('/audio','POST',{paragraphId},signal)}
+            onSection={i=>{setIndex(i);document.getElementById('passage-'+i)?.scrollIntoView({block:'center',behavior:'smooth'});}}/>
+          : book.audioOwned ? <>
             <div className="flex flex-wrap items-center gap-2">
               <Button variant="outline" disabled={index===0} onClick={()=>void start(index-1)}>{tx("Previous")}</Button>
-              <Button onClick={()=>void toggle()}>{busy?tx("Cancel preparation"):active?tx("Pause"):tx("Play")}</Button>
+              <Button onClick={()=>void toggle()}><Volume2 aria-hidden size={18}/>{busy?tx("Cancel preparation"):active?tx("Pause"):tx("Play")}</Button>
               <Button variant="outline" disabled={index>=book.paragraphs.length-1} onClick={()=>void start(index+1)}>{tx("Next")}</Button>
               <label className="ml-auto text-sm">{tx("Speed")} <select className="rounded border bg-background p-2" value={speed} onChange={e=>setSpeed(Number(e.target.value))}>{[.75,1,1.25,1.5,1.75,2].map(s=><option key={s} value={s}>{s}×</option>)}</select></label>
             </div>

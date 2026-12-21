@@ -1,3 +1,4 @@
+import {Volume2} from 'lucide-react';
 import {useState} from 'react';
 import {useQuery,useMutation} from '@tanstack/react-query';
 import {Link} from 'wouter';
@@ -18,7 +19,7 @@ export default function NaturalVoiceLibrary(){
  return <main className="mx-auto max-w-5xl py-5">
   <Link className="underline" href="/shop">← Ministry Shop</Link>
   <h1 className="mt-5 font-serif text-3xl font-bold">Natural Voice Books</h1>
-  <p className="mt-3 text-lg">Read and listen with Sola, our warm, realistic English voice.</p>
+  <p className="mt-3 text-lg">Read and listen with Shola, our warm, realistic English voice.</p>
   <section className="mt-6 space-y-4 rounded-xl border border-orange-300 p-5" aria-label="Natural Voice monthly plan">
    <h2 className="text-2xl font-bold">$8.99 USD per month</h2>
    <p>Read books in the app and listen as often as you like during your subscription. Your place saves automatically. Newly requested narration is saved section by section and reused for other readers.</p>
@@ -43,7 +44,7 @@ export default function NaturalVoiceLibrary(){
   <ul className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{visible?.map(book=><li key={book.id} className="flex flex-col rounded-xl border p-4">
    {book.artworkUrl&&<img src={book.artworkUrl} alt="" loading="lazy" className="mx-auto h-40 max-w-full object-contain"/>}
    <h3 className="mt-3 font-semibold">{book.title}</h3>{book.author&&<p className="text-sm">{book.author}</p>}
-   <Link href={active?'/shop/listen/'+encodeURIComponent(book.id):'/shop/'+encodeURIComponent(book.id)} className="mt-4 inline-flex min-h-11 items-center underline">{active?'Read and listen':'View book'}</Link>
+   <Link href={active?'/shop/listen/'+encodeURIComponent(book.id):'/shop/'+encodeURIComponent(book.id)} className="mt-4 inline-flex min-h-11 items-center underline">{active?<><Volume2 size={18} className="mr-2" aria-hidden/>Read and listen to Shola</>:'View book'}</Link>
   </li>)}</ul>
  </main>;
 }

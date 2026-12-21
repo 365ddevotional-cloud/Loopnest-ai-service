@@ -1,7 +1,7 @@
 name: Natural Voice subscription and expanded book verification
 on:
   push:
-    branches: [natural-voice-books-2026-12-21, before-eden-corrected-293]
+    branches: [natural-voice-books-2026-12-21, before-eden-corrected-293, shola-buffer-and-controls]
 permissions:
   contents: read
 jobs:

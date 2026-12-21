@@ -1,3 +1,4 @@
+import {Volume2} from 'lucide-react';
 import {useEffect,useRef,useState} from 'react';
 import {BookOpen} from 'lucide-react';
 import {NaturalVoicePreview} from '@/components/NaturalVoicePreview';
@@ -16,7 +17,7 @@ export function BookPreviewReader({productId,title,text,ending,quote,initialOpen
   const [notice,setNotice]=useState('');
   const [open,setOpen]=useState(initialOpen);
   const [started,setStarted]=useState(false);
-  const revision=useRef(0);
+  const revision=useRef(0);const [voiceSession,setVoiceSession]=useState(0);
   const abort=useRef<AbortController>();
   const translator=useRef<PreviewTranslator>();
   const translationTimer=useRef<ReturnType<typeof setTimeout>>();
@@ -95,7 +96,7 @@ export function BookPreviewReader({productId,title,text,ending,quote,initialOpen
           </select></label>
           {language!=='en'&&deviceCanTranslate&&<button type="button" className="min-h-11 rounded-md border px-3 text-sm font-semibold" disabled={busy||shown.language===language} onClick={()=>void translate()}>{busy?'Translating…':`Translate preview to ${langLabel}`}</button>}
           {busy&&<button type="button" className="min-h-11 rounded-md border px-3 text-sm" onClick={()=>{cancel();setBusy(false);setAvailability('unavailable');setNotice('Translation cancelled. The complete sample links remain available below.');}}>Cancel translation</button>}
-          <button type="button" className="min-h-11 rounded-md border px-3 text-sm font-semibold" disabled={busy} onClick={()=>{setStarted(false);audio.play(readText,audioLabel,{language:shown.language,onStarted:()=>setStarted(true)});}}>Listen to {translated?'translated preview':'English preview'}</button>
+          <button type="button" className="min-h-11 rounded-md border px-3 text-sm font-semibold" disabled={busy} onClick={()=>{setVoiceSession(n=>n+1);setStarted(false);audio.play(readText,audioLabel,{language:shown.language,onStarted:()=>setStarted(true)});}}><Volume2 size={18} aria-hidden className="mr-2 inline"/>Listen to automated voice{translated?' · translated':''}</button>
           {ownsAudio&&audio.isSpeaking&&<>
             <button type="button" className="min-h-11 rounded-md border px-3" onClick={audio.isPaused?audio.resume:audio.pause}>{audio.isPaused?'Resume':'Pause'}</button>
             <button type="button" className="min-h-11 rounded-md border px-3" onClick={audio.stop}>Stop</button>
@@ -105,7 +106,7 @@ export function BookPreviewReader({productId,title,text,ending,quote,initialOpen
           </select></label>
         </div>
         <p className="text-xs leading-5 text-muted-foreground">Read-aloud uses voices installed on your device. Keep this page open while listening and check your media volume. Translation support varies by browser and language. A translation language pack may require a download.</p>
-        <NaturalVoicePreview key={productId} productId={productId}/>
+        <NaturalVoicePreview key={productId+voiceSession} productId={productId} onStart={()=>{if(ownsAudio)audio.stop();}}/>
         {ownsAudio&&audio.isSpeaking&&<p role="status" className="mt-2 text-sm">{audio.isPaused?'Reading paused.':started?'Reading preview aloud.':'Starting audio…'}</p>}
         {notice&&<p role="status" className="mt-2 text-sm">{notice}</p>}
         {language!=='en'&&shown.language==='en'&&<p className="mt-2 text-sm">Showing the English original{availability==='checking'?' while checking translation support.':'.'}</p>}
@@ -115,9 +116,9 @@ export function BookPreviewReader({productId,title,text,ending,quote,initialOpen
         </div>}
         {ownsAudio&&audio.error&&<div className="my-3 rounded-lg border p-3 text-sm">
           <p role="alert" className="text-destructive">{audio.error}</p>
-          <button type="button" className="mt-2 min-h-11 rounded-md border px-3" onClick={()=>{setStarted(false);audio.play(readText,audioLabel,{language:shown.language,useDefaultVoice:true,onStarted:()=>setStarted(true)});}}>Try device default voice</button>
+          <button type="button" className="mt-2 min-h-11 rounded-md border px-3" onClick={()=>{setVoiceSession(n=>n+1);setStarted(false);audio.play(readText,audioLabel,{language:shown.language,useDefaultVoice:true,onStarted:()=>setStarted(true)});}}><Volume2 size={17} aria-hidden className="mr-2 inline"/>Try device default voice</button>
           <p className="mt-2">If your device has no working voice, open the free sample below and use Google Translate’s Listen button when available.</p>
-          <div className="mt-2 flex flex-wrap gap-3">{translationParts(readText).map((part,index)=><a key={index} className="min-h-10 underline" href={externalPreviewTranslation(part,shown.language)} target="_blank" rel="noopener noreferrer">Listen externally · part {index+1}</a>)}</div>
+          <div className="mt-2 flex flex-wrap gap-3">{translationParts(readText).map((part,index)=><a key={index} className="min-h-10 underline" href={externalPreviewTranslation(part,shown.language)} target="_blank" rel="noopener noreferrer"><Volume2 size={17} aria-hidden className="mr-2 inline"/>Listen externally · part {index+1}</a>)}</div>
         </div>}
         <div className="mt-4 space-y-4 break-words" lang={shown.language} dir={['ar','he'].includes(shown.language)?'rtl':'auto'} data-testid="book-preview-text" translate="no">
           {shown.quote&&<blockquote className="border-l-2 border-orange-500 pl-3">{shown.quote}</blockquote>}

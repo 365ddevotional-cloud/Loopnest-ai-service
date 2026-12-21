@@ -14,12 +14,12 @@ await build({stdin:{contents:`export {NaturalVoicePreview} from '@/components/Na
 const screen=await import(pathToFileURL(file).href);const {createRoot}=await import('react-dom/client');
 async function mount(component:any){const box=document.createElement('div');document.body.append(box);const root=createRoot(box);const client=new QueryClient({defaultOptions:{queries:{retry:false,gcTime:0},mutations:{retry:false}}});const render=async()=>{await act(async()=>root.render(React.createElement(QueryClientProvider,{client},React.createElement(component,{productId:'book'}))));await act(async()=>{await new Promise(r=>setTimeout(r,20));});};await render();return {box,render,cleanup:async()=>{await act(async()=>root.unmount());client.clear();box.remove();}};}
 test('natural-voice preview requires subscription and never generates audio for an unpaid visitor',async()=>{
- active=false;calls.length=0;const {box,cleanup}=await mount(screen.NaturalVoicePreview);try{assert.match(box.textContent||'',/\$8\.99\/month/);assert.ok(!box.textContent?.includes('Listen with Sola'));assert.ok(!calls.some(x=>x.endsWith('/audio')));}finally{await cleanup();}
+ active=false;calls.length=0;const {box,cleanup}=await mount(screen.NaturalVoicePreview);try{assert.match(box.textContent||'',/\$8\.99\/month/);assert.ok(!box.textContent?.includes('Listen to Shola'));assert.ok(!calls.some(x=>x.endsWith('/audio')));}finally{await cleanup();}
 });
 test('paid preview plays saved audio and switching accounts removes playback access',async()=>{
  active=true;const {box,render,cleanup}=await mount(screen.NaturalVoicePreview);
  try{
-  const button=[...box.querySelectorAll('button')].find(x=>x.textContent==='Listen with Sola');assert.ok(button);await act(async()=>button.click());await act(async()=>{await new Promise(r=>setTimeout(r,20));});assert.ok(box.querySelector('audio')?.src.includes('saved-audio'));
+  const button=[...box.querySelectorAll('button')].find(x=>x.textContent==='Listen to Shola');assert.ok(button);await act(async()=>button.click());await act(async()=>{await new Promise(r=>setTimeout(r,20));});assert.ok(box.querySelector('audio')?.src.includes('saved-audio'));
   const previous=paused;active=false;(globalThis as any).naturalUser={user:{uid:'other',email:'other@example.invalid'},emailVerified:true,getIdToken:async()=> 'other-fixture'};await render();assert.ok(!box.querySelector('audio'));assert.ok(paused>previous);assert.match(box.textContent||'',/\$8\.99\/month/);
  }finally{await cleanup();}
 });
