@@ -4,7 +4,7 @@ export interface PreviewTranslator {
 }
 export interface PreviewTranslationAPI {
   availability(options: {sourceLanguage: string; targetLanguage: string}): Promise<string>;
-  create(options: {sourceLanguage: string; targetLanguage: string; signal?: AbortSignal}): Promise<PreviewTranslator>;
+  create(options: {sourceLanguage: string; targetLanguage: string; signal?: AbortSignal; monitor?: (monitor: {addEventListener(type: 'downloadprogress', listener: (event: {loaded: number})=>void): void})=>void}): Promise<PreviewTranslator>;
 }
 export function previewTranslationAPI(): PreviewTranslationAPI | undefined {
   return typeof window === 'undefined' ? undefined : (window as unknown as {Translator?: PreviewTranslationAPI}).Translator;
@@ -17,10 +17,10 @@ export function translationParts(text: string, limit = 1800): string[] {
   const parts: string[] = [];
   let rest = text;
   while (rest.length > limit) {
-    let end = rest.lastIndexOf('\n\n', limit);
+    let end = rest.lastIndexOf('\n\n', limit - 2);
     if (end > limit / 2) end += 2;
     else {
-      end = rest.lastIndexOf(' ', limit);
+      end = rest.lastIndexOf(' ', limit - 1);
       if (end < limit / 2) end = limit;
       else end++;
     }

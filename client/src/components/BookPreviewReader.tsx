@@ -52,7 +52,7 @@ export function BookPreviewReader({productId,title,text,ending,quote}:Props){
     const controller=new AbortController();abort.current=controller;setBusy(true);setNotice('Preparing this preview’s translation…');
     try{
       // create() stays in the user gesture; a language pack is never downloaded on page load.
-      const session=await api.create({sourceLanguage:'en',targetLanguage:language,signal:controller.signal});
+      const session=await api.create({sourceLanguage:'en',targetLanguage:language,signal:controller.signal,monitor(monitor){monitor.addEventListener('downloadprogress',event=>{if(request===revision.current)setNotice(`Downloading language pack · ${Math.round(event.loaded*100)}%`);});}});
       if(request!==revision.current){session.destroy();return;}translator.current=session;
       const paragraphs=text.split(/\n\n+/);const output:string[]=[];
       for(const paragraph of paragraphs){
