@@ -1,7 +1,7 @@
 name: Natural Voice subscription and expanded book verification
 on:
   push:
-    branches: [natural-voice-books-2026-12-21, before-eden-corrected-293, shola-buffer-and-controls]
+    branches: [natural-voice-books-2026-12-21, before-eden-corrected-293, shola-buffer-and-controls, before-eden-narration-coverage]
 permissions:
   contents: read
 jobs:
@@ -16,7 +16,7 @@ jobs:
       - run: npm ci
       - run: npm run check
       - name: Monthly billing, free-only narration, cache reuse, and expanded book
-        run: node --import tsx --test server/natural-voice-policy.test.ts server/natural-voice-cache.test.ts server/natural-voice-billing.test.ts server/natural-voice-encoding.test.ts server/approved-book-revision.test.ts
+        run: node --import tsx --test server/eden-audio.test.ts server/natural-voice-policy.test.ts server/natural-voice-cache.test.ts server/natural-voice-billing.test.ts server/natural-voice-encoding.test.ts server/approved-book-revision.test.ts
       - name: Existing customer checkout and owner isolation
         run: node --import tsx --test server/owner-access.test.ts server/before-eden-purchase.test.ts server/ministry-shop-audio-checkout.test.ts server/ministry-shop-upload.test.ts server/ministry-shop-asset-readiness.test.ts
       - name: Expanded 293-page checkout and download without real money
@@ -25,7 +25,7 @@ jobs:
         run: node --import tsx --test client/src/test/book-preview-reader.test.ts client/src/hooks/useAudioReader.test.ts client/src/test/natural-voice.test.ts
       - run: npm run build
       - name: Install Chrome and Safari browser engines
-        if: github.ref_name != 'before-eden-corrected-293'
+        if: github.ref_name == 'natural-voice-books-2026-12-21' || github.ref_name == 'shola-buffer-and-controls'
         run: |
           npm install --prefix /tmp/book-browser-tools playwright@1.57.0
           /tmp/book-browser-tools/node_modules/.bin/playwright install --with-deps chromium webkit

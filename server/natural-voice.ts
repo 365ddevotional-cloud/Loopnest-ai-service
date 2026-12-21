@@ -1,3 +1,4 @@
+import {edenId,edenSha,completeEdition,plan,progress} from './eden-audio';
 import type {Express,Request} from 'express';
 import type Stripe from 'stripe';
 import {GetObjectCommand,type S3Client} from '@aws-sdk/client-s3';
@@ -38,7 +39,7 @@ export function registerNaturalVoice(app:Express,options:{stripe:Stripe|null;vie
    const {rows:assets}=await pool.query('SELECT object_key,content_type,size_bytes FROM ministry_shop_assets WHERE product_id=$1',[productId]);
    if(assets.length!==1||assets[0].content_type!=='application/pdf'||!r2||!bucket)naturalFail(409,'This book is not available in the reader yet.');
    const asset=assets[0],sha=asset.object_key.split('/').pop();
-   const {rows}=await pool.query('SELECT * FROM natural_voice_books WHERE product_id=$1 AND asset_sha256=$2',[productId,sha]);if(rows[0])return rows[0];
+   const {rows}=await pool.query('SELECT * FROM natural_voice_books WHERE product_id=$1 AND asset_sha256=$2',[productId,sha]);if(rows[0])return completeEdition(rows[0] as Book);
    // Reviewed manuscripts already match their original PDF byte hash.
    const drafts=await pool.query('SELECT paragraphs FROM ministry_shop_reader_editions WHERE product_id=$1 AND asset_sha256=$2 AND reviewed=true ORDER BY created_at DESC LIMIT 1',[productId,sha]);
    let paragraphs:ReaderParagraph[]=drafts.rows[0]?.paragraphs;
@@ -88,6 +89,15 @@ export function registerNaturalVoice(app:Express,options:{stripe:Stripe|null;vie
  };
  const freeAudio=createNaturalRecordingCache(recordingStore,synthesize,DEVOTIONAL_GOOGLE_MODEL+':mp3-64k-v1',freeConfigured,'Sola','mp3');
  async function audio(text:string){const result=await freeAudio(text);if(result.url)voiceReady=true;return {...result,voice:'Sola · Natural · English'};}
+ let cachedCoverage:ReturnType<typeof progress>|undefined,checked=0;
+ app.get('/api/natural-voice/before-eden/coverage',billing.wrap(async(req:Request,res:any)=>{
+  if(cachedCoverage&&Date.now()-checked<60000)return res.json(cachedCoverage);
+  const b=await book(edenId,req);
+  if(b.asset_sha256!==edenSha||b.paragraphs.length!==1910)naturalFail(409,'Edition changed.');
+  const ids=plan(b.paragraphs).unique.map(e=>e.id);
+  const {rows}=await pool.query('SELECT id,status,object_key FROM natural_voice_recordings WHERE id=ANY($1::text[])',[ids]);
+  cachedCoverage=progress(b.paragraphs,rows);checked=Date.now();res.json(cachedCoverage);
+ }));
  app.get('/api/natural-voice/library',billing.wrap(async(_req:Request,res:any)=>{
   res.json((await getShopCatalog()).filter(item=>item.kind==='Book'&&!item.replacedBy).map(item=>({id:item.id,title:item.title,author:item.author,artworkUrl:item.artworkUrl})));
  }));
