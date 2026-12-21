@@ -29,7 +29,15 @@ function wav(seconds){
 const short=wav(.35),long=wav(45);
 const server=createServer((req,res)=>{
  if(req.url==='/bundle.js'){res.setHeader('content-type','text/javascript');res.end(app.outputFiles[0].contents);}
- else if(req.url.startsWith('/sound/')){res.setHeader('content-type','audio/wav');res.end(req.headers.referer?.endsWith('?seek')?long:short);}
+ else if(req.url.startsWith('/sound/')){res.setHeader('content-type','audio/wav');const data=req.headers.referer?.endsWith('?seek')?long:short;
+ res.setHeader('Accept-Ranges','bytes');
+ const range=/^bytes=(\d+)-(\d*)/.exec(req.headers.range||'');
+ if(range){
+  const start=Number(range[1]),end=Math.min(data.length-1,Number(range[2]||data.length-1));
+  if(start>end){res.writeHead(416,{'Content-Range':'bytes */'+data.length});res.end();return;}
+  res.writeHead(206,{'Content-Length':end-start+1,'Content-Range':'bytes '+start+'-'+end+'/'+data.length});
+  res.end(data.subarray(start,end+1));
+ }else {res.setHeader('Content-Length',data.length);res.end(data);}}
  else{res.setHeader('content-type','text/html');res.end('<div id="root"></div><script src="/bundle.js"></script>');}
 });
 await new Promise(r=>server.listen(0,'127.0.0.1',r));
