@@ -1,3 +1,4 @@
+import { BookPreviewReader } from "@/components/BookPreviewReader";
 import { WeeklyMusicFeature } from "@/components/SongOfTheWeek";
 import { FeatureArt, Features, ShopShelf } from "@/components/ShopShelf";
 import { useMusicPlayer } from "@/contexts/MusicPlayerContext";
@@ -178,38 +179,10 @@ function SongPreview({ product }: { product: CatalogProduct }) {
 function ProductPreview({ product }: { product: CatalogProduct }) {
   useI18n();
   if (product.kind === "Book" && product.previewText?.trim()) {
-    return (
-      <section className="mt-5 rounded-xl border border-orange-200 bg-orange-50/40 p-5 dark:border-orange-900 dark:bg-orange-950/10" aria-label={tx("Book preview")}>
-        <h2 className="flex items-center gap-2 text-lg font-bold"><BookOpen size={20} aria-hidden="true" /> {tx("Read a chapter sample")}</h2>
-        <p className="mt-1 text-sm text-muted-foreground">{tx("An excerpt from inside the book. The complete chapter is included in your purchase.")}</p>
-        <details className="mt-4 text-base leading-8">
-          <summary className="cursor-pointer font-semibold text-primary">{product.previewTitle || tx("Open the book preview")}</summary>
-          <div className="mt-4 space-y-4 break-words">
-            {product.previewText.split(/\n\n+/).map((paragraph, index) => <p className="whitespace-pre-wrap" key={index}>{paragraph}</p>)}
-            <p className="border-t pt-4 font-semibold">{product.previewEnding || tx("The chapter continues in the complete book.")}</p>
-          </div>
-        </details>
-      </section>
-    );
+    return <BookPreviewReader key={product.id} productId={product.id} title={product.previewTitle || tx("Open the book preview")} text={product.previewText} ending={product.previewEnding || tx("The chapter continues in the complete book.")} />;
   }
   const book = product.kind === "Book" ? bookPreviews[product.id] : undefined;
-  if (book) {
-    return (
-      <section className="mt-4 rounded-xl border border-border bg-muted/30 p-4" aria-label={tx("Book preview")}>
-        <h2 className="flex items-center gap-2 text-sm font-semibold">
-          <BookOpen size={16} aria-hidden="true" /> {tx("Read a sample")} </h2>
-        {book.quote && <blockquote className="mt-2 border-l-2 border-orange-500 pl-3 text-base font-medium">“{book.quote}”</blockquote>}
-        <details className="mt-3 text-sm leading-relaxed">
-          <summary className="min-h-8 cursor-pointer font-semibold text-primary">{book.section}</summary>
-          <div className="mt-2 space-y-3">
-            {book.excerpt.split("\n\n").map((paragraph, index) => <p key={index}>{paragraph}</p>)}
-            {book.exercise && <p><strong className="mr-1">{tx("Try this.")}</strong> {book.exercise}</p>}
-          </div>
-        </details>
-      </section>
-    );
-  }
-
+  if (book) return <BookPreviewReader key={product.id} productId={product.id} title={book.section} text={book.excerpt} quote={book.quote} ending={book.exercise ? tx("Try this.") + " " + book.exercise : undefined}/>;
   return product.kind === "Music" ? <SongPreview product={product} /> : null;
 }
 
@@ -822,4 +795,5 @@ export default function MinistryShop() {
   const [,route]=useRoute("/shop/:productId");
   return <CatalogContext.Provider value={catalog.data ?? staticCatalog}>{purchases ? <MinistryShopPurchases /> : <ShopCatalog key={route?.productId||"all"} />}</CatalogContext.Provider>;
 }
+
 

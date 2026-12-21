@@ -1,0 +1,29 @@
+name: Book preview and isolated purchase verification
+on:
+  push:
+    branches: [book-preview-accessibility-2026-12-21]
+  pull_request:
+    paths:
+      - 'client/src/components/BookPreviewReader.tsx'
+      - 'client/src/lib/book-preview-language.ts'
+      - 'client/src/pages/MinistryShop.tsx'
+      - 'server/before-eden-purchase.test.ts'
+      - '.github/workflows/book-preview-checks.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - name: Read aloud, languages, cancellation, and full-preview fallback
+        run: node --import tsx --test client/src/test/book-preview-reader.test.ts client/src/hooks/useAudioReader.test.ts
+      - name: Isolated checkout to complete 275-page book download
+        run: node --import tsx --test server/before-eden-purchase.test.ts server/ministry-shop-audio-checkout.test.ts server/ministry-shop-upload.test.ts server/ministry-shop-asset-readiness.test.ts
+      - run: npm run build
