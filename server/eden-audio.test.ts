@@ -23,3 +23,14 @@ test('all chapters and end matter must have saved recordings with matching live 
  const miss=entries.find(e=>e.chapter===9)!;
  assert.equal(progress(b.paragraphs,rows.filter(r=>r.id!==miss.id)).completeChapters,30);
 });
+
+import {nextEden} from './eden-audio';
+test('background batch resumes with unclaimed chapter text, respects remaining allowance and stops at completion',()=>{
+ const parts=b.paragraphs;
+ const first=nextEden(parts,new Set(),1800)!;
+ assert.equal(first.chapter,1);
+ assert.equal(nextEden(parts,new Set(),first.script.length-1),undefined);
+ assert.notEqual(nextEden(parts,new Set([first.id]),1800)?.id,first.id);
+ assert.equal(nextEden(parts,new Set(plan(parts).unique.map(e=>e.id)),1800),undefined);
+ assert.equal(nextEden(parts.slice(1),new Set(),1800),undefined);
+});

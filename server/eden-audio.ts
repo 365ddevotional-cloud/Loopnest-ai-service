@@ -29,3 +29,11 @@ export function progress(parts:ReaderParagraph[],rows:{id:string;status:string;o
  savedRecordings:unique.filter(e=>available.has(e.id)).length,chapters:31,completeChapters:complete,
  allSaved:complete===31&&ready===entries.length};
 }
+
+export function nextEden(parts:ReaderParagraph[],claimed:Set<string>,remaining:number){
+ if(parts.length!==1910)return;
+ const {entries,unique}=plan(parts);
+ if(unique.length!==1861||new Set(entries.filter(x=>x.chapter).map(x=>x.chapter)).size!==31)return;
+ const item=entries.find(x=>x.chapter&&!claimed.has(x.id))??unique.find(x=>!claimed.has(x.id));
+ if(item&&item.script.length>0&&item.script.length<=Math.min(1800,remaining))return item;
+}

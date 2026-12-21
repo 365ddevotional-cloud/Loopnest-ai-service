@@ -1,4 +1,4 @@
-import {edenId,edenSha,completeEdition,plan,progress} from './eden-audio';
+import {edenId,edenSha,completeEdition,plan,progress,nextEden} from './eden-audio';
 import type {Express,Request} from 'express';
 import type Stripe from 'stripe';
 import {GetObjectCommand,type S3Client} from '@aws-sdk/client-s3';
@@ -89,14 +89,15 @@ export function registerNaturalVoice(app:Express,options:{stripe:Stripe|null;vie
  };
  const freeAudio=createNaturalRecordingCache(recordingStore,synthesize,DEVOTIONAL_GOOGLE_MODEL+':mp3-64k-v1',freeConfigured,'Sola','mp3');
  async function audio(text:string){const result=await freeAudio(text);if(result.url)voiceReady=true;return {...result,voice:'Sola · Natural · English'};}
+ let batchState='waiting for worker';
  let cachedCoverage:ReturnType<typeof progress>|undefined,checked=0;
  app.get('/api/natural-voice/before-eden/coverage',billing.wrap(async(req:Request,res:any)=>{
-  if(cachedCoverage&&Date.now()-checked<60000)return res.json(cachedCoverage);
+  if(cachedCoverage&&Date.now()-checked<60000)return res.json({...cachedCoverage,batchState});
   const b=await book(edenId,req);
   if(b.asset_sha256!==edenSha||b.paragraphs.length!==1910)naturalFail(409,'Edition changed.');
   const ids=plan(b.paragraphs).unique.map(e=>e.id);
   const {rows}=await pool.query('SELECT id,status,object_key FROM natural_voice_recordings WHERE id=ANY($1::text[])',[ids]);
-  cachedCoverage=progress(b.paragraphs,rows);checked=Date.now();res.json(cachedCoverage);
+  cachedCoverage=progress(b.paragraphs,rows);checked=Date.now();res.json({...cachedCoverage,batchState});
  }));
  app.get('/api/natural-voice/library',billing.wrap(async(_req:Request,res:any)=>{
   res.json((await getShopCatalog()).filter(item=>item.kind==='Book'&&!item.replacedBy).map(item=>({id:item.id,title:item.title,author:item.author,artworkUrl:item.artworkUrl})));
@@ -136,14 +137,34 @@ export function registerNaturalVoice(app:Express,options:{stripe:Stripe|null;vie
   // once and remains behind subscriber/owner access, never a free trial.
   try{await audio('Perhaps the question has changed while you have been reading.');}
   catch{console.error('[Natural Voice] Enrollment waits for the free-allowance voice check. Saved recordings are retained.');}
-  let busy=false;
+  let busy=false,backgroundAfter=0;
+  batchState=freeConfigured()?'scheduled on free allowance':'disabled';
   const worker=setInterval(async()=>{
    if(busy||!freeConfigured())return;busy=true;
    try{
     const config=googleVoiceConfig()!,day=new Date().toISOString().slice(0,10),ledger=await recordings!.generationLedger!.readLedger();
     const remaining=config.cap-(ledger?.ledger.days[day]??0);if(remaining<1)return;
     const next=await pool.query("DELETE FROM natural_voice_recordings WHERE id=(SELECT id FROM natural_voice_recordings WHERE status='queued' AND retry_at<=now() AND characters<=$1 ORDER BY created_at LIMIT 1) AND status='queued' RETURNING script",[remaining]);
-    if(next.rows[0])await audio(next.rows[0].script);
+    if(next.rows[0]){batchState='serving queued requests';await audio(next.rows[0].script);return;}
+    if(Date.now()<backgroundAfter)return;
+    const held=await pool.query("SELECT 1 FROM natural_voice_recordings WHERE status='queued' LIMIT 1");
+    if(held.rowCount){batchState='waiting for queued requests or allowance reset';backgroundAfter=Date.now()+300000;return;}
+    const edition=await pool.query("SELECT b.product_id,b.asset_sha256,b.paragraphs FROM natural_voice_books b JOIN ministry_shop_assets a ON a.product_id=b.product_id AND right(a.object_key,65)='/'||b.asset_sha256 WHERE b.product_id=$1 AND b.asset_sha256=$2",[edenId,edenSha]);
+    backgroundAfter=Date.now()+3600000;
+    if(edition.rows.length!==1){batchState='edition check required';return;}
+    const parts=completeEdition(edition.rows[0] as Book).paragraphs;
+    const ids=plan(parts).unique.map(x=>x.id);
+    const current=await pool.query("SELECT id,status,object_key FROM natural_voice_recordings WHERE id=ANY($1::text[])",[ids]);
+    const item=nextEden(parts,new Set<string>(current.rows.map(r=>r.id)),remaining);
+    if(!item){batchState=progress(parts,current.rows).allSaved?'complete':'waiting for capacity or recording review';return;}
+    // Space out requests for listeners, then use spare free capacity before Pacific midnight.
+    const now=new Date();
+    batchState='preparing free narration';
+    try{
+     const result=await audio(item.script);
+     if(result.url){checked=0;batchState='saved section';backgroundAfter=Date.now()+(now.getUTCHours()===6?120000:10800000);}
+     else batchState='waiting for recording';
+    }catch(error:any){batchState=error?.status===429?'waiting for free allowance reset':'recording review required';backgroundAfter=Date.now()+86400000;}
    }catch{ /* Failed or ambiguous generations stay claimed for repair. */ }finally{busy=false;}
   },60000);worker.unref();
  }
