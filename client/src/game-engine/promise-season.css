@@ -169,8 +169,37 @@
   background: var(--paper);
   border-radius: 2px;
   border-image: var(--stock) 132 fill / 24px stretch;
-  padding: 18px 25px;
+  padding: 15px clamp(18px, 5vw, 25px);
   box-shadow: 0 1px 0 var(--edge), 0 3px 6px #100a0345;
+}
+[data-game="tap-the-promise"] .ttp-results-layout {
+  max-width: 600px;
+}
+[data-game="tap-the-promise"] .ttp-claimed-card {
+  font-weight: 700;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  gap: 5px 16px;
+}
+[data-game="tap-the-promise"] .ttp-claimed-text {
+  font-size: clamp(1.25rem, 4vw, 1.375rem);
+  font-style: normal;
+  line-height: 1.3;
+  text-wrap: balance;
+}
+[data-game="tap-the-promise"] :is(.ttp-claimed-ref, .ttp-claimed-affirm) {
+  font-size: 1rem;
+  font-weight: 700;
+  opacity: 1;
+  margin-top: 0;
+}
+[data-game="tap-the-promise"] .ttp-claimed-ref { color: var(--gold, #73510d); }
+[data-game="tap-the-promise"].ttp-dark .ttp-claimed-ref { color: var(--gold, #ffdc85); }
+[data-game="tap-the-promise"] .ttp-claimed-affirm { color: var(--ink, inherit); }
+@media (min-width: 590px) {
+  [data-game="tap-the-promise"] .ttp-claimed-card { flex-flow: row wrap; }
+  [data-game="tap-the-promise"] .ttp-claimed-text { flex-basis: 100%; }
+  [data-game="tap-the-promise"] .ttp-claimed-affirm { margin-left: auto; }
 }
 [data-game="tap-the-promise"] .ttp-tap-hint {
   display: inline-block;
