@@ -17,6 +17,8 @@ import {
 } from "./GameTypes";
 import { useHolidaySeason } from "@/contexts/HolidaySeasonContext";
 import { PromiseScenery, PromiseGreeting } from "./PromiseSeason";
+import { PromiseHighlights } from "./PromiseHighlights";
+import { clearRound, resumeRound } from "./promise-draft";
 import { GameAudioManager } from "./GameAudioManager";
 import { GameThemeManager } from "./GameThemeManager";
 
@@ -68,10 +70,12 @@ export default function GameEngine({
 }: GameEngineProps) {
   const isDark = themeMode === "dark";
 
-  const [screen, setScreen] = useState<Screen>("landing");
+  const [resumed, setResumed] = useState(() => gameId === "tap-the-promise" ? resumeRound() : undefined);
+  const [screen, setScreen] = useState<Screen>(resumed ? "results" : "landing");
+  useEffect(() => { if (gameId === "tap-the-promise") clearRound(); }, [gameId]);
   const [sessionItems, setSessionItems] = useState<ContentItem[]>([]);
   const [index, setIndex] = useState(0);
-  const [claimed, setClaimed] = useState<ClaimedItem[]>([]);
+  const [claimed, setClaimed] = useState<ClaimedItem[]>(resumed?.claimed ?? []);
   const [phase, setPhase] = useState<Phase>("enter");
   const [direction, setDirection] = useState<Direction>("right");
   const [affirmation, setAffirmation] = useState("");
@@ -95,6 +99,7 @@ export default function GameEngine({
     setSessionItems(shuffled);
     setIndex(0);
     setClaimed([]);
+    setResumed(undefined);
     setPhase("enter");
     setColorTheme(themeManager.rotate());
     tappedRef.current = false;
@@ -224,15 +229,18 @@ export default function GameEngine({
 
             <div className="ttp-results-scroll">
               {claimed.length > 0 && (
-                <div className="ttp-claimed-list">
+                <PromiseHighlights enabled={gameId === "tap-the-promise"} claimed={claimed} resume={resumed?.selected} dark={isDark}>
+                  {(action) => <div className="ttp-claimed-list">
                   {claimed.map((p, i) => (
                     <div key={i} className="ttp-claimed-card" data-testid={`claimed-promise-${i}`}>
                       <span className="ttp-claimed-text">"{p.text}"</span>
                       <span className="ttp-claimed-ref">{p.ref}</span>
                       <span className="ttp-claimed-affirm">{p.affirmation}</span>
+                      {action(p)}
                     </div>
                   ))}
-                </div>
+                  </div>}
+                </PromiseHighlights>
               )}
               {claimed.length === 0 && (
                 <p className="ttp-no-claims">Tap faster next time! Every promise is within reach.</p>

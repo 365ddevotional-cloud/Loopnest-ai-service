@@ -26,6 +26,7 @@ import { ensureMinistryShopTables } from "./ministry-shop-migrations";
 import { registerMinistryShopCommerce } from "./ministry-shop-commerce";
 import { registerMinistryShopRoutes } from "./ministry-shop";
 import { registerBibleCardTranslation } from "./bible-card-translation";
+import { registerPromiseMarks } from "./promise-marks";
 import { registerAdminAuth } from "./admin-auth";
 import { registerMusicCommerceRoutes, videoDownloadPath } from "./music-commerce";
 import { ensureAudienceAnalyticsTables, recordBrowserVisit, recordAudienceSongEvent, getAudienceAnalytics, savePlayStoreVisit, recordFeatureUsage, getFeatureUsage } from "./audience-analytics";
@@ -104,7 +105,7 @@ async function getFirebaseCerts(): Promise<Record<string, string>> {
 
 const FIREBASE_PROJECT_ID = process.env.VITE_FIREBASE_PROJECT_ID || "loopnest-app";
 
-async function verifyFirebaseToken(idToken: string): Promise<string> {
+async function verifyFirebaseToken(idToken: string, requireVerifiedEmail = false): Promise<string> {
   const certs = await getFirebaseCerts();
   const client = new OAuth2Client();
   const ticket = await (client as any).verifySignedJwtWithCertsAsync(
@@ -114,6 +115,9 @@ async function verifyFirebaseToken(idToken: string): Promise<string> {
     [`https://securetoken.google.com/${FIREBASE_PROJECT_ID}`]
   );
   const payload = ticket.getPayload() as Record<string, any>;
+  if (requireVerifiedEmail && (!payload.email || payload.email_verified !== true)) {
+    throw new Error("Verified email required");
+  }
   return payload.sub as string;
 }
 
@@ -258,6 +262,7 @@ export async function registerRoutes(
     console.error("Motion import stopped",stage);
   });
   registerBibleCardTranslation(app, conversationPool);
+  registerPromiseMarks(app, conversationPool, token => verifyFirebaseToken(token, true));
   registerMinistryShopCommerce(app, verifyShopToken, requireAdmin);
 
   registerAsvChapters(app);

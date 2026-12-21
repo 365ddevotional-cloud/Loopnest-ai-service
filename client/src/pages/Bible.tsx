@@ -61,6 +61,9 @@ import { BibleCopyDialog } from "@/components/BibleCopyDialog";
 import { BibleVerseTools } from "@/components/BibleVerseTools";
 import { highlightAppearance, loadVerseBold, readBold, saveVerseBold, toggleBoldRange, type TextRange } from "@/lib/bible-markup";
 import { useToast } from "@/hooks/use-toast";
+import { useTheme } from "@/contexts/ThemeContext";
+import { promiseKeys } from "@shared/promise-marks";
+import { promiseAppearance, usePromiseMarks } from "@/hooks/usePromiseMarks";
 
 function verseWithBold(text: string, ranges: TextRange[]) {
   if (!ranges.length) return text;
@@ -75,18 +78,25 @@ function verseWithBold(text: string, ranges: TextRange[]) {
 
 export default function Bible() {
   const { toast } = useToast();
+  const { resolvedTheme } = useTheme();
+  const { marks, remove, syncError } = usePromiseMarks();
   const {t,lang}=useI18n();
   const { translation, setTranslation } = useTranslation();
   const { fontSize } = useFontSize();
   const audio = useAudioReader();
   const [position, setPosition] = useState<BiblePosition>(() => {
+    const promise = new URLSearchParams(window.location.search).get("promise");
+    if (promise && promiseKeys.has(promise)) {
+      const [bookId, chapter, verse] = promise.split(":");
+      return { bookId, chapter: Number(chapter), verse: Number(verse), translation };
+    }
     const saved = loadReadingPosition();
     if (saved) {
       return { ...saved, translation };
     }
     return { ...getDefaultPosition(), translation };
   });
-  const [selectedVerse, setSelectedVerse] = useState<number>(() => loadReadingPosition()?.verse ?? 1);
+  const [selectedVerse, setSelectedVerse] = useState<number>(position.verse ?? 1);
   const [highlightedVerse, setHighlightedVerse] = useState<number | null>(null);
   const [verseHighlights, setVerseHighlights] = useState<Map<number, Highlight>>(new Map());
   const [verseTools, setVerseTools] = useState<{ verse: number; key: string }>();
@@ -415,9 +425,21 @@ export default function Bible() {
               className="p-4 md:p-6"
             >
               <div className={`prose prose-stone ${bibleFontSizeClasses[fontSize]} max-w-none`}>
+                {syncError && <p role="status" className="text-sm">Couldn’t refresh your promise highlights. Check your connection and reopen the Bible.</p>}
                 {chapterData.verses.map((verse) => {
                   const userHighlight = verseHighlights.get(verse.verse);
-                  const customAppearance = highlightAppearance(userHighlight?.style);
+                  const key = `${position.bookId}:${position.chapter}:${verse.verse}`;
+                  const mark = marks?.[key];
+                  const local = highlightAppearance(userHighlight?.style);
+                  const darkPaper = local ? local.color === "#ffffff" : resolvedTheme === "dark";
+                  const appearance = mark && promiseAppearance(mark, darkPaper);
+                  const customAppearance = appearance?.background
+                    ? { background: appearance.background, color: appearance.color } : local;
+                  // Keep personal word-level emphasis and local highlights underneath a promise style.
+                  const textStyle = mark ? {
+                    fontWeight: appearance?.fontWeight,
+                    color: mark.ink === "Auto" ? undefined : appearance?.color,
+                  } : undefined;
                   const highlightClass = getHighlightClass(userHighlight?.color ?? null);
                   const bold = loadVerseBold(`${markupKey}:${verse.verse}`, verse.text, savedBold);
                   return (
@@ -443,9 +465,17 @@ export default function Bible() {
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="start">
                           <DropdownMenuItem onSelect={() => setCopyVerse({ verse: verse.verse, key: markupKey })}>Copy</DropdownMenuItem>
+                          {mark && <DropdownMenuItem onSelect={async () => {
+                            try {
+                              await remove(key);
+                              toast({ title: "Promise formatting removed" });
+                            } catch {
+                              toast({ title: "Could not remove promise formatting. Please try again.", variant: "destructive" });
+                            }
+                          }}>Remove promise formatting</DropdownMenuItem>}
                         </DropdownMenuContent>
                       </DropdownMenu>
-                      <span className={`font-serif select-text ${customAppearance ? "text-inherit" : "text-foreground/90"} ${verseTextClasses[fontSize]}`}>{verseWithBold(verse.text, bold)}</span>
+                      <span style={textStyle} className={`font-serif select-text ${customAppearance ? "text-inherit" : "text-foreground/90"} ${verseTextClasses[fontSize]}`}>{verseWithBold(verse.text, bold)}</span>
                       <BibleVerseActions
                         bookId={position.bookId}
                         chapter={position.chapter}
