@@ -14,7 +14,7 @@ async function request(id,signal){
  await new Promise(r=>setTimeout(r,35));active--;
  if(test==='quota'&&id==='2')return {queued:true,pending:true};
  if(test==='delay'&&id==='9'&&calls.filter(x=>x===id).length===1)return {pending:true};
- return {url:'/sound/'+id};
+ return {url:'/sound/'+test+'/'+id};
 }
 createRoot(document.getElementById('root')).render(<SholaPlayer parts={parts} request={request} onSection={i=>window.stats.sections.push(i+1)}/>);
 `,loader:'tsx',resolveDir:process.cwd()},write:false,bundle:true,jsx:'automatic',define:{'process.env.NODE_ENV':'"production"'}});
@@ -29,7 +29,7 @@ function wav(seconds){
 const short=wav(.35),long=wav(45);
 const server=createServer((req,res)=>{
  if(req.url==='/bundle.js'){res.setHeader('content-type','text/javascript');res.end(app.outputFiles[0].contents);}
- else if(req.url.startsWith('/sound/')){res.setHeader('content-type','audio/wav');const data=req.headers.referer?.endsWith('?seek')?long:short;
+ else if(req.url.startsWith('/sound/')){res.setHeader('content-type','audio/wav');const data=req.url.startsWith('/sound/seek/')?long:short;
  res.setHeader('Accept-Ranges','bytes');
  const range=/^bytes=(\d+)-(\d*)/.exec(req.headers.range||'');
  if(range){
@@ -56,7 +56,7 @@ for(const engine of [chromium,webkit]){
   assert.equal(stats.calls.filter(x=>x==='9').length,2);
   console.log(engine.name(),'all 29 in sequence with temporary delay at 9, two requests maximum');
   await page.goto(base+'seek');await click('Listen to Shola');await click('Pause');
-  await click('Forward 15 seconds');assert.ok(await page.locator('audio').evaluate(a=>a.currentTime>=15));
+  assert.equal(await page.locator('audio').evaluate(a=>a.duration),45);await click('Forward 15 seconds');assert.ok(await page.locator('audio').evaluate(a=>a.currentTime>=15));
   await click('Rewind 15 seconds');assert.ok(await page.locator('audio').evaluate(a=>a.currentTime<3));
   await click('Resume');await click('Next section');await page.getByText('Section 2 of 29').waitFor();await click('Previous section');
   await page.getByText('Section 1 of 29').waitFor();
