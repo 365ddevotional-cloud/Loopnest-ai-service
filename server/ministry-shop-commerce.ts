@@ -2,6 +2,8 @@ import { protectedSongs } from "../shared/featured-calendar";
 import { shopCurrencies } from "../shared/shop-countries";
 import { estimateShopPrice, shopRate } from "./shop-estimates";
 import { getDownloadAccess } from "./download-access";
+import { registerNaturalVoice } from "./natural-voice";
+import { publishApprovedBookRevision } from './approved-book-revision';
 import { storage } from "./storage";
 import { getMusicDownloadUrl } from "./integrations/object_storage/routes";
 import { registerGoldBilling } from "./spirittone-gold-billing";
@@ -85,7 +87,7 @@ async function canSell(id: string, assets: Asset[], product?: ShopCatalogProduct
   return shopAssetsMatchProduct(product ?? await getShopProduct(id, true), assets, shopBundleId);
 }
 
-export function registerMinistryShopCommerce(app: Express, verifyToken: VerifyToken, requireAdmin: RequestHandler, services: {stripe?: Stripe} = {}) {
+export async function registerMinistryShopCommerce(app: Express, verifyToken: VerifyToken, requireAdmin: RequestHandler, services: {stripe?: Stripe} = {}) {
   registerShopUploads(app, requireAdmin);
   const env = process.env;
   const bucket = env.SHOP_R2_PRIVATE_BUCKET;
@@ -298,6 +300,7 @@ export function registerMinistryShopCommerce(app: Express, verifyToken: VerifyTo
     await verifyStoredAssets(songs.slice(0,10).map(song=>song.file));
   } });
   const audiobooks = registerShopAudiobooks(app, {viewer,confirm,r2,bucket,requireAdmin});
+  const naturalVoice = registerNaturalVoice(app,{stripe,viewer,r2,bucket});
 
   app.get("/api/ministry-shop/prices", async (req, res) => {
     res.setHeader("Cache-Control", "private, no-store");
@@ -494,6 +497,11 @@ export function registerMinistryShopCommerce(app: Express, verifyToken: VerifyTo
     } catch (error) { sendError(res, error); }
   });
 
+  if(process.env.NODE_ENV==='production'){
+    try{await naturalVoice.prepareBilling();}catch{console.error('[Natural Voice] Enrollment remains closed: payment notifications could not be confirmed.');}
+    try{await publishApprovedBookRevision(r2,bucket);}catch{console.error('[Before Eden] Approved revision could not be published; existing purchases and edition retained.');}
+  }
+
   app.post("/api/ministry-shop/webhook", async (req, res) => {
     if (!stripe || !secret) return res.sendStatus(503);
     let event: Stripe.Event;
@@ -503,6 +511,7 @@ export function registerMinistryShopCommerce(app: Express, verifyToken: VerifyTo
       event = stripe.webhooks.constructEvent(req.rawBody, signature, secret);
     } catch { return res.sendStatus(400); }
     try {
+      await naturalVoice.handleEvent(event);
       if (event.type === "invoice.paid" && env.SPIRITTONE_GOLD_PRICE_ID &&
           event.livemode === /^(sk|rk)_live_/.test(key ?? "")) {
         const period = goldPeriod(event.data.object, env.SPIRITTONE_GOLD_PRICE_ID);
@@ -535,4 +544,5 @@ export function registerMinistryShopCommerce(app: Express, verifyToken: VerifyTo
     } catch { res.sendStatus(503); }
   });
 }
+
 

@@ -1,5 +1,6 @@
 import {useEffect,useRef,useState} from 'react';
 import {BookOpen} from 'lucide-react';
+import {NaturalVoicePreview} from '@/components/NaturalVoicePreview';
 import {useAudioReader} from '@/hooks/useAudioReader';
 import {READING_LANGUAGES} from '@shared/reading-languages';
 import {externalPreviewTranslation,previewTranslationAPI,translationParts,type PreviewTranslator} from '@/lib/book-preview-language';
@@ -104,6 +105,7 @@ export function BookPreviewReader({productId,title,text,ending,quote,initialOpen
           </select></label>
         </div>
         <p className="text-xs leading-5 text-muted-foreground">Read-aloud uses voices installed on your device. Keep this page open while listening and check your media volume. Translation support varies by browser and language. A translation language pack may require a download.</p>
+        <NaturalVoicePreview key={productId} productId={productId}/>
         {ownsAudio&&audio.isSpeaking&&<p role="status" className="mt-2 text-sm">{audio.isPaused?'Reading paused.':started?'Reading preview aloud.':'Starting audio…'}</p>}
         {notice&&<p role="status" className="mt-2 text-sm">{notice}</p>}
         {language!=='en'&&shown.language==='en'&&<p className="mt-2 text-sm">Showing the English original{availability==='checking'?' while checking translation support.':'.'}</p>}
@@ -126,4 +128,5 @@ export function BookPreviewReader({productId,title,text,ending,quote,initialOpen
     </details>
   </section>;
 }
+
 

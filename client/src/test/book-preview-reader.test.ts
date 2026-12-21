@@ -15,7 +15,7 @@ const spoken:any[]=[];let pauses=0;
 (globalThis as any).SpeechSynthesisUtterance=class{constructor(public text:string){}};
 globalThis.fetch=(async()=>{throw new Error('Preview reading must not call a paid or production service');}) as typeof fetch;
 const directory=path.resolve('node_modules/.cache/book-preview-reader');mkdirSync(directory,{recursive:true});const file=path.join(directory,'screen.mjs');
-await build({stdin:{contents:`export {BookPreviewReader} from '@/components/BookPreviewReader';export {translationParts,externalPreviewTranslation} from '@/lib/book-preview-language';export {stopAudioOnNavigate} from '@/hooks/useAudioReader';`,resolveDir:process.cwd(),loader:'tsx'},outfile:file,bundle:true,format:'esm',platform:'node',jsx:'automatic',tsconfig:'tsconfig.json',external:['react','react/*','react-dom','react-dom/*'],banner:{js:"import {createRequire} from 'node:module';const require=createRequire(import.meta.url);"}});
+await build({stdin:{contents:`export {BookPreviewReader} from '@/components/BookPreviewReader';export {translationParts,externalPreviewTranslation} from '@/lib/book-preview-language';export {stopAudioOnNavigate} from '@/hooks/useAudioReader';`,resolveDir:process.cwd(),loader:'tsx'},outfile:file,bundle:true,plugins:[{name:'isolate-premium-reader',setup(b){b.onResolve({filter:/NaturalVoicePreview$/},()=>({path:'premium',namespace:'stub'}));b.onLoad({filter:/.*/,namespace:'stub'},()=>({contents:'export const NaturalVoicePreview=()=>null;'}));}}],format:'esm',platform:'node',jsx:'automatic',tsconfig:'tsconfig.json',external:['react','react/*','react-dom','react-dom/*'],banner:{js:"import {createRequire} from 'node:module';const require=createRequire(import.meta.url);"}});
 const screen=await import(pathToFileURL(file).href);const {createRoot}=await import('react-dom/client');
 const source={productId:'before-eden',title:'Lucifer and the Fallen King',text:'Read the next verse.\n\nKeep the passage in context.',ending:'Continue in the complete book.'};
 async function mount(){const box=document.createElement('div');document.body.append(box);const root=createRoot(box);await act(async()=>root.render(React.createElement(screen.BookPreviewReader,source)));await act(async()=>{const details=box.querySelector('details')!;details.open=true;details.dispatchEvent(new Event('toggle'));});return {box,root,cleanup:async()=>{await act(async()=>{screen.stopAudioOnNavigate();root.unmount();});box.remove();}};}
@@ -124,4 +124,5 @@ test('closing the sample cancels a pending translation and permits a fresh attem
  }finally{await cleanup();}
 });
 after(()=>dom.window.close());
+
 

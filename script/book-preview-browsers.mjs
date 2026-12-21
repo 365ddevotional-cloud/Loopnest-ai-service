@@ -13,7 +13,7 @@ const legacy=JSON.parse(readFileSync('client/src/data/ministry-shop-book-preview
 const eden=JSON.parse(readFileSync('client/src/test/before-eden-preview.fixture.json','utf8'));
 const managed=JSON.parse(readFileSync('client/src/test/shop-preview-samples.fixture.json','utf8'));
 const samples=[eden,...managed.filter(b=>b.productId!==eden.productId),...Object.entries(legacy).map(([productId,b])=>({productId,title:b.section,text:b.excerpt,quote:b.quote,ending:b.exercise}))];
-const output=await build({stdin:{contents:`import React from 'react';import {createRoot} from 'react-dom/client';import {BookPreviewReader} from '@/components/BookPreviewReader';const samples=${JSON.stringify(samples)};const index=Number(new URLSearchParams(location.search).get('sample')||0);createRoot(document.getElementById('root')).render(<BookPreviewReader {...samples[index]}/>);`,resolveDir:process.cwd(),loader:'tsx'},bundle:true,write:false,format:'iife',jsx:'automatic',tsconfig:'tsconfig.json'});
+const output=await build({stdin:{contents:`import React from 'react';import {createRoot} from 'react-dom/client';import {BookPreviewReader} from '@/components/BookPreviewReader';const samples=${JSON.stringify(samples)};const index=Number(new URLSearchParams(location.search).get('sample')||0);createRoot(document.getElementById('root')).render(<BookPreviewReader {...samples[index]}/>);`,resolveDir:process.cwd(),loader:'tsx'},bundle:true,plugins:[{name:'isolate-premium-reader',setup(build){build.onResolve({filter:/NaturalVoicePreview$/},()=>({path:'premium',namespace:'stub'}));build.onLoad({filter:/.*/,namespace:'stub'},()=>({contents:'export const NaturalVoicePreview=()=>null;'}));}}],write:false,format:'iife',jsx:'automatic',tsconfig:'tsconfig.json'});
 const server=createServer((req,res)=>{res.setHeader('Content-Type',req.url?.startsWith('/reader.js')?'application/javascript':'text/html');res.end(req.url?.startsWith('/reader.js')?output.outputFiles[0].contents:'<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><div id="root"></div><script src="/reader.js"></script></body></html>');});
 await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
 const origin=`http://127.0.0.1:${server.address().port}`;
@@ -85,3 +85,4 @@ try{
  }
  console.log(`PASS: ${checks} browser cases across Chromium and WebKit. Native OS audio output and production translation services are not simulated as verified.`);
 }finally{await new Promise(resolve=>server.close(resolve));}
+

@@ -44,6 +44,7 @@ async function buildAll() {
   if (shopMigrations.length !== 3) throw new Error("Shop migration files are incomplete");
   shopMigrations.push("20261118_ministry_shop_products.sql", "20261118_ministry_shop_audio.sql");
   shopMigrations.push("20261124_spirittone_gold.sql");
+  shopMigrations.push("20261221_natural_voice.sql");
   shopMigrations.push("20261113_spirit_tone_producer_credit_fix.sql", "20261113_spirittone_confirmed_song_credits.sql");
   await mkdir("dist/shop-migrations", { recursive: true });
   await Promise.all(shopMigrations.map(file => copyFile(`migrations/${file}`, `dist/shop-migrations/${file}`)));
@@ -54,6 +55,8 @@ async function buildAll() {
   }
 
   await mkdir("dist/scripture-data", {recursive:true});
+  await mkdir("dist/shop-migrations/book-revisions",{recursive:true});
+  for(const file of ['before-eden-advocate.json','before-eden-advocate.pdf.gz'])await copyFile('server/book-revisions/'+file,'dist/shop-migrations/book-revisions/'+file);
   await copyFile("server/scripture-data/asv1901.json.gz", "dist/scripture-data/asv1901.json.gz");
 
   console.log("building server...");
@@ -83,3 +86,4 @@ buildAll().catch((err) => {
   console.error(err);
   process.exit(1);
 });
+

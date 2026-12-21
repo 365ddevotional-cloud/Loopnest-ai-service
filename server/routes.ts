@@ -261,7 +261,7 @@ export async function registerRoutes(
   registerBibleCardTranslation(app, conversationPool);
   // Use the app's Firebase project in firebase-admin, independent of legacy VITE settings.
   registerPromiseMarks(app, conversationPool, verifyShopToken);
-  registerMinistryShopCommerce(app, verifyShopToken, requireAdmin);
+  await registerMinistryShopCommerce(app, verifyShopToken, requireAdmin);
 
   registerAsvChapters(app);
 
@@ -6534,4 +6534,5 @@ async function seedAutoReplyTemplates() {
     console.log("Auto-reply templates seeded.");
   }
 }
+
 
