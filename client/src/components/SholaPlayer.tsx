@@ -1,7 +1,7 @@
 import {forwardRef,useEffect,useImperativeHandle,useRef,useState} from 'react';
 import {Volume2,Pause,Play,RotateCcw,RotateCw,SkipBack,SkipForward,X} from 'lucide-react';
 
-type Part={id:string};
+type Part={id:string;text?:string};
 type Recording={url?:string;pending?:boolean;queued?:boolean};
 type Props={
  parts?:Part[]; load?:()=>Promise<Part[]>; request:(id:string,signal:AbortSignal)=>Promise<Recording>;
@@ -40,6 +40,9 @@ export const SholaPlayer=forwardRef<SholaHandle,Props>(function SholaPlayer(prop
  const latest=useRef(props);latest.current=props;
  const audio=useRef<HTMLAudioElement>(null);
  const [state,setState]=useState<'idle'|'loading'|'playing'|'paused'|'done'|'error'>('idle');
+ const [device,setDevice]=useState(false);
+ const auto=useRef(false);
+ const speech=useRef<SpeechSynthesisUtterance|null>(null);
  const [message,setMessage]=useState('');
  const [index,setIndex]=useState(props.initial??0);
  const [count,setCount]=useState(props.parts?.length??0);
@@ -53,7 +56,8 @@ export const SholaPlayer=forwardRef<SholaHandle,Props>(function SholaPlayer(prop
 
  function position(){return session.selected===session.at&&audio.current?.readyState?audio.current.currentTime:session.offset;}
  function stop(){
-  session.run++;session.playing=false;session.loading=false;clearTimeout(session.timer);
+  session.run++;session.playing=false;
+  if(speech.current){speech.current=null;window.speechSynthesis?.cancel();}session.loading=false;clearTimeout(session.timer);
   for(const c of session.requests.values())c.abort();
   session.requests.clear();session.retry.clear();session.attempts.clear();session.errors.clear();
   audio.current?.pause();
@@ -65,7 +69,34 @@ export const SholaPlayer=forwardRef<SholaHandle,Props>(function SholaPlayer(prop
  useEffect(()=>{const el=audio.current;return()=>{stop();el?.pause();el?.removeAttribute('src');
   for(const clip of session.clips.values())clip.release();session.clips.clear();
  };},[]);
+ function automated(i:number){
+  const text=session.parts[i]?.text;
+  if(!text||!window.speechSynthesis||!window.SpeechSynthesisUtterance){
+   stop();setDevice(false);setState('error');setMessage('Device speech is unavailable here. Retry Shola later.');return;
+  }
+  stop();latest.current.onStart?.();session.at=i;session.selected=-1;session.offset=0;
+  setTime(0);setDuration(0);setIndex(i);setDevice(true);setState('playing');setMessage('Automated voice · Section '+(i+1)+' of '+session.parts.length);
+  latest.current.onSection?.(i);
+  const run=session.run;
+  const chunks=text.match(/[\s\S]{1,170}(?:\s+|$)|[\s\S]{1,170}/g)??[text];
+  function speak(n:number){
+   if(run!==session.run)return;
+   const part=new window.SpeechSynthesisUtterance(chunks[n]);
+   speech.current=part;part.lang='en-US';part.rate=session.rate;
+   part.onend=()=>{
+    if(run!==session.run)return;
+    speech.current=null;
+    if(n+1<chunks.length)speak(n+1);
+    else if(i+1<session.parts.length)automated(i+1);
+    else{setDevice(false);setState('done');setMessage('Listening complete.');latest.current.onPauseSave?.();}
+   };
+   part.onerror=()=>{if(run===session.run){speech.current=null;setDevice(false);setState('error');setMessage('Device speech stopped. Try the automated voice again or retry Shola.');}};
+   window.speechSynthesis.speak(part);
+  }
+  window.speechSynthesis.resume();speak(0);
+ }
  function failure(message:string){
+  if(auto.current&&/allowance|queued/i.test(message)&&session.parts[session.at]?.text){automated(session.at);return;}
   stop();setState('error');setMessage(message);
  }
  function drop(i:number){session.clips.get(i)?.release();session.clips.delete(i);}
@@ -146,7 +177,7 @@ export const SholaPlayer=forwardRef<SholaHandle,Props>(function SholaPlayer(prop
   void start(session.at,offset,true);
  }
  async function start(i:number,offset=0,repairing=false){
-  stop();latest.current.onStart?.();
+  stop();setDevice(false);latest.current.onStart?.();
   const run=session.run;session.playing=true;session.loading=true;session.repaired=repairing;
   session.at=i;session.offset=offset;session.started=false;session.deadline=repairing?0:Date.now()+30000;
   setIndex(i);setTime(offset);setDuration(0);setState('loading');setMessage('Preparing Shola…');
@@ -162,6 +193,11 @@ export const SholaPlayer=forwardRef<SholaHandle,Props>(function SholaPlayer(prop
   }catch(e:any){if(run===session.run)failure(e.message);}
  }
  function toggle(){
+  if(device){
+   if(state==='playing'){window.speechSynthesis.pause();setState('paused');latest.current.onPauseSave?.();}
+   else{window.speechSynthesis.resume();setState('playing');}
+   return;
+  }
   if(session.playing){pause();return;}
   if(state==='done'){void start(0);return;}
   if(state==='error'||session.selected!==session.at||!audio.current?.src){void start(session.at,session.offset);return;}
@@ -195,7 +231,10 @@ export const SholaPlayer=forwardRef<SholaHandle,Props>(function SholaPlayer(prop
     {[.75,.9,1,1.25,1.5,1.75,2].map(s=><option key={s} value={s}>{s}×</option>)}
    </select>
   </div>
-  {count>0&&<>
+  {state==='idle'&&<label className="flex min-h-9 items-center gap-2 text-xs"><input className="h-4 w-4 accent-orange-700" type="checkbox" defaultChecked={auto.current} onChange={e=>auto.current=e.target.checked}/>Continue with automated voice if Shola runs out of free recordings</label>}
+  {state==='error'&&session.parts[index]?.text&&<button type="button" className={control+' w-full'} onClick={()=>automated(index)}><Volume2 aria-hidden size={18}/>Continue with automated voice from section {index+1}</button>}
+  {device&&<button type="button" className={control} onClick={()=>void start(index)}><Volume2 aria-hidden size={18}/>Retry Shola here</button>}
+  {count>0&&!device&&<>
    <div className="flex items-center justify-between text-xs tabular-nums"><span>Section {index+1} of {count}</span><span>{clock(time)} / {duration?clock(duration):'–:––'}</span></div>
    <input type="range" aria-label="Position in section" className="block h-5 w-full accent-orange-600" min={0} max={duration||1} step={.1} value={Math.min(time,duration)} disabled={!duration} onChange={e=>seek(Number(e.target.value))}/>
    <div className="flex items-center justify-between gap-1">

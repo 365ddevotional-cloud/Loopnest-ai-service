@@ -8,7 +8,7 @@ import {SholaPlayer} from './client/src/components/SholaPlayer';
 const calls=[];let active=0,peak=0;
 window.stats={calls,sections:[],peak:0};
 const test=location.search.slice(1);
-const parts=Array.from({length:29},(_,i)=>({id:String(i+1)}));
+const parts=Array.from({length:29},(_,i)=>({id:String(i+1),text:'Passage '+(i+1)}));
 async function request(id,signal){
  calls.push(id);active++;window.stats.peak=Math.max(window.stats.peak,active);
  await new Promise(r=>setTimeout(r,35));active--;
@@ -61,10 +61,21 @@ for(const engine of [chromium,webkit]){
   await click('Resume');await click('Next section');await page.getByText('Section 2 of 29').waitFor();await click('Previous section');
   await page.getByText('Section 1 of 29').waitFor();
   console.log(engine.name(),'seek, pause/resume, next/previous passed');
+  await page.addInitScript(()=>{
+    window.readAloud=[];
+    Object.defineProperty(window,'SpeechSynthesisUtterance',{value:class{constructor(text){this.text=text}}});
+    Object.defineProperty(window,'speechSynthesis',{value:{cancel(){},resume(){},pause(){},speak(part){window.readAloud.push(part.text);setTimeout(()=>part.onend(),10)}}});
+  });
   await page.goto(base+'quota');await click('Listen to Shola');
   await page.getByText(/free voice allowance/).waitFor({timeout:7000});
   assert.deepEqual(await page.evaluate(()=>window.stats.sections),[1,2]);
-  console.log(engine.name(),'quota pause preserved section 2');
+  await click('Continue with automated voice from section 2');
+  await page.getByText('Listening complete.').waitFor({timeout:6000});
+  assert.deepEqual(await page.evaluate(()=>window.readAloud),Array.from({length:28},(_,i)=>'Passage '+(i+2)));
+  await page.goto(base+'quota');await page.getByRole('checkbox').check();await click('Listen to Shola');
+  await page.getByText('Listening complete.').waitFor({timeout:8000});
+  assert.deepEqual(await page.evaluate(()=>window.readAloud),Array.from({length:28},(_,i)=>'Passage '+(i+2)));
+  console.log(engine.name(),'quota pause preserved section 2, manual and opt-in device fallback passed');
  }catch(e){console.log(await page.locator('body').innerText(),await page.evaluate(()=>window.stats));throw e;}
  finally{await browser.close();}
 }
