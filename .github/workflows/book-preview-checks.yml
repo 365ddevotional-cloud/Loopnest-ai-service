@@ -6,6 +6,9 @@ on:
     paths:
       - 'client/src/components/BookPreviewReader.tsx'
       - 'client/src/lib/book-preview-language.ts'
+      - 'client/src/hooks/useAudioReader.ts'
+      - 'client/src/test/*preview*'
+      - 'script/book-preview-browsers.mjs'
       - 'client/src/pages/MinistryShop.tsx'
       - 'server/before-eden-purchase.test.ts'
       - '.github/workflows/book-preview-checks.yml'
@@ -27,3 +30,12 @@ jobs:
       - name: Isolated checkout to complete 275-page book download
         run: node --import tsx --test server/before-eden-purchase.test.ts server/ministry-shop-audio-checkout.test.ts server/ministry-shop-upload.test.ts server/ministry-shop-asset-readiness.test.ts
       - run: npm run build
+      - name: Install isolated browser test tools
+        run: |
+          npm install --prefix node_modules/.cache/book-browsers --no-audit --no-fund playwright@1.57.0
+          node node_modules/.cache/book-browsers/node_modules/playwright/cli.js install --with-deps chromium webkit
+      - name: Chromium and WebKit preview control tests
+        env:
+          BOOK_BROWSER_MODULE: node_modules/.cache/book-browsers/node_modules/playwright/index.mjs
+        run: node script/book-preview-browsers.mjs
+

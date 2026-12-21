@@ -14,15 +14,17 @@ export function BookPreviewReader({productId,title,text,ending,quote}:Props){
   const [busy,setBusy]=useState(false);
   const [notice,setNotice]=useState('');
   const [open,setOpen]=useState(false);
+  const [started,setStarted]=useState(false);
   const revision=useRef(0);
   const abort=useRef<AbortController>();
   const translator=useRef<PreviewTranslator>();
+  const translationTimer=useRef<ReturnType<typeof setTimeout>>();
   const audio=useAudioReader();
   const audioLabel=`Book preview · ${productId} · ${shown.language}`;
   const ownsAudio=audio.currentLabel===audioLabel;
   const audioSnapshot=useRef(audio);audioSnapshot.current=audio;
   const translated=shown.language!=='en';
-  const cancel=()=>{revision.current++;abort.current?.abort();translator.current?.destroy();translator.current=undefined;};
+  const cancel=()=>{revision.current++;clearTimeout(translationTimer.current);abort.current?.abort();translator.current?.destroy();translator.current=undefined;};
 
   useEffect(()=>{
     let active=true;
@@ -30,10 +32,11 @@ export function BookPreviewReader({productId,title,text,ending,quote}:Props){
     if(language==='en'){setAvailability('original');return;}
     setAvailability('checking');
     if(!api){setAvailability('unavailable');return;}
+    const timeout=setTimeout(()=>{if(active){active=false;setAvailability('unavailable');}},10000);
     api.availability({sourceLanguage:'en',targetLanguage:language})
-      .then(result=>{if(active)setAvailability(result);})
-      .catch(()=>{if(active)setAvailability('unavailable');});
-    return()=>{active=false;};
+      .then(result=>{clearTimeout(timeout);if(active)setAvailability(result);})
+      .catch(()=>{clearTimeout(timeout);if(active)setAvailability('unavailable');});
+    return()=>{active=false;clearTimeout(timeout);};
   },[language]);
 
   useEffect(()=>()=>{
@@ -50,6 +53,7 @@ export function BookPreviewReader({productId,title,text,ending,quote}:Props){
     const api=previewTranslationAPI();if(!api||language==='en')return;
     cancel();if(ownsAudio)audio.stop();const request=revision.current;
     const controller=new AbortController();abort.current=controller;setBusy(true);setNotice('Preparing this preview’s translation…');
+    translationTimer.current=setTimeout(()=>{if(request===revision.current){cancel();setBusy(false);setAvailability('unavailable');setNotice('Translation is taking too long. Use the complete sample links below, or try again later.');}},45000);
     try{
       // create() stays in the user gesture; a language pack is never downloaded on page load.
       const session=await api.create({sourceLanguage:'en',targetLanguage:language,signal:controller.signal,monitor(monitor){monitor.addEventListener('downloadprogress',event=>{if(request===revision.current)setNotice(`Downloading language pack · ${Math.round(event.loaded*100)}%`);});}});
@@ -69,13 +73,13 @@ export function BookPreviewReader({productId,title,text,ending,quote}:Props){
     }catch(error){
       if(request===revision.current){setAvailability('unavailable');setNotice('Translation could not finish on this device. The English original is still here. You can use the Google Translate links below.');}
     }finally{
-      if(request===revision.current){translator.current?.destroy();translator.current=undefined;setBusy(false);}
+      if(request===revision.current){clearTimeout(translationTimer.current);translator.current?.destroy();translator.current=undefined;setBusy(false);}
     }
   }
   const readText=[shown.title,shown.quote,shown.text,shown.ending].filter(Boolean).join('\n\n');
   const original=[title,quote,text,ending].filter(Boolean).join('\n\n');
   const parts=translationParts(original);
-  const fallback=language!=='en'&&availability==='unavailable';
+  const fallback=language!=='en'&&shown.language!==language;
   const langLabel=READING_LANGUAGES.find(item=>item.code===language)?.label||language;
   const deviceCanTranslate=['available','downloadable','downloading'].includes(availability);
   return <section className="mt-5 rounded-xl border border-orange-200 bg-orange-50/40 p-5 dark:border-orange-900 dark:bg-orange-950/10" aria-label="Book preview">
@@ -89,7 +93,8 @@ export function BookPreviewReader({productId,title,text,ending,quote}:Props){
             {READING_LANGUAGES.map(item=><option key={item.code} value={item.code}>{item.label}</option>)}
           </select></label>
           {language!=='en'&&deviceCanTranslate&&<button type="button" className="min-h-11 rounded-md border px-3 text-sm font-semibold" disabled={busy||shown.language===language} onClick={()=>void translate()}>{busy?'Translating…':`Translate preview to ${langLabel}`}</button>}
-          <button type="button" className="min-h-11 rounded-md border px-3 text-sm font-semibold" disabled={busy} onClick={()=>audio.play(readText,audioLabel,{language:shown.language})}>Listen to {translated?'translated preview':'English preview'}</button>
+          {busy&&<button type="button" className="min-h-11 rounded-md border px-3 text-sm" onClick={()=>{cancel();setBusy(false);setAvailability('unavailable');setNotice('Translation cancelled. The complete sample links remain available below.');}}>Cancel translation</button>}
+          <button type="button" className="min-h-11 rounded-md border px-3 text-sm font-semibold" disabled={busy} onClick={()=>{setStarted(false);audio.play(readText,audioLabel,{language:shown.language,onStarted:()=>setStarted(true)});}}>Listen to {translated?'translated preview':'English preview'}</button>
           {ownsAudio&&audio.isSpeaking&&<>
             <button type="button" className="min-h-11 rounded-md border px-3" onClick={audio.isPaused?audio.resume:audio.pause}>{audio.isPaused?'Resume':'Pause'}</button>
             <button type="button" className="min-h-11 rounded-md border px-3" onClick={audio.stop}>Stop</button>
@@ -98,14 +103,20 @@ export function BookPreviewReader({productId,title,text,ending,quote}:Props){
             {[0.7,0.9,0.92,1,1.1,1.25].map(rate=><option key={rate} value={rate}>{rate}×</option>)}
           </select></label>
         </div>
-        <p className="text-xs leading-5 text-muted-foreground">Read-aloud uses voices installed on your device. Translation support varies by browser and language. A translation language pack may require a download.</p>
+        <p className="text-xs leading-5 text-muted-foreground">Read-aloud uses voices installed on your device. Keep this page open while listening and check your media volume. Translation support varies by browser and language. A translation language pack may require a download.</p>
+        {ownsAudio&&audio.isSpeaking&&<p role="status" className="mt-2 text-sm">{audio.isPaused?'Reading paused.':started?'Reading preview aloud.':'Starting audio…'}</p>}
         {notice&&<p role="status" className="mt-2 text-sm">{notice}</p>}
         {language!=='en'&&shown.language==='en'&&<p className="mt-2 text-sm">Showing the English original{availability==='checking'?' while checking translation support.':'.'}</p>}
         {fallback&&<div className="my-3 rounded-lg border p-3 text-sm">
-          <p>This browser cannot translate this language here. Open the public sample in Google Translate, where you can read it and use its Listen button when available. Only this free preview is shared; the purchased PDF stays in English.</p>
+          <p>{availability==='unavailable'?'This browser cannot translate this language here. ':''}You can also open the complete public sample in Google Translate, where you can read it and use its Listen button when available. Only this free preview is shared; the purchased PDF stays in English.</p>
           <div className="mt-2 flex flex-wrap gap-3">{parts.map((part,index)=><a key={index} className="min-h-10 underline" href={externalPreviewTranslation(part,language)} target="_blank" rel="noopener noreferrer">{parts.length===1?`Open ${langLabel} translation`:`Translate part ${index+1} of ${parts.length}`}</a>)}</div>
         </div>}
-        {ownsAudio&&audio.error&&<p role="alert" className="my-2 text-sm text-destructive">{audio.error}</p>}
+        {ownsAudio&&audio.error&&<div className="my-3 rounded-lg border p-3 text-sm">
+          <p role="alert" className="text-destructive">{audio.error}</p>
+          <button type="button" className="mt-2 min-h-11 rounded-md border px-3" onClick={()=>{setStarted(false);audio.play(readText,audioLabel,{language:shown.language,useDefaultVoice:true,onStarted:()=>setStarted(true)});}}>Try device default voice</button>
+          <p className="mt-2">If your device has no working voice, open the free sample below and use Google Translate’s Listen button when available.</p>
+          <div className="mt-2 flex flex-wrap gap-3">{translationParts(readText).map((part,index)=><a key={index} className="min-h-10 underline" href={externalPreviewTranslation(part,shown.language)} target="_blank" rel="noopener noreferrer">Listen externally · part {index+1}</a>)}</div>
+        </div>}
         <div className="mt-4 space-y-4 break-words" lang={shown.language} dir={['ar','he'].includes(shown.language)?'rtl':'auto'} data-testid="book-preview-text" translate="no">
           {shown.quote&&<blockquote className="border-l-2 border-orange-500 pl-3">{shown.quote}</blockquote>}
           {shown.text.split(/\n\n+/).map((paragraph,index)=><p className="whitespace-pre-wrap" key={index}>{paragraph}</p>)}
@@ -115,3 +126,4 @@ export function BookPreviewReader({productId,title,text,ending,quote}:Props){
     </details>
   </section>;
 }
+

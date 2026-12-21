@@ -321,10 +321,6 @@ function speakFromSegment(startIndex: number, session = playbackSession) {
 function doPlay(text: string, label: string, options?: AudioReaderOptions) {
   // Cancel before creating the next session; late browser events must not advance it.
   doStop();
-  if (typeof window === "undefined" || !window.speechSynthesis || typeof SpeechSynthesisUtterance === "undefined") {
-    failSpeech("Read aloud is unavailable in this browser. Please open the app in Chrome or Safari and try Listen again.");
-    return;
-  }
   if (!text.trim()) return;
   pendingStart = options?.onStarted;
   globalLanguage = speechLanguage(options?.language);
@@ -336,6 +332,10 @@ function doPlay(text: string, label: string, options?: AudioReaderOptions) {
   globalCurrentSegment = 0;
   globalState = { ...globalState, isSpeaking: true, isPaused: false, currentLabel: label, error: null, errorCode: null, language: globalLanguage };
   notify();
+  if (typeof window === "undefined" || !window.speechSynthesis || typeof SpeechSynthesisUtterance === "undefined") {
+    failSpeech("Read aloud is unavailable in this browser. Please open the app in Chrome or Safari and try Listen again.");
+    return;
+  }
   // Never wait for voices here: mobile browsers require speak() in the tap handler.
   // The default English voice can start while the optional voice list loads.
   try { cachedVoices = window.speechSynthesis.getVoices(); }
@@ -455,4 +455,5 @@ export function stopAudioOnNavigate() {
     doStop();
   }
 }
+
 

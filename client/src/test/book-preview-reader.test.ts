@@ -72,4 +72,37 @@ test('a superseded translation never overwrites a later language choice',async()
 test('translation parts preserve long text and Unicode without losing any content',()=>{
  for(const value of ['long paragraph '.repeat(900),'中'.repeat(8000),'😀'.repeat(3000)]){const parts=screen.translationParts(value);assert.equal(parts.join(''),value);assert.ok(parts.every((p:string)=>p.length<=1801&&!/[\uD800-\uDBFF]$/.test(p)));}
 });
+test('a failed selected voice offers a user-initiated device-default retry',async()=>{
+ delete (dom.window as any).Translator;const {box,cleanup}=await mount();
+ try{
+  await act(async()=>button(box,'Listen to English preview').click());
+  await act(async()=>spoken.at(-1).onerror({error:'synthesis-failed'}));
+  assert.match(box.querySelector('[role="alert"]')?.textContent||'',/Unable to read aloud/);
+  assert.ok(box.querySelector('a[href^="https://translate.google.com/"]'));
+  await act(async()=>button(box,'Try device default voice').click());
+  assert.equal(spoken.at(-1).voice,undefined);
+  assert.match(box.textContent||'',/Reading preview aloud/);
+ }finally{await cleanup();}
+});
+test('an unsupported speech engine still shows the error in the preview',async()=>{
+ const engine=(dom.window as any).speechSynthesis;const {box,cleanup}=await mount();
+ try{
+  delete (dom.window as any).speechSynthesis;
+  await act(async()=>button(box,'Listen to English preview').click());
+  assert.match(box.querySelector('[role="alert"]')?.textContent||'',/unavailable in this browser/);
+  assert.ok(button(box,'Try device default voice'));
+ }finally{(dom.window as any).speechSynthesis=engine;await cleanup();}
+});
+test('a stalled translation can be cancelled without losing the complete fallback',async()=>{
+ (dom.window as any).Translator={availability:async()=> 'downloadable',create:()=>new Promise(()=>{})};
+ const {box,cleanup}=await mount();
+ try{
+  await choose(box,'es');await act(async()=>button(box,'Translate preview to Español').click());
+  assert.ok(box.querySelector('a[href^="https://translate.google.com/"]'));
+  await act(async()=>button(box,'Cancel translation').click());
+  assert.ok(button(box,'Listen to English preview'));
+  assert.match(box.textContent||'',/Translation cancelled/);
+ }finally{await cleanup();}
+});
 after(()=>dom.window.close());
+
