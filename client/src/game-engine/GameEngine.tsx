@@ -15,10 +15,12 @@ import {
   shuffle,
   pickRandom,
 } from "./GameTypes";
+import { useHolidaySeason } from "@/contexts/HolidaySeasonContext";
+import { PromiseScenery, PromiseGreeting } from "./PromiseSeason";
 import { GameAudioManager } from "./GameAudioManager";
 import { GameThemeManager } from "./GameThemeManager";
 
-function MusicToggleButton({ audioManager }: { audioManager: GameAudioManager }) {
+function MusicToggleButton({ audioManager, festive }: { audioManager: GameAudioManager; festive: boolean }) {
   const [musicOn, setMusicOn] = useState(false);
 
   useEffect(() => {
@@ -30,7 +32,7 @@ function MusicToggleButton({ audioManager }: { audioManager: GameAudioManager })
     <button
       type="button"
       onClick={() => audioManager.toggle()}
-      className="ttp-music-toggle"
+      className={festive ? "ttp-music-toggle ttp-season-music" : "ttp-music-toggle"}
       data-testid="button-music-toggle"
       aria-label={musicOn ? "Mute music" : "Play music"}
     >
@@ -53,6 +55,7 @@ function MusicToggleButton({ audioManager }: { audioManager: GameAudioManager })
 }
 
 export default function GameEngine({
+  gameId,
   gameTitle,
   contentData,
   themeMode,
@@ -158,19 +161,24 @@ export default function GameEngine({
     };
   }, [clearTimer, audioManager]);
 
-  const bgClass = themeManager.getBgClass(isDark);
+  const { stage } = useHolidaySeason();
+  const festive = gameId === "tap-the-promise" && stage !== "normal";
+  const bgClass = themeManager.getBgClass(isDark) + (festive ? " ttp-season" : "");
+  const backdrop = festive
+    ? <PromiseScenery screen={screen} />
+    : <><div className="ttp-rays" /><div className="ttp-shimmer" /></>;
+  const greeting = festive ? <PromiseGreeting /> : null;
 
   if (screen === "landing") {
     return (
-      <div className={bgClass} data-testid="tap-promise-landing">
-        <div className="ttp-rays" />
-        <div className="ttp-shimmer" />
+      <div className={bgClass} data-season={festive ? stage : undefined} data-testid="tap-promise-landing">
+        {backdrop}
         <div className="ttp-landing-card">
-          <div className="ttp-landing-icon">
+          {greeting ?? <div className="ttp-landing-icon">
             <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
               <path d="M12 2L15.09 8.26L22 9.27L17 14.14L18.18 21.02L12 17.77L5.82 21.02L7 14.14L2 9.27L8.91 8.26L12 2Z" />
             </svg>
-          </div>
+          </div>}
           <h1 className="ttp-landing-title">{gameTitle}</h1>
           <p className="ttp-landing-sub">Claim God's promises before they pass by</p>
           <div className="ttp-landing-rules">
@@ -202,12 +210,12 @@ export default function GameEngine({
   if (screen === "results") {
     return (
       <>
-        <MusicToggleButton audioManager={audioManager} />
-        <div className={bgClass} data-testid="tap-promise-complete">
-          <div className="ttp-rays" />
-          <div className="ttp-shimmer" />
+        <MusicToggleButton audioManager={audioManager} festive={festive} />
+        <div className={bgClass} data-season={festive ? stage : undefined} data-testid="tap-promise-complete">
+          {backdrop}
           <div className="ttp-results-layout">
             <div className="ttp-results-header">
+              {greeting}
               <h2 className="ttp-result-headline">Today's Promises Activated</h2>
               <p className="ttp-result-subheading">
                 You claimed {claimed.length} / {sessionSize} promises
@@ -262,10 +270,9 @@ export default function GameEngine({
 
   return (
     <>
-      <MusicToggleButton audioManager={audioManager} />
-      <div className={bgClass} data-testid="tap-promise-container">
-        <div className="ttp-rays" />
-        <div className="ttp-shimmer" />
+      <MusicToggleButton audioManager={audioManager} festive={festive} />
+      <div className={bgClass} data-season={festive ? stage : undefined} data-testid="tap-promise-container">
+        {backdrop}
         <div className="ttp-counter" data-testid="tap-promise-counter">
           {index + 1} / {sessionSize} &nbsp;&bull;&nbsp; Claimed: {claimed.length}
         </div>

@@ -1,0 +1,182 @@
+.ttp-bg.ttp-season {
+  --ink: #13483b;
+  --wine: #992036;
+  --gold: #845516;
+  --paper: #fff9ec;
+  --sky: #072c39;
+  --dusk: #236073;
+  --horizon: #ffc388;
+  isolation: isolate;
+  height: 100dvh;
+  padding-block: calc(68px + env(safe-area-inset-top)) max(24px, env(safe-area-inset-bottom));
+  background: linear-gradient(var(--sky), var(--dusk) 57%, var(--horizon) 91%);
+  text-align: center;
+}
+.ttp-season[data-season="fireworks"] {
+  --ink: #1a305c;
+  --wine: #253b76;
+  --sky: #080e2d;
+  --dusk: #303771;
+  --horizon: #e69881;
+}
+.ttp-season.ttp-dark {
+  --ink: #fff5d8;
+  --gold: #ffda88;
+  --paper: #092629;
+  --wine: #ffbcaa;
+}
+.ttp-season.ttp-dark[data-season="fireworks"] { --paper: #101c39; --wine: #ffdc92; }
+
+.ttp-scenery, .ttp-stars, .ttp-hills, .ttp-burst {
+  position: absolute;
+  pointer-events: none;
+}
+.ttp-scenery { inset: 0; overflow: hidden; }
+.ttp-stars {
+  inset: -185px 0 0;
+  background-image:
+    radial-gradient(circle at 12px 24px, #fff 1px, transparent 2px),
+    radial-gradient(circle at 55px 148px, #fff6cf 1.4px, #ffe9a745 2px, transparent 5px),
+    radial-gradient(circle at 155px 86px, #ffffffbd 1px, transparent 1.5px),
+    radial-gradient(circle at 111px 32px, #fff9 1px, transparent 1.5px),
+    radial-gradient(circle at 182px 165px, #fff9 1px, transparent 1.8px);
+  background-size: 241px 185px, 331px 185px, 173px 185px, 219px 185px, 285px 185px;
+}
+.ttp-scenery[data-holiday-static="false"] .ttp-stars { animation: ttp-snow 22s linear infinite; }
+@keyframes ttp-snow { to { transform: translateY(185px); } }
+.ttp-hills { overflow: visible; left: 0; bottom: 0; width: 100%; height: min(35vw, 46dvh); }
+.ttp-scenery .devotional-holiday-rails { z-index: 1; inset: 68px 3px 10%; }
+.ttp-scenery .devotional-holiday-rail { height: 100%; }
+.ttp-burst {
+  --devotional-new-year-cycle: 7.4s;
+  width: min(45vw, 640px);
+  aspect-ratio: 2.17;
+  left: -3%;
+  top: 12%;
+}
+.ttp-burst:last-child { left: auto; right: -3%; top: 26%; }
+.ttp-burst:last-child * { animation-delay: -3.7s; }
+
+.ttp-effects, .ttp-music-toggle.ttp-season-music {
+  position: fixed;
+  top: calc(12px + env(safe-area-inset-top));
+  z-index: 12;
+}
+.ttp-effects { left: max(16px, env(safe-area-inset-left)); }
+.ttp-effects .devotional-holiday-pause, .ttp-music-toggle.ttp-season-music {
+  background: #041728bb;
+  border: 1px solid #f5dc9d99;
+  border-radius: 24px;
+  color: #fff3cc;
+}
+.ttp-effects .devotional-holiday-pause { padding-inline: 16px; }
+.ttp-music-toggle.ttp-season-music { right: max(16px, env(safe-area-inset-right)); }
+.ttp-season .ttp-counter {
+  top: calc(12px + env(safe-area-inset-top));
+  color: #fff3cc;
+  background: #061d2c;
+  border: 1px solid #e3be78;
+  padding-inline: 14px;
+}
+
+.ttp-season :is(.ttp-landing-card, .ttp-card, .ttp-results-layout) {
+  color: var(--ink);
+  background: var(--paper);
+  border: 2px solid #e9bc70;
+  box-shadow: 0 18px 54px #04122455, inset 0 0 0 5px var(--paper), inset 0 0 0 6px #d7a95788;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  max-height: 100%;
+}
+.ttp-season .ttp-landing-card {
+  max-width: 432px;
+  padding: 0 0 20px;
+  overflow: auto;
+  gap: 0;
+}
+.ttp-greeting {
+  position: relative;
+  isolation: isolate;
+  width: 100%;
+  padding: 24px 0 5px;
+  color: var(--wine);
+  font: italic 700 clamp(1.25rem, 5.5vw, 1.55rem)/1.25 Georgia, serif;
+}
+.ttp-greeting::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--christmas-reading-image, none) center top / 100% auto no-repeat;
+  mask-image: linear-gradient(black 40%, transparent);
+}
+.ttp-dark .ttp-greeting::before { mask-image: radial-gradient(ellipse 35% 80% at 0 0, black, transparent), radial-gradient(ellipse 35% 80% at 100% 0, black, transparent); }
+.ttp-greeting svg { margin: 0 auto 8px; color: #d39a2b; }
+.ttp-season :is(.ttp-landing-title, .ttp-result-headline, .ttp-landing-rules p, .ttp-btn-ghost, .ttp-no-claims, .ttp-result-motto) { color: var(--ink); }
+.ttp-season .ttp-landing-title {
+  font-size: clamp(1.65rem, 7.6vw, 2.25rem);
+  line-height: 1.2;
+  margin: 4px 0;
+}
+.ttp-season .ttp-landing-sub { margin: 4px 16px 0; text-wrap: balance; }
+.ttp-season :is(.ttp-landing-sub, .ttp-result-subheading, .ttp-promise-ref, .ttp-claimed-ref, .ttp-claimed-affirm, .ttp-result-brand, .ttp-tap-hint) { color: var(--gold); opacity: 1; }
+.ttp-season .ttp-landing-rules { gap: 4px; margin: 0 12px 22px; }
+.ttp-season .ttp-landing-rules::before {
+  content: "✦";
+  color: var(--gold);
+  margin: 10px 0;
+  background: linear-gradient(90deg, transparent, #c69548 39%, transparent 39% 61%, #c69548 61%, transparent) center / 100% 1px no-repeat;
+}
+.ttp-season .ttp-btn-primary {
+  width: 78%;
+  background: linear-gradient(#b32940, #8d1229);
+  color: #fffaf0;
+  box-shadow: inset 0 0 0 1px #d8a053, 0 5px 14px #761c2f26;
+  letter-spacing: .16em;
+}
+.ttp-season[data-season="fireworks"] .ttp-btn-primary, .ttp-season.ttp-dark .ttp-btn-primary {
+  background: linear-gradient(#ffe49e, #e7ae45);
+  color: #101d39;
+}
+.ttp-season .ttp-btn-ghost { margin-top: 6px; min-height: 44px; }
+.ttp-season.ttp-light .ttp-promise-text { color: var(--ink); }
+.ttp-season .ttp-card { padding: 36px 22px; }
+.ttp-season .ttp-promise-text { font-size: clamp(1.45rem, min(7vw, 6dvh), 2rem); }
+.ttp-season .ttp-results-header { padding: 0 0 12px; }
+.ttp-season .ttp-result-headline { padding-inline: 12px; font-size: clamp(1.125rem, 5.5vw, 1.375rem); }
+.ttp-results-header .ttp-greeting { padding-top: 25px; font-size: 1.15rem; }
+.ttp-results-header .ttp-greeting svg { display: none; }
+.ttp-season .ttp-results-scroll { flex: 0 1 auto; }
+.ttp-season .ttp-claimed-card { border-left: 3px solid var(--wine); }
+.ttp-season .ttp-tap-hint { animation: none; font-weight: 700; }
+
+@media (max-aspect-ratio: 4/5) {
+  .ttp-hills { height: min(42vw, 23dvh); }
+  .ttp-burst { width: 72vw; top: 4%; left: -10%; }
+  .ttp-burst:last-child { right: -8%; top: auto; bottom: 7%; }
+}
+@media (max-height: 650px) {
+  .ttp-season .ttp-landing-rules { margin-bottom: 12px; }
+  .ttp-season .ttp-landing-card { padding-bottom: 8px; }
+  .ttp-greeting { padding-top: 14px; }
+  .ttp-greeting svg { height: 30px; }
+}
+@media (max-height: 480px) {
+  .ttp-season .ttp-card { padding: 16px; max-width: 640px; overflow: auto; }
+  .ttp-season .ttp-promise-text { font-size: 1.2rem; margin-bottom: 4px; }
+  .ttp-season .ttp-promise-ref { margin-bottom: 6px; }
+  .ttp-season .ttp-results-header { padding: 14px 0 6px; }
+  .ttp-results-header .ttp-greeting { display: none; }
+}
+
+@media (orientation: landscape) and (max-height: 480px) {
+  .ttp-season:has(.ttp-landing-card) { padding-block: 8px; }
+  .ttp-season .ttp-landing-card { width: clamp(260px, 100% - 288px, 432px); padding-bottom: 4px; }
+  .ttp-season .ttp-landing-title { font-size: 1.55rem; }
+  .ttp-season .ttp-landing-sub { font-size: .875rem; margin-top: 0; }
+  .ttp-season .ttp-landing-rules { margin: 8px 0; gap: 0; }
+  .ttp-season .ttp-landing-rules::before, .ttp-greeting svg { display: none; }
+  .ttp-season .ttp-btn { margin-top: 0; padding-block: 10px; }
+  .ttp-greeting { padding-top: 20px; font-size: 1.1rem; }
+  .ttp-greeting::before { mask-image: linear-gradient(black, transparent); }
+}

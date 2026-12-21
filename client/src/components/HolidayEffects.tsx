@@ -37,7 +37,7 @@ function TreeLights() {
   );
 }
 
-function SideLights({ count }: { count: number }) {
+export function SideLights({ count }: { count: number }) {
   return (
     <div className="devotional-holiday-rails" aria-hidden="true">
       {[0, 1].map(side => (
@@ -88,7 +88,7 @@ const glints = [
   [310, 66, 8], [343, 112, 10], [391, 82, 6], [287, 138, 7],
 ];
 
-function Fireworks() {
+export function Fireworks() {
   return (
     <svg className="devotional-holiday-fireworks" viewBox="0 0 500 230" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
       <g transform="translate(250 98)">
