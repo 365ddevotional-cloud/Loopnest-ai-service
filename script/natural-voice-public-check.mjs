@@ -10,22 +10,26 @@ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]]){
  const browser=await engine.launch({headless:true});
  try{
   for(const viewport of [{width:1440,height:1000},{width:390,height:844}]){
-   const context=await browser.newContext({viewport});
+   const context=await browser.newContext({viewport,serviceWorkers:'block'});
    // Anonymous contexts. Never allow checkout, subscription, audio synthesis,
    // account writes, analytics writes, or any other live mutation.
    await context.route('**/*',async route=>{
     try {
     const req=route.request();
-    if(!['GET','HEAD'].includes(req.method()))return route.abort();
+    if(!['GET','HEAD'].includes(req.method()))return await route.abort();
     const url=new URL(req.url());
     if(base!==production&&url.origin===new URL(base).origin&&url.pathname.startsWith('/api/')){
      const response=await context.request.get(production+url.pathname+url.search);
-     return route.fulfill({response});
+     return await route.fulfill({response});
     }
     return await route.continue();
     } catch(error) {if(!/closed/i.test(String(error)))throw error;}
    });
    const page=await context.newPage();
+   console.log('Checking',base,name,viewport.width);
+   page.on('response',r=>{if(r.url().includes('/api/ministry-shop/catalog'))console.log('catalog HTTP',r.status())});
+   page.on('pageerror',e=>console.log('page error',e.message.slice(0,160)));
+   try {
    await page.goto(base+'/shop/natural-voice',{waitUntil:'domcontentloaded'});
    await page.getByRole('heading',{name:'Natural Voice Books',exact:true}).waitFor({timeout:60000});
    assert.match(await page.locator('main').last().innerText(),/\$8\.99 USD per month/);
@@ -53,6 +57,12 @@ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]]){
    await page.getByRole('link',{name:'Sign in to read',exact:true}).waitFor({timeout:60000});
    assert.ok((await page.getByRole('link',{name:'Sign in to read',exact:true}).getAttribute('href')).includes(encodeURIComponent('/shop/listen/'+id)));
    report.push({engine:name,viewport:viewport.width,plan899:true,noTrial:true,sola:true,book293:true,languageSelection:true,planLink:true,readerRoute:true,liveWritesAllowed:false});
+   console.log('Passed',name,viewport.width);
+   } catch(e) {
+     console.log('Page:',(await page.locator('body').innerText()).slice(0,480));
+     await page.screenshot({path:'browser-evidence/'+name+'-'+viewport.width+'-failure.png'});
+     throw e;
+   }
    await context.unrouteAll({behavior:'ignoreErrors'});
    await context.close();
   }
