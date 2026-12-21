@@ -271,7 +271,7 @@ export default function GameEngine({
   return (
     <>
       <MusicToggleButton audioManager={audioManager} festive={festive} />
-      <div className={bgClass} data-season={festive ? stage : undefined} data-testid="tap-promise-container">
+      <div className={bgClass} data-game={gameId} data-season={festive ? stage : undefined} data-testid="tap-promise-container">
         {backdrop}
         <div className="ttp-counter" data-testid="tap-promise-counter">
           {index + 1} / {sessionSize} &nbsp;&bull;&nbsp; Claimed: {claimed.length}
