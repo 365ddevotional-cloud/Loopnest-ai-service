@@ -104,5 +104,16 @@ test('a stalled translation can be cancelled without losing the complete fallbac
   assert.match(box.textContent||'',/Translation cancelled/);
  }finally{await cleanup();}
 });
+test('closing the sample cancels a pending translation and permits a fresh attempt',async()=>{
+ (dom.window as any).Translator={availability:async()=> 'downloadable',create:()=>new Promise(()=>{})};
+ const {box,cleanup}=await mount();
+ try{
+  await choose(box,'es');await act(async()=>button(box,'Translate preview to Español').click());
+  await act(async()=>{const details=box.querySelector('details')!;details.open=false;details.dispatchEvent(new Event('toggle'));});
+  await act(async()=>{const details=box.querySelector('details')!;details.open=true;details.dispatchEvent(new Event('toggle'));});
+  assert.equal(button(box,'Translate preview to Español').disabled,false);
+  assert.match(box.textContent||'',/Translation cancelled/);
+ }finally{await cleanup();}
+});
 after(()=>dom.window.close());
 

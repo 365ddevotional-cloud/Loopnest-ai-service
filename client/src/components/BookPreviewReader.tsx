@@ -85,7 +85,7 @@ export function BookPreviewReader({productId,title,text,ending,quote}:Props){
   return <section className="mt-5 rounded-xl border border-orange-200 bg-orange-50/40 p-5 dark:border-orange-900 dark:bg-orange-950/10" aria-label="Book preview">
     <h2 className="flex items-center gap-2 text-lg font-bold"><BookOpen size={20} aria-hidden="true"/>Read a chapter sample</h2>
     <p className="mt-1 text-sm text-muted-foreground">An excerpt from inside the book. The complete chapter is included in your purchase.</p>
-    <details className="mt-4 text-base leading-8" open={open} onToggle={event=>{const next=event.currentTarget.open;setOpen(next);if(!next&&ownsAudio)audio.stop();}}>
+    <details className="mt-4 text-base leading-8" open={open} onToggle={event=>{const next=event.currentTarget.open;setOpen(next);if(!next){if(ownsAudio)audio.stop();if(busy){cancel();setBusy(false);setNotice('Translation cancelled. The complete sample links remain available below.');}}}}>
       <summary className="cursor-pointer font-semibold text-primary">{shown.title}</summary>
       {open&&<>
         <div className="my-4 flex flex-wrap items-end gap-3" role="group" aria-label="Preview language and audio">

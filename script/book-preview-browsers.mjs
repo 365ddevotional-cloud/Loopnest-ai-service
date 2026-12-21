@@ -76,7 +76,7 @@ try{
    await page.evaluate(()=>window.readerTest.fail());await page.getByRole('alert').waitFor();
    await page.getByRole('button',{name:'Try device default voice',exact:true}).click();
    assert.equal(await page.evaluate(()=>window.readerTest.records.at(-1).voice),undefined);
-   await page.locator('summary').click();await page.getByLabel('Preview language',{exact:true}).waitFor({state:'hidden'});assert.equal(await page.evaluate(()=>speechSynthesis.speaking),false);checks++;
+   await page.locator('summary').click();await page.getByLabel('Preview language',{exact:true}).waitFor({state:'hidden'});await page.waitForFunction(()=>!speechSynthesis.speaking);assert.equal(await page.evaluate(()=>speechSynthesis.speaking),false);checks++;
    await open();await page.evaluate(()=>{Object.defineProperty(window,'speechSynthesis',{configurable:true,value:undefined});});await page.getByRole('button',{name:'Listen to English preview',exact:true}).click();await page.getByRole('alert').filter({hasText:'unavailable in this browser'}).waitFor();checks++;
    await open();await page.evaluate(()=>window.readerTest.translator('stalled'));await page.getByLabel('Preview language',{exact:true}).selectOption('es');await page.getByRole('button',{name:/^Translate preview to/}).click();await page.getByRole('button',{name:'Cancel translation',exact:true}).click();await page.getByRole('status').filter({hasText:'Translation cancelled'}).waitFor();assert.ok(await page.locator('a[href^="https://translate.google.com/"]').count());checks++;
    console.log(`PASS ${name}: speed, error recovery, close cancellation, missing speech, and stalled translation`);
