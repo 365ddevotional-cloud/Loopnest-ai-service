@@ -20,3 +20,10 @@ test('voice allowance exhaustion makes no generation request and leaves a sectio
 test('an ambiguous prior generation is never automatically billed again',async()=>{
  const f=fixture();f.reserve('claimed');await assert.rejects(f.cache('An uncertain recording.'),(e:any)=>e.status===409);await assert.rejects(f.cache('An uncertain recording.'),(e:any)=>e.status===409);assert.equal(f.generated,0);
 });
+
+test('queued recordings explain the allowance instead of polling indefinitely',async()=>{
+ const f=fixture();await f.cache('A queued section');
+ const first=Array.from(f.rows.keys())[0];f.rows.set(first,{status:'queued'});
+ assert.deepEqual(await f.cache('A queued section'),{pending:true,queued:true});
+ assert.equal(f.generated,1);
+});

@@ -25,10 +25,15 @@ jobs:
         run: node --import tsx --test client/src/test/book-preview-reader.test.ts client/src/hooks/useAudioReader.test.ts client/src/test/natural-voice.test.ts
       - run: npm run build
       - name: Install Chrome and Safari browser engines
-        if: github.ref_name == 'natural-voice-books-2026-12-21'
+        if: github.ref_name != 'before-eden-corrected-293'
         run: |
           npm install --prefix /tmp/book-browser-tools playwright@1.57.0
           /tmp/book-browser-tools/node_modules/.bin/playwright install --with-deps chromium webkit
+      - name: Test 29 sections, buffering, seeking and quota handling with local audio
+        if: github.ref_name == 'shola-buffer-and-controls'
+        env:
+          PLAYWRIGHT_MODULE: /tmp/book-browser-tools/node_modules/playwright/index.mjs
+        run: node script/shola-playback-check.mjs
       - name: Test complete built app routes in Chrome and WebKit without live writes
         if: github.ref_name == 'natural-voice-books-2026-12-21'
         env:

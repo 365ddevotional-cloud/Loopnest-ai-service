@@ -76,7 +76,10 @@ export const SholaPlayer=forwardRef<SholaHandle,Props>(function SholaPlayer(prop
    const result=await latest.current.request(session.parts[i].id,controller.signal);
    if(run!==session.run)return;
    if(result.queued){session.errors.set(i,'The free voice allowance has been reached. This section is queued. Retry here after the allowance resets.');return;}
-   if(result.pending){session.retry.set(i,Date.now()+2000);return;}
+   if(result.pending){
+    const tries=(session.attempts.get(i)??0)+1;session.attempts.set(i,tries);
+    if(tries>=45){session.errors.set(i,'This section is taking longer than expected. Retry here or choose another section.');return;}
+    session.retry.set(i,Date.now()+2000);return;}
    if(!result.url)throw Error('No recording was returned.');
    const ready=await preload(result.url,controller.signal);
    if(run!==session.run){ready.release();return;}
@@ -160,7 +163,7 @@ export const SholaPlayer=forwardRef<SholaHandle,Props>(function SholaPlayer(prop
  function advance(){
   if(!session.playing||!audio.current?.ended)return;
   if(session.at+1>=session.parts.length){stop();setState('done');setMessage('Listening complete.');latest.current.onPauseSave?.();return;}
-  session.at++;session.offset=0;session.started=false;session.repaired=false;session.deadline=0;
+  session.loading=true;session.at++;session.offset=0;session.started=false;session.repaired=false;session.deadline=0;
   session.selected=-1;setTime(0);setDuration(0);setIndex(session.at);setState('loading');
   latest.current.onSection?.(session.at);pump(session.run);
  }
@@ -175,7 +178,7 @@ export const SholaPlayer=forwardRef<SholaHandle,Props>(function SholaPlayer(prop
    onLoadedMetadata={e=>{const a=e.currentTarget;if(session.selected!==session.at||!Number.isFinite(a.duration))return;
     setDuration(a.duration);a.playbackRate=session.rate;a.currentTime=Math.min(session.offset,Math.max(0,a.duration-.05));}}
    onTimeUpdate={e=>{if(session.selected===session.at)setTime(e.currentTarget.currentTime);}}
-   onPause={e=>{if(session.playing&&!e.currentTarget.ended&&session.started&&!e.currentTarget.error&&e.currentTarget.paused&&e.currentTarget.readyState>=2)pause();}}/>
+   onPause={e=>{if(session.playing&&!session.loading&&!e.currentTarget.ended&&session.started&&!e.currentTarget.error&&e.currentTarget.paused&&e.currentTarget.readyState>=2)pause();}}/>
   <div className="flex items-center justify-between gap-2">
    <button type="button" onClick={toggle} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-orange-700 px-3 font-semibold text-white">
     {busy?<X size={18} aria-hidden/>:live?<Pause size={18} aria-hidden/>:state==='paused'?<Play size={18} aria-hidden/>:<Volume2 size={19} aria-hidden/>}{label}
@@ -189,8 +192,8 @@ export const SholaPlayer=forwardRef<SholaHandle,Props>(function SholaPlayer(prop
    <input type="range" aria-label="Position in section" className="block h-5 w-full accent-orange-600" min={0} max={duration||1} step={.1} value={Math.min(time,duration)} disabled={!duration} onChange={e=>seek(Number(e.target.value))}/>
    <div className="flex items-center justify-between gap-1">
     <button type="button" className={control} aria-label="Previous section" disabled={!index} onClick={()=>void start(index-1)}><SkipBack size={18}/></button>
-    <button type="button" className={control} aria-label="Rewind 15 seconds" disabled={!duration} onClick={()=>seek(time-15)}><RotateCcw size={17}/>15s</button>
-    <button type="button" className={control} aria-label="Forward 15 seconds" disabled={!duration} onClick={()=>seek(time+15)}><RotateCw size={17}/>15s</button>
+    <button type="button" className={control} aria-label="Rewind 15 seconds" disabled={!duration} onClick={()=>seek(position()-15)}><RotateCcw size={17}/>15s</button>
+    <button type="button" className={control} aria-label="Forward 15 seconds" disabled={!duration} onClick={()=>seek(position()+15)}><RotateCw size={17}/>15s</button>
     <button type="button" className={control} aria-label="Next section" disabled={index+1>=count} onClick={()=>void start(index+1)}><SkipForward size={18}/></button>
    </div>
   </>}
