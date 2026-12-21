@@ -78,6 +78,7 @@ export function registerNaturalVoice(app:Express,options:{stripe:Stripe|null;vie
  const recordingStore:NaturalCacheStore={
  read:async id=>(await pool.query('SELECT * FROM natural_voice_recordings WHERE id=$1',[id])).rows[0],
  claim:async(id,characters,script)=>(await pool.query("INSERT INTO natural_voice_recordings(id,status,characters,script) VALUES($1,'generating',$2,$3) ON CONFLICT DO NOTHING RETURNING id",[id,characters,script])).rows.length>0,
+ releaseBusy:async id=>{await pool.query("DELETE FROM natural_voice_recordings WHERE id=$1 AND status='generating'",[id]);},
  unclaim:async id=>{await pool.query("UPDATE natural_voice_recordings SET status='queued',retry_at=((date_trunc('day',now() AT TIME ZONE 'UTC')+interval '1 day 9 hours') AT TIME ZONE 'UTC') WHERE id=$1 AND status='generating'",[id]);},
  ready:async(id,key)=>{await pool.query("UPDATE natural_voice_recordings SET status='ready',object_key=$2 WHERE id=$1",[id,key]);},
  failed:async id=>{await pool.query("UPDATE natural_voice_recordings SET status='failed' WHERE id=$1",[id]);},

@@ -1,6 +1,6 @@
 import {naturalHash} from './natural-voice-policy';
 type Row={status:string;object_key?:string|null};
-export type NaturalCacheStore={read(id:string):Promise<Row|undefined>;claim(id:string,characters:number,script:string):Promise<boolean>;unclaim(id:string):Promise<void>;ready(id:string,key:string):Promise<void>;failed(id:string):Promise<void>;reserve(id:string,characters:number,utf8Bytes:number):Promise<string>;save(key:string,bytes:Buffer):Promise<void>;sign(key:string):Promise<string>};
+export type NaturalCacheStore={read(id:string):Promise<Row|undefined>;claim(id:string,characters:number,script:string):Promise<boolean>;releaseBusy?(id:string):Promise<void>;unclaim(id:string):Promise<void>;ready(id:string,key:string):Promise<void>;failed(id:string):Promise<void>;reserve(id:string,characters:number,utf8Bytes:number):Promise<string>;save(key:string,bytes:Buffer):Promise<void>;sign(key:string):Promise<string>};
 const fail=(status:number,message:string)=>Object.assign(new Error(message),{status});
 export function createNaturalRecordingCache(store:NaturalCacheStore,synthesize:(text:string)=>Promise<Buffer>,model:string,canGenerate:()=>boolean,voice='Sola',format='wav'){
  let generating=0;
@@ -18,8 +18,12 @@ export function createNaturalRecordingCache(store:NaturalCacheStore,synthesize:(
   generating++;
   try{
    const reservation=await store.reserve(id,script.length,Buffer.byteLength(script,'utf8'));
+   if(reservation==='busy'&&store.releaseBusy){
+    // No free allowance was claimed. A competing ledger writer is temporary.
+    await store.releaseBusy(id);return {pending:true};
+   }
    if(['capacity','busy'].includes(reservation)){
-    await store.unclaim(id);throw fail(429,'New narration is queued until the voice allowance resets. Your saved recordings and reading access remain available.');
+    throw fail(429,'New narration is queued until the voice allowance resets. Your saved recordings and reading access remain available.');
    }
    if(reservation!=='reserved')throw fail(409,'This recording needs a repair before it can be generated again.');
    const bytes=await synthesize(script),key=`natural-voice/${voice.toLowerCase()}/en/${id}.${format}`;

@@ -2,7 +2,7 @@ import {test} from 'node:test';import assert from 'node:assert/strict';
 import {createNaturalRecordingCache} from './natural-voice-cache';
 function fixture(){
  const rows=new Map<string,any>();let generated=0,saved=0,reservation='reserved',enabled=true;
- const store={read:async(id:string)=>rows.get(id),claim:async(id:string)=>{if(rows.has(id))return false;rows.set(id,{status:'generating'});return true;},unclaim:async(id:string)=>{rows.delete(id);},ready:async(id:string,key:string)=>{rows.set(id,{status:'ready',object_key:key});},failed:async(id:string)=>{rows.set(id,{status:'failed'});},reserve:async()=>reservation,save:async()=>{saved++;},sign:async(key:string)=>'signed:'+key};
+ const store={read:async(id:string)=>rows.get(id),claim:async(id:string)=>{if(rows.has(id))return false;rows.set(id,{status:'generating'});return true;},releaseBusy:async(id:string)=>{rows.delete(id);},unclaim:async(id:string)=>{rows.delete(id);},ready:async(id:string,key:string)=>{rows.set(id,{status:'ready',object_key:key});},failed:async(id:string)=>{rows.set(id,{status:'failed'});},reserve:async()=>reservation,save:async()=>{saved++;},sign:async(key:string)=>'signed:'+key};
  const cache=createNaturalRecordingCache(store,async()=>{generated++;return Buffer.from('wave bytes');},'model',()=>enabled);
  return {cache,rows,get generated(){return generated;},get saved(){return saved;},reserve(value:string){reservation=value;},disable(){enabled=false;}};
 }
@@ -26,4 +26,9 @@ test('queued recordings explain the allowance instead of polling indefinitely',a
  const first=Array.from(f.rows.keys())[0];f.rows.set(first,{status:'queued'});
  assert.deepEqual(await f.cache('A queued section'),{pending:true,queued:true});
  assert.equal(f.generated,1);
+});
+
+test('a temporary ledger conflict retries without consuming the voice allowance',async()=>{
+ const f=fixture();f.reserve('busy');assert.deepEqual(await f.cache('Temporary contention'),{pending:true});
+ assert.equal(f.generated,0);f.reserve('reserved');assert.ok((await f.cache('Temporary contention')).url);assert.equal(f.generated,1);
 });
