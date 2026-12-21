@@ -15,7 +15,8 @@ const clock=(s:number)=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2
 
 // Keep only the current recording, four ahead and one behind. Blob URLs
 // allow mobile playback after a temporary storage link has expired.
-async function preload(url:string,signal:AbortSignal):Promise<Clip>{
+async function preload(url:string,signal:AbortSignal,direct:boolean):Promise<Clip>{
+ if(direct)return {url,until:Date.now()+90000,release:()=>{}};
  try{
   const response=await fetch(url,{signal,credentials:'omit'});
   if(!response.ok)throw Error('Recording link expired');
@@ -44,7 +45,7 @@ export const SholaPlayer=forwardRef<SholaHandle,Props>(function SholaPlayer(prop
   selected:-1,run:0,rate:props.rate??1,clips:new Map<number,Clip>(),playing:false,
   requests:new Map<number,AbortController>(),errors:new Map<number,string>(),attempts:new Map<number,number>(),
   retry:new Map<number,number>(),timer:undefined as ReturnType<typeof setTimeout>|undefined,
-  deadline:0,started:false,loading:false,repaired:false}).current;
+  deadline:0,started:false,loading:false,repaired:false,direct:false}).current;
 
  function position(){return session.selected===session.at&&audio.current?.readyState?audio.current.currentTime:session.offset;}
  function stop(){
@@ -81,7 +82,7 @@ export const SholaPlayer=forwardRef<SholaHandle,Props>(function SholaPlayer(prop
     if(tries>=45){session.errors.set(i,'This section is taking longer than expected. Retry here or choose another section.');return;}
     session.retry.set(i,Date.now()+2000);return;}
    if(!result.url)throw Error('No recording was returned.');
-   const ready=await preload(result.url,controller.signal);
+   const ready=await preload(result.url,controller.signal,session.direct&&i===session.at);
    if(run!==session.run){ready.release();return;}
    session.clips.set(i,ready);
   }catch(e:any){
@@ -119,7 +120,7 @@ export const SholaPlayer=forwardRef<SholaHandle,Props>(function SholaPlayer(prop
  async function playReady(run:number){
   const el=audio.current;if(!el)return;
   if(session.selected!==session.at){
-   session.selected=session.at;el.src=session.clips.get(session.at)!.url;
+   session.selected=session.at;el.src=session.clips.get(session.at)!.url;if(typeof window.MediaSource!=='undefined')el.load();
   }else if(el.ended)el.currentTime=0;
   el.playbackRate=session.rate;
   try{
@@ -128,21 +129,24 @@ export const SholaPlayer=forwardRef<SholaHandle,Props>(function SholaPlayer(prop
   }catch(e:any){
    if(run!==session.run)return;
    if(e.name==='NotAllowedError'){stop();setState('paused');setMessage('Shola is ready. Tap Resume to listen.');}
-   else repair();
+   else repair(e.name);
   }
  }
- function repair(){
+ function repair(reason:string){
+  console.warn('Shola playback',reason,audio.current?.error?.code,session.at+1);
   if(!session.playing||session.selected!==session.at)return;
-  const offset=position();session.offset=offset;drop(session.at);session.selected=-1;
-  if(session.repaired){failure('This recording could not load. Retry this section.');return;}
+  const offset=position();session.offset=offset;
+  if(session.clips.get(session.at)?.url.startsWith('blob:'))session.direct=true;
+  drop(session.at);session.selected=-1;
+  if(session.repaired){failure('This recording could not load. Retry this section. ('+reason+')');return;}
   void start(session.at,offset,true);
  }
  async function start(i:number,offset=0,repairing=false){
   stop();latest.current.onStart?.();
   const run=session.run;session.playing=true;session.loading=true;session.repaired=repairing;
-  session.at=i;session.offset=offset;session.started=false;session.deadline=Date.now()+30000;
+  session.at=i;session.offset=offset;session.started=false;session.deadline=repairing?0:Date.now()+30000;
   setIndex(i);setTime(offset);setDuration(0);setState('loading');setMessage('Preparing Shola…');
-  session.selected=-1;audio.current?.removeAttribute('src');
+  session.selected=-1;
   try{
    if(!session.parts.length){
     const parts=await latest.current.load?.();
@@ -174,7 +178,7 @@ export const SholaPlayer=forwardRef<SholaHandle,Props>(function SholaPlayer(prop
  const busy=state==='loading',live=state==='playing';
  const label=busy?'Cancel':live?'Pause':state==='paused'?'Resume':state==='error'?'Retry section':state==='done'?'Replay':'Listen to Shola';
  return <div className="space-y-2 text-sm leading-normal">
-  <audio ref={audio} preload="auto" onEnded={advance} onError={()=>{if(audio.current?.getAttribute('src'))repair();}}
+  <audio ref={audio} preload="auto" onEnded={advance} onError={()=>{if(audio.current?.error)repair('media '+audio.current.error.code);}}
    onLoadedMetadata={e=>{const a=e.currentTarget;if(session.selected!==session.at||!Number.isFinite(a.duration))return;
     setDuration(a.duration);a.playbackRate=session.rate;a.currentTime=Math.min(session.offset,Math.max(0,a.duration-.05));}}
    onTimeUpdate={e=>{if(session.selected===session.at)setTime(e.currentTarget.currentTime);}}
