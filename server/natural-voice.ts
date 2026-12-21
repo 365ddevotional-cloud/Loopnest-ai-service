@@ -20,7 +20,8 @@ export function registerNaturalVoice(app:Express,options:{stripe:Stripe|null;vie
  const {r2,bucket}=options;const recordings=privateRecordingStore();
  const freeConfigured=()=>!!r2&&!!bucket&&!!recordings?.generationLedger&&!!googleVoiceConfig();
  let webhookReady=process.env.NODE_ENV!=='production';
- const configured=()=>webhookReady&&freeConfigured();
+ let voiceReady=process.env.NODE_ENV!=='production';
+ const configured=()=>webhookReady&&voiceReady&&freeConfigured();
  const billing=createNaturalBilling(options.stripe,options.viewer,configured);billing.register(app);
  const narrator=createGoogleDevotionalNarrator();
  const synthesize=async(text:string)=>{try{return await compactNarration(await narrator(text));}catch(e){if(e instanceof GoogleNarrationError&&e.reason==='http'&&e.detail==='429')throw Object.assign(new Error('The free voice allowance is exhausted. This section is queued for the next allowance reset.'),{status:429});throw e;}};
@@ -85,7 +86,7 @@ export function registerNaturalVoice(app:Express,options:{stripe:Stripe|null;vie
  sign:async key=>{if(!recordings)naturalFail(503,'Audio storage is unavailable.');return recordings!.signAudio(key);},
  };
  const freeAudio=createNaturalRecordingCache(recordingStore,synthesize,DEVOTIONAL_GOOGLE_MODEL+':mp3-64k-v1',freeConfigured,'Sola','mp3');
- async function audio(text:string){return {...await freeAudio(text),voice:'Sola · Natural · English'};}
+ async function audio(text:string){const result=await freeAudio(text);if(result.url)voiceReady=true;return {...result,voice:'Sola · Natural · English'};}
  app.get('/api/natural-voice/library',billing.wrap(async(_req:Request,res:any)=>{
   res.json((await getShopCatalog()).filter(item=>item.kind==='Book'&&!item.replacedBy).map(item=>({id:item.id,title:item.title,author:item.author,artworkUrl:item.artworkUrl})));
  }));
@@ -119,6 +120,11 @@ export function registerNaturalVoice(app:Express,options:{stripe:Stripe|null;vie
   const required=['invoice.paid','invoice.payment_failed','customer.subscription.created','customer.subscription.updated','customer.subscription.deleted','customer.subscription.paused','customer.subscription.resumed','radar.early_fraud_warning.created'] as const;
   if(!endpoint.enabled_events.includes('*')&&required.some(event=>!endpoint.enabled_events.includes(event)))await options.stripe.webhookEndpoints.update(id,{enabled_events:[...new Set([...endpoint.enabled_events,...required])] as Stripe.WebhookEndpointUpdateParams.EnabledEvent[]});
   webhookReady=true;
+  // One short sentence from the approved new chapter verifies real synthesis,
+  // storage and playback links before accepting any subscriptions. It is cached
+  // once and remains behind subscriber/owner access, never a free trial.
+  try{await audio('Perhaps the question has changed while you have been reading.');}
+  catch{console.error('[Natural Voice] Enrollment waits for the free-allowance voice check. Saved recordings are retained.');}
   let busy=false;
   const worker=setInterval(async()=>{
    if(busy||!freeConfigured())return;busy=true;
