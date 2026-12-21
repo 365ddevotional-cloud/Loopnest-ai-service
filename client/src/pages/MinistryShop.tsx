@@ -176,13 +176,13 @@ function SongPreview({ product }: { product: CatalogProduct }) {
   );
 }
 
-function ProductPreview({ product }: { product: CatalogProduct }) {
+function ProductPreview({ product, initialOpen=false }: { product: CatalogProduct; initialOpen?:boolean }) {
   useI18n();
   if (product.kind === "Book" && product.previewText?.trim()) {
-    return <BookPreviewReader key={product.id} productId={product.id} title={product.previewTitle || tx("Open the book preview")} text={product.previewText} ending={product.previewEnding || tx("The chapter continues in the complete book.")} />;
+    return <BookPreviewReader key={product.id} initialOpen={initialOpen} productId={product.id} title={product.previewTitle || tx("Open the book preview")} text={product.previewText} ending={product.previewEnding || tx("The chapter continues in the complete book.")} />;
   }
   const book = product.kind === "Book" ? bookPreviews[product.id] : undefined;
-  if (book) return <BookPreviewReader key={product.id} productId={product.id} title={book.section} text={book.excerpt} quote={book.quote} ending={book.exercise ? tx("Try this.") + " " + book.exercise : undefined}/>;
+  if (book) return <BookPreviewReader key={product.id} initialOpen={initialOpen} productId={product.id} title={book.section} text={book.excerpt} quote={book.quote} ending={book.exercise ? tx("Try this.") + " " + book.exercise : undefined}/>;
   return product.kind === "Music" ? <SongPreview product={product} /> : null;
 }
 
@@ -487,7 +487,7 @@ function WeeklyBook({book,price}:{book:CatalogProduct;price?:NonNullable<ReturnT
       {excerpt && <Button className="min-h-11 flex-1 gap-2 bg-teal-800 text-white hover:bg-teal-900" aria-expanded={open} onClick={()=>setOpen(!open)}><BookOpen size={17}/>{tx(open?"Close":sample?"Read sample":"About this book")}</Button>}
       <Button variant="outline" className="min-h-11 flex-1" asChild><Link href={href}>{tx("View book")}</Link></Button>
     </div>
-    {open && <div className="max-h-60 overflow-y-auto whitespace-pre-wrap rounded-xl border bg-card p-4 leading-7">{excerpt}</div>}
+    {open && (sample ? <div className="max-h-[36rem] overflow-y-auto"><ProductPreview product={book} initialOpen/></div> : <div className="max-h-60 overflow-y-auto whitespace-pre-wrap rounded-xl border bg-card p-4 leading-7">{excerpt}</div>)}
   </div>;
 }
 
@@ -800,5 +800,6 @@ export default function MinistryShop() {
   if(needsPublicCatalog&&catalog.isError&&!catalog.data)return <main className="mx-auto max-w-6xl px-4 py-8"><p role="alert">The shop catalogue could not load. Please try again.</p><button type="button" className="mt-3 rounded border px-4 py-2" onClick={()=>void catalog.refetch()}>Retry book details</button></main>;
   return <CatalogContext.Provider value={catalog.data ?? staticCatalog}>{purchases ? <MinistryShopPurchases /> : <ShopCatalog key={route?.productId||"all"} />}</CatalogContext.Provider>;
 }
+
 
 

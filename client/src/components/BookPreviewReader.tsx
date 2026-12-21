@@ -4,16 +4,16 @@ import {useAudioReader} from '@/hooks/useAudioReader';
 import {READING_LANGUAGES} from '@shared/reading-languages';
 import {externalPreviewTranslation,previewTranslationAPI,translationParts,type PreviewTranslator} from '@/lib/book-preview-language';
 
-type Props={productId:string;title:string;text:string;ending?:string;quote?:string};
+type Props={productId:string;title:string;text:string;ending?:string;quote?:string;initialOpen?:boolean};
 type Language=typeof READING_LANGUAGES[number]['code'];
 
-export function BookPreviewReader({productId,title,text,ending,quote}:Props){
+export function BookPreviewReader({productId,title,text,ending,quote,initialOpen=false}:Props){
   const [language,setLanguage]=useState<Language>('en');
   const [shown,setShown]=useState({language:'en',title,text,ending:ending||'',quote:quote||''});
   const [availability,setAvailability]=useState('checking');
   const [busy,setBusy]=useState(false);
   const [notice,setNotice]=useState('');
-  const [open,setOpen]=useState(false);
+  const [open,setOpen]=useState(initialOpen);
   const [started,setStarted]=useState(false);
   const revision=useRef(0);
   const abort=useRef<AbortController>();

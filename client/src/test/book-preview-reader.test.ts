@@ -24,6 +24,14 @@ async function choose(box:Element,language:string){await act(async()=>{const sel
 
 test('all current and legacy book samples share the preview reader',()=>{
  const page=readFileSync('client/src/pages/MinistryShop.tsx','utf8');assert.match(page,/product\.previewText.*trim/);assert.ok(page.includes('text={product.previewText}'));assert.ok(page.includes('text={book.excerpt}'));assert.ok(page.includes('quote={book.quote}'));assert.ok(page.includes('SongPreview product={product}'));
+ assert.ok(page.includes('<ProductPreview product={book} initialOpen/>'),'Weekly book samples must use the same reader');
+});
+test('weekly samples can open directly with their audio and language controls visible',async()=>{
+ const box=document.createElement('div');document.body.append(box);const root=createRoot(box);
+ try{
+  await act(async()=>root.render(React.createElement(screen.BookPreviewReader,{...source,initialOpen:true})));
+  assert.equal(box.querySelector('details')?.open,true);assert.ok(box.querySelector('[aria-label="Preview language"]'));assert.ok(button(box,'Listen to English preview'));
+ }finally{await act(async()=>root.unmount());box.remove();}
 });
 test('preview speech starts on a tap, pauses, changes speed and stops when closed',async()=>{
  delete (dom.window as any).Translator;const {box,cleanup}=await mount();
