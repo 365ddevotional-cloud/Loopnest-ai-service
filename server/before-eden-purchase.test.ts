@@ -63,7 +63,12 @@ test('Before Eden: isolated checkout, signed payment confirmation, complete 275-
   sessions.set(id,session);return session;
  }}}};
  const app=express();app.use(express.json({verify:(req:any,_res,b)=>{req.rawBody=b;}}));
- registerMinistryShopCommerce(app,async token=>({uid:token,email:'reader@example.invalid',email_verified:token!=='unverified'}),(_req,res)=>{res.sendStatus(401);},{stripe});
+ app.use((req,_res,next)=>{(req as any).session={isAdmin:req.get('cookie')==='fixture-admin=1'};next();});
+ process.env.OWNER_LIBRARY_BACKUP_EMAIL='reader@example.invalid'; // Obsolete overrides cannot grant owner access.
+ registerMinistryShopCommerce(app,async token=>{
+  if(token==='invalid')throw new Error('Invalid test identity');
+  return {uid:token,email:token==='owner1'||token==='unverified-owner'?'365ddevotional@gmail.com':token==='owner2'?'smefas37@gmail.com':'reader@example.invalid',email_verified:!['unverified','unverified-owner'].includes(token)};
+ },(_req,res)=>{res.sendStatus(401);},{stripe});
  const buy=(overrides:any={},who='buyer')=>request(app).post('/api/ministry-shop/checkout').set('authorization','Bearer '+who).send({productId:bookId,country:'US',currency:'USD',amount:999,acceptedDownloadPolicy:true,...overrides});
  const download=(sessionId:string,who='buyer')=>request(app).post('/api/ministry-shop/download').set('authorization','Bearer '+who).send({sessionId});
  async function event(type:string,object:any,signature=true){
@@ -72,6 +77,21 @@ test('Before Eden: isolated checkout, signed payment confirmation, complete 275-
   return request(app).post('/api/ministry-shop/webhook').set('content-type','application/json').set('stripe-signature',signature?header:'invalid').send(payload);
  }
  try{
+  const access=()=>request(app).get('/api/ministry-shop/owner-access').set('Cookie','fixture-admin=1');
+  assert.equal((await access()).body.allowed,false,'an admin cookie alone cannot grant owner downloads');
+  for(const identity of ['buyer','other-reader','third-reader','fourth-reader','unverified-owner']){
+   const who=await access().set('authorization','Bearer '+identity);
+   assert.equal(who.status,200);assert.equal(who.body.allowed,false,identity+' must not become an owner');
+   const forbidden=await request(app).post('/api/ministry-shop/owner-files').set('Cookie','fixture-admin=1').set('authorization','Bearer '+identity).send({productId:bookId});
+   assert.equal(forbidden.status,403,identity+' cannot call owner-files directly');
+   assert.equal(forbidden.body.files,undefined);
+  }
+  assert.equal((await access().set('authorization','Bearer invalid')).status,401);
+  for(const identity of ['owner1','owner2']){
+   assert.equal((await access().set('authorization','Bearer '+identity)).body.allowed,true);
+   const files=await request(app).post('/api/ministry-shop/owner-files').set('authorization','Bearer '+identity).send({productId:bookId});
+   assert.equal(files.status,200,JSON.stringify(files.body));assert.equal(files.body.files.length,1);assert.equal(files.body.files[0].name,asset.file_name);
+  }
   const catalog=await request(app).get('/api/ministry-shop/catalog');assert.equal(catalog.status,200);
   const publicBook=catalog.body.find((p:any)=>p.id===bookId);assert.equal(publicBook.pageCount,275);assert.equal(publicBook.previewTitle,product.previewTitle);
   assert.equal((await buy({amount:99})).status,409,'price tampering rejected');
@@ -98,3 +118,4 @@ test('Before Eden: isolated checkout, signed payment confirmation, complete 275-
   order.download_expires_at=expires;assert.equal((await event('charge.refunded',{payment_intent:'pi_isolated'})).status,204);assert.equal((await download(order.session_id)).status,403,'refunded purchase cannot download');
  }finally{dbMock.mock.restore();selectMock.mock.restore();transaction.mock.restore();storage.mock.restore();await pool.end();}
 });
+

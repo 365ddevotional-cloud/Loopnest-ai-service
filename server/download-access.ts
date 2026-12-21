@@ -1,7 +1,6 @@
 // Only call this with claims from a cryptographically verified Firebase ID token.
 export function getDownloadAccess(claims: { email?: unknown; email_verified?: unknown }) {
-  const eligible = typeof claims.email === "string" &&
-    claims.email.trim().toLowerCase() === "365ddevotional@gmail.com";
+  const eligible = typeof claims.email === "string" && isMinistryShopAdminEmail(claims.email);
   const lifetimeFreeDownloads = eligible && claims.email_verified === true;
   return {
     lifetimeFreeDownloads,
@@ -10,3 +9,6 @@ export function getDownloadAccess(claims: { email?: unknown; email_verified?: un
     expiresAt: null,
   };
 }
+
+import { isMinistryShopAdminEmail } from "../shared/ministry-shop-access";
+

@@ -161,12 +161,11 @@ export function registerMinistryShopCommerce(app: Express, verifyToken: VerifyTo
   }
 
   async function canOpenLibrary(req: Request) {
-    if (req.session?.isAdmin === true) return true;
+    // A browser's admin cookie must never turn another signed-in buyer into
+    // an owner. Only verified account identity can grant free downloads.
     if (!req.get("authorization")) return false;
     const claims = await viewer(req);
-    const backup = env.OWNER_LIBRARY_BACKUP_EMAIL?.trim().toLowerCase();
-    return getDownloadAccess(claims).lifetimeFreeDownloads ||
-      (!!backup && claims.email_verified === true && claims.email?.toLowerCase() === backup);
+    return getDownloadAccess(claims).lifetimeFreeDownloads;
   }
 
   app.get("/api/ministry-shop/owner-access", async (req,res) => {
@@ -536,3 +535,4 @@ export function registerMinistryShopCommerce(app: Express, verifyToken: VerifyTo
     } catch { res.sendStatus(503); }
   });
 }
+

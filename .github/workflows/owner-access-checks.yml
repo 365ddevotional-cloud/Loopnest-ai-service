@@ -1,0 +1,26 @@
+name: Owner identity and paid shop access
+on:
+  push:
+    branches: [fix-owner-identity-2026-12-21]
+  pull_request:
+    paths:
+      - 'server/download-access.ts'
+      - 'shared/ministry-shop-access.ts'
+      - 'server/ministry-shop-commerce.ts'
+      - 'client/src/components/MinistryShopCheckout.tsx'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - name: Owner isolation, unpaid rejection, and complete paid download
+        run: node --import tsx --test server/owner-access.test.ts server/before-eden-purchase.test.ts server/ministry-shop-audio-checkout.test.ts server/ministry-shop-upload.test.ts server/ministry-shop-asset-readiness.test.ts
+      - run: npm run build

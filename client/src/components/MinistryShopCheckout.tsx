@@ -1,5 +1,6 @@
 import { zoneCountries } from "./shop-zones";
 import { shopCurrencies } from "@shared/shop-countries";
+import { isMinistryShopAdminEmail } from "@shared/ministry-shop-access";
 import { translateAppText as tx } from "@/utils/i18n";
 import { useI18n } from "@/hooks/useI18n";
 import {audioOwnership} from "@shared/shop-audiobook";
@@ -338,8 +339,15 @@ export function GoldMemberDownloads() {
 
 
 export function OwnerLibraryFiles({productId}:{productId:string}) {
+  const {user,emailVerified} = useUser();
+  if (!user || !emailVerified || !isMinistryShopAdminEmail(user.email)) return null;
+  // Switching accounts/products destroys prior owner results and signed links.
+  return <AuthorizedOwnerLibraryFiles key={`${user.uid}:${productId}`} productId={productId}/>;
+}
+
+function AuthorizedOwnerLibraryFiles({productId}:{productId:string}) {
   const {user,getIdToken} = useUser();
-  const access = useQuery({queryKey:["owner-library",user?.uid ?? "session"],
+  const access = useQuery({queryKey:["owner-library",user!.uid],staleTime:0,gcTime:0,retry:false,
     queryFn:async()=>shopRequest<{allowed:boolean}>("/api/ministry-shop/owner-access",(await getIdToken()) ?? undefined)});
   const open = useMutation({mutationFn:async()=>shopRequest<{files:{name:string;type:string;url:string}[]}>(
     "/api/ministry-shop/owner-files",(await getIdToken()) ?? undefined,{productId})});
@@ -354,3 +362,4 @@ export function OwnerLibraryFiles({productId}:{productId:string}) {
       </a></div>)}
   </section>;
 }
+
