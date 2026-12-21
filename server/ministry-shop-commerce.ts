@@ -3,7 +3,7 @@ import { shopCurrencies } from "../shared/shop-countries";
 import { estimateShopPrice, shopRate } from "./shop-estimates";
 import { getDownloadAccess } from "./download-access";
 import { registerNaturalVoice } from "./natural-voice";
-import { publishApprovedBookRevision } from './approved-book-revision';
+import { publishApprovedBookRevision, signedBookFile, correctedEdenKey } from './approved-book-revision';
 import { storage } from "./storage";
 import { getMusicDownloadUrl } from "./integrations/object_storage/routes";
 import { registerGoldBilling } from "./spirittone-gold-billing";
@@ -482,16 +482,19 @@ export async function registerMinistryShopCommerce(app: Express, verifyToken: Ve
       }
       if (!r2 || !bucket || !await canSell(order.product_id, order.assets)) issue(503, "The original download is unavailable.");
       const paid = await confirm(order);
-      await verifyStoredAssets(paid.assets);
+      let delivery=paid.assets;
+      // Keep the purchase record and expiry intact. Upgrade only known copies of this book.
+      if(paid.product_id==='676c25eeca3c4de3ab5417f64d6947b6' && delivery.length===1 &&
+         ['d1f96de4fe612bbb5b729a78a53310c9f391ec0e26525d55c3edb2fbd6d3e3a2','965204304913c8bb63f7a4dad0b040b386fb0c660366751eb5f40a32fce9caca','599f8f76a838f4b20d64c4178985786ff03172a8e047517554a2ce628ca882f0'].some(hash=>delivery[0].object_key==='ministry-shop/'+paid.product_id+'/'+hash)){
+        const {rows}=await db.execute<Asset>(sql`SELECT object_key,file_name,content_type,size_bytes FROM ministry_shop_assets WHERE product_id=${paid.product_id} ORDER BY object_key`);
+        if(rows.length===1 && rows[0].object_key===correctedEdenKey) delivery=rows;
+      }
+      await verifyStoredAssets(delivery);
       const seconds = Math.min(900, Math.floor((new Date(paid.download_expires_at!).getTime() - Date.now()) / 1000));
       if (seconds < 1) issue(410, "Your two-hour download window has ended.");
-      const files = await Promise.all(paid.assets.map(async asset => ({
+      const files = await Promise.all(delivery.map(async asset => ({
         name: asset.file_name,
-        url: await getSignedUrl(r2, new GetObjectCommand({
-          Bucket: bucket, Key: asset.object_key,
-          ResponseContentDisposition: `attachment; filename*=UTF-8''${encodeURIComponent(asset.file_name).replace(/['()*]/g, char => "%" + char.charCodeAt(0).toString(16))}`,
-          ResponseContentType: "application/octet-stream",
-        }), { expiresIn: seconds }),
+        url: await signedBookFile(r2,bucket,asset,seconds),
       })));
       res.json({ files });
     } catch (error) { sendError(res, error); }
