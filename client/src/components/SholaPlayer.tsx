@@ -13,23 +13,27 @@ type Clip={url:string;until:number;release:()=>void};
 const control='inline-flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-xl border px-2 text-sm font-medium disabled:opacity-40';
 const clock=(s:number)=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
 
-// Keep only the current recording, four ahead and one behind. Blob URLs
-// allow mobile playback after a temporary storage link has expired.
+// Warm the same signed media URL the player uses. Native media loading
+// supports range requests and private stores without cross-origin fetch.
+// Renew before the two-minute signature expires, even during long sections.
 async function preload(url:string,signal:AbortSignal,direct:boolean):Promise<Clip>{
- if(direct)return {url,until:Date.now()+90000,release:()=>{}};
- try{
-  const response=await fetch(url,{signal,credentials:'omit'});
-  if(!response.ok)throw Error('Recording link expired');
-  const bytes=await response.blob();
-  if(!bytes.size)throw Error('Empty recording');
-  const src=URL.createObjectURL(bytes.type.startsWith('audio/')?bytes:new Blob([bytes],{type:'audio/mpeg'}));
-  return {url:src,until:Infinity,release:()=>URL.revokeObjectURL(src)};
- }catch(e){
-  if(signal.aborted)throw e;
-  // Some private stores support media requests but disallow cross-origin fetch.
-  const media=new window.Audio();media.preload='auto';media.src=url;
-  return {url,until:Date.now()+90000,release:()=>{media.removeAttribute('src');}};
- }
+ const until=Date.now()+90000;
+ if(direct)return {url,until,release:()=>{}};
+ const media=new window.Audio();
+ media.preload='auto';
+ const release=()=>{media.pause();media.removeAttribute('src');};
+ await new Promise<void>(resolve=>{
+  const finish=()=>{
+   clearTimeout(timeout);media.oncanplaythrough=null;media.onerror=null;
+   signal.removeEventListener('abort',finish);resolve();
+  };
+  // iOS may defer hidden media until a tap. Never block the queue on it.
+  const timeout=setTimeout(finish,3500);
+  media.oncanplaythrough=finish;media.onerror=finish;
+  signal.addEventListener('abort',finish,{once:true});media.src=url;
+  if(signal.aborted||media.readyState===4)finish();
+ });
+ return {url,until,release};
 }
 
 export const SholaPlayer=forwardRef<SholaHandle,Props>(function SholaPlayer(props,ref){
@@ -45,7 +49,7 @@ export const SholaPlayer=forwardRef<SholaHandle,Props>(function SholaPlayer(prop
   selected:-1,run:0,rate:props.rate??1,clips:new Map<number,Clip>(),playing:false,
   requests:new Map<number,AbortController>(),errors:new Map<number,string>(),attempts:new Map<number,number>(),
   retry:new Map<number,number>(),timer:undefined as ReturnType<typeof setTimeout>|undefined,
-  deadline:0,started:false,loading:false,repaired:false,direct:false}).current;
+  deadline:0,started:false,loading:false,repaired:false}).current;
 
  function position(){return session.selected===session.at&&audio.current?.readyState?audio.current.currentTime:session.offset;}
  function stop(){
@@ -82,7 +86,7 @@ export const SholaPlayer=forwardRef<SholaHandle,Props>(function SholaPlayer(prop
     if(tries>=45){session.errors.set(i,'This section is taking longer than expected. Retry here or choose another section.');return;}
     session.retry.set(i,Date.now()+2000);return;}
    if(!result.url)throw Error('No recording was returned.');
-   const ready=await preload(result.url,controller.signal,session.direct&&i===session.at);
+   const ready=await preload(result.url,controller.signal,session.repaired&&i===session.at);
    if(run!==session.run){ready.release();return;}
    session.clips.set(i,ready);
   }catch(e:any){
@@ -116,11 +120,12 @@ export const SholaPlayer=forwardRef<SholaHandle,Props>(function SholaPlayer(prop
    }
   }
   if(ready<end-at&&!session.errors.has(at+ready))session.timer=setTimeout(()=>pump(run),500);
+  else if(ready>1)session.timer=setTimeout(()=>pump(run),15000);
  }
  async function playReady(run:number){
   const el=audio.current;if(!el)return;
   if(session.selected!==session.at){
-   session.selected=session.at;el.src=session.clips.get(session.at)!.url;if(typeof window.MediaSource!=='undefined')el.load();
+   session.selected=session.at;el.src=session.clips.get(session.at)!.url;el.load();
   }else if(el.ended)el.currentTime=0;
   el.playbackRate=session.rate;
   try{
@@ -136,7 +141,6 @@ export const SholaPlayer=forwardRef<SholaHandle,Props>(function SholaPlayer(prop
   console.warn('Shola playback',reason,audio.current?.error?.code,session.at+1);
   if(!session.playing||session.selected!==session.at)return;
   const offset=position();session.offset=offset;
-  if(session.clips.get(session.at)?.url.startsWith('blob:'))session.direct=true;
   drop(session.at);session.selected=-1;
   if(session.repaired){failure('This recording could not load. Retry this section. ('+reason+')');return;}
   void start(session.at,offset,true);
