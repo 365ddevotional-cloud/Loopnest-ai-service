@@ -793,6 +793,11 @@ export default function MinistryShop() {
   const catalog = useQuery<CatalogProduct[]>({ queryKey: ["/api/ministry-shop/catalog"], staleTime: 30000 });
   const [purchases] = useRoute("/shop/purchases");
   const [,route]=useRoute("/shop/:productId");
+  // A newly published book is absent from the bundled fallback catalogue.
+  // Keep its page in an honest loading/error state until the public catalogue resolves.
+  const needsPublicCatalog=!!route?.productId&&!staticCatalog.some(item=>item.id===route.productId)&&!['purchases','weekly-books','music','membership','audio','videos'].includes(route.productId);
+  if(needsPublicCatalog&&catalog.isPending)return <main className="mx-auto max-w-6xl px-4 py-8"><p role="status">Loading book details…</p></main>;
+  if(needsPublicCatalog&&catalog.isError&&!catalog.data)return <main className="mx-auto max-w-6xl px-4 py-8"><p role="alert">The shop catalogue could not load. Please try again.</p><button type="button" className="mt-3 rounded border px-4 py-2" onClick={()=>void catalog.refetch()}>Retry book details</button></main>;
   return <CatalogContext.Provider value={catalog.data ?? staticCatalog}>{purchases ? <MinistryShopPurchases /> : <ShopCatalog key={route?.productId||"all"} />}</CatalogContext.Provider>;
 }
 
