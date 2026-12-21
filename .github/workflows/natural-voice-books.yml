@@ -16,9 +16,9 @@ jobs:
       - run: npm ci
       - run: npm run check
       - name: Monthly billing, free-only narration, cache reuse, and expanded book
-        run: node --import tsx --test server/natural-voice-policy.test.ts server/natural-voice-cache.test.ts server/natural-voice-billing.test.ts server/approved-book-revision.test.ts
+        run: node --import tsx --test server/natural-voice-policy.test.ts server/natural-voice-cache.test.ts server/natural-voice-billing.test.ts server/natural-voice-encoding.test.ts server/approved-book-revision.test.ts
       - name: Existing customer checkout and owner isolation
         run: node --import tsx --test server/owner-access.test.ts server/before-eden-purchase.test.ts server/ministry-shop-audio-checkout.test.ts server/ministry-shop-upload.test.ts server/ministry-shop-asset-readiness.test.ts
       - name: Existing preview speech and languages
-        run: node --import tsx --test client/src/test/book-preview-reader.test.ts client/src/hooks/useAudioReader.test.ts
+        run: node --import tsx --test client/src/test/book-preview-reader.test.ts client/src/hooks/useAudioReader.test.ts client/src/test/natural-voice.test.ts
       - run: npm run build

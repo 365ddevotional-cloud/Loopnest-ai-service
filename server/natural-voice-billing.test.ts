@@ -2,10 +2,12 @@ import {test,mock} from 'node:test';import assert from 'node:assert/strict';impo
 process.env.DATABASE_URL='postgres://fixture:fixture@localhost/unused';process.env.NODE_ENV='test';
 const {pool}=await import('./db');const {createNaturalBilling}=await import('./natural-voice-billing');
 test('isolated monthly checkout: no trial, no duplicate subscriptions, paid access, cancellation, failed renewals and refunds',async()=>{
- const members=new Map<string,any>(),sessions=new Map<string,any>(),subs=new Map<string,any>();let created=0;
+ const members=new Map<string,any>(),sessions=new Map<string,any>(),subs=new Map<string,any>(),risks=new Set<string>();let created=0;
  const query=async(sql:string,p:any[]=[])=>{
   if(/^(BEGIN|COMMIT|ROLLBACK)|pg_advisory/.test(sql))return {rows:[]};
   if(sql.startsWith('SELECT * FROM natural_voice_memberships'))return {rows:members.has(p[0])?[members.get(p[0])]:[]};
+  if(sql.startsWith('SELECT customer_id FROM natural_voice_risks'))return {rows:risks.has(p[0])?[{customer_id:p[0]}]:[]};
+  if(sql.startsWith('INSERT INTO natural_voice_risks')){risks.add(p[0]);return {rows:[]};}
   if(sql.startsWith('SELECT checkout_session_id'))return {rows:members.has(p[0])?[members.get(p[0])]:[]};
   if(sql.startsWith('SELECT subscription_id'))return {rows:members.has(p[0])?[members.get(p[0])]:[]};
   if(sql.startsWith('INSERT INTO natural_voice_memberships')){members.set(p[0],{firebase_uid:p[0],checkout_session_id:p[1],revoked:false});return {rows:[]};}

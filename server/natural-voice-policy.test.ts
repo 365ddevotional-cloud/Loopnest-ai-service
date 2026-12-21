@@ -2,6 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {naturalPaidPeriod,naturalParts,naturalHash} from './natural-voice-policy';
 import {NATURAL_VOICE_PLAN} from '../shared/natural-voice';
+import {readFileSync} from 'node:fs';
 const now=Date.now(),end=Math.floor(now/1000)+86400;
 function subscription(){return {metadata:{app:NATURAL_VOICE_PLAN,uid:'reader'},status:'active',trial_end:null,items:{data:[{quantity:1,price:{unit_amount:899,currency:'usd',recurring:{interval:'month',interval_count:1}}}]},latest_invoice:{status:'paid',amount_paid:899,currency:'usd',lines:{data:[{period:{end}}]}}};}
 test('natural-voice access requires this account’s paid $8.99 monthly subscription with no trial',()=>{
@@ -17,4 +18,9 @@ test('natural narration splits complete Unicode text into bounded reusable secti
   const parts=naturalParts(text);assert.equal(parts.join('').replace(/\s/g,''),text.replace(/\s/g,''));assert.ok(parts.every(p=>p.length<=1800&&!/[\uD800-\uDBFF]$/.test(p)));
  }
  assert.equal(naturalHash('same script'),naturalHash('same script'));assert.notEqual(naturalHash('old edition'),naturalHash('new edition'));
+});
+test('the monthly plan has no paid synthesis fallback and retains a persistent free-allowance queue',()=>{
+ const source=readFileSync(new URL('./natural-voice.ts',import.meta.url),'utf8');
+ assert.ok(!source.includes('googleNarrator'));assert.ok(!source.includes('paidAudio'));assert.ok(!source.includes('SHOP_AUDIO_ENABLED'));
+ assert.ok(source.includes("status='queued'"));assert.ok(source.includes('reserveGoogleRecording'));assert.ok(source.includes('GoogleNarrationError'));
 });

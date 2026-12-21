@@ -20,7 +20,9 @@ export function createNaturalBilling(stripe:Stripe|null,viewer:(req:Request)=>Pr
   const sub=await stripe.subscriptions.retrieve(subscriptionId,{expand:['latest_invoice']});
   if(row.subscription_id&&row.subscription_id!==sub.id)return {active:false};
   await pool.query('UPDATE natural_voice_memberships SET subscription_id=$2,customer_id=$3,updated_at=now() WHERE firebase_uid=$1',[uid,sub.id,typeof sub.customer==='string'?sub.customer:sub.customer.id]);
-  const end=!row.revoked&&naturalPaidPeriod(sub,uid);
+  const customerId=typeof sub.customer==='string'?sub.customer:sub.customer.id;
+  const risks=await pool.query('SELECT customer_id FROM natural_voice_risks WHERE customer_id=$1',[customerId]);
+  const end=!row.revoked&&!risks.rows.length&&naturalPaidPeriod(sub,uid);
   return {active:!!end,...(end?{paidUntil:new Date(end).toISOString()}:{}),cancelAtPeriodEnd:sub.cancel_at_period_end};
  }
  async function entitlement(req:Request){
@@ -74,7 +76,7 @@ export function createNaturalBilling(stripe:Stripe|null,viewer:(req:Request)=>Pr
   if(['charge.refunded','charge.dispute.created','radar.early_fraud_warning.created'].includes(event.type)){
    const charge=event.type==='charge.refunded'?object:await stripe.charges.retrieve(typeof object.charge==='string'?object.charge:object.charge?.id);
    const customer=typeof charge.customer==='string'?charge.customer:charge.customer?.id;
-   if(customer)await pool.query('UPDATE natural_voice_memberships SET revoked=true,updated_at=now() WHERE customer_id=$1',[customer]);
+   if(customer){await pool.query('INSERT INTO natural_voice_risks(customer_id) VALUES($1) ON CONFLICT DO NOTHING',[customer]);await pool.query('UPDATE natural_voice_memberships SET revoked=true,updated_at=now() WHERE customer_id=$1',[customer]);}
    return;
   }
   if(event.type.startsWith('customer.subscription.')||['invoice.paid','invoice.payment_failed','checkout.session.completed','checkout.session.async_payment_succeeded'].includes(event.type)){

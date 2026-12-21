@@ -12,6 +12,7 @@ import {privateRecordingStore} from './devotional-recordings';
 import {createGoogleDevotionalNarrator,googleVoiceConfig,reserveGoogleRecording,DEVOTIONAL_GOOGLE_MODEL,GoogleNarrationError} from './devotional-google-voice';
 import type {ReaderParagraph} from '../shared/shop-audiobook';
 import {musicCountryFromRequest} from './music-location';
+import {compactNarration} from './natural-voice-encoding';
 import legacyPreviews from '../client/src/data/ministry-shop-book-previews.json';
 
 type Book={id:string;product_id:string;asset_sha256:string;title:string;paragraphs:ReaderParagraph[]};
@@ -22,7 +23,7 @@ export function registerNaturalVoice(app:Express,options:{stripe:Stripe|null;vie
  const configured=()=>webhookReady&&freeConfigured();
  const billing=createNaturalBilling(options.stripe,options.viewer,configured);billing.register(app);
  const narrator=createGoogleDevotionalNarrator();
- const synthesize=async(text:string)=>{try{return await narrator(text);}catch(e){if(e instanceof GoogleNarrationError&&e.reason==='http'&&e.detail==='429')throw Object.assign(new Error('The free voice allowance is exhausted. This section is queued for the next allowance reset.'),{status:429});throw e;}};
+ const synthesize=async(text:string)=>{try{return await compactNarration(await narrator(text));}catch(e){if(e instanceof GoogleNarrationError&&e.reason==='http'&&e.detail==='429')throw Object.assign(new Error('The free voice allowance is exhausted. This section is queued for the next allowance reset.'),{status:429});throw e;}};
  const makeParagraphs=(text:string)=>naturalParts(text).map((text,index)=>({id:'p'+index+'_'+naturalHash(text).slice(0,12),text}));
  const readingBooks=new Map<string,Promise<Book>>();
  async function book(productId:string,req:Request):Promise<Book>{
@@ -30,6 +31,7 @@ export function registerNaturalVoice(app:Express,options:{stripe:Stripe|null;vie
   if(productId==='1bba40cc97204b8aa57361330939018b'&&(!country||country==='GB'))naturalFail(403,'Choose the edition available in your country.');
   if(productId==='536bc4bfe47844c987ddf092ac569032'&&country!=='US')naturalFail(403,'This edition is available in the United States.');
   if(readingBooks.has(productId))return readingBooks.get(productId)!;
+  if(readingBooks.size>=2)naturalFail(429,'Other books are being prepared. Please try again shortly.');
   const work=(async()=>{
    const item=await getShopProduct(productId);if(item?.kind!=='Book')naturalFail(404,'Choose an available book.');
    const {rows:assets}=await pool.query('SELECT object_key,content_type,size_bytes FROM ministry_shop_assets WHERE product_id=$1',[productId]);
@@ -79,10 +81,10 @@ export function registerNaturalVoice(app:Express,options:{stripe:Stripe|null;vie
  ready:async(id,key)=>{await pool.query("UPDATE natural_voice_recordings SET status='ready',object_key=$2 WHERE id=$1",[id,key]);},
  failed:async id=>{await pool.query("UPDATE natural_voice_recordings SET status='failed' WHERE id=$1",[id]);},
  reserve:async(id:string,characters:number)=>{const day=new Date().toISOString().slice(0,10);return reserveGoogleRecording(recordings!.generationLedger!,id+':'+day,characters,googleVoiceConfig()!.cap,day);},
- save:async(key:string,bytes:Buffer)=>recordings!.saveAudio(key,bytes,'wav'),
+ save:async(key:string,bytes:Buffer)=>recordings!.saveAudio(key,bytes,'mp3'),
  sign:async key=>{if(!recordings)naturalFail(503,'Audio storage is unavailable.');return recordings!.signAudio(key);},
  };
- const freeAudio=createNaturalRecordingCache(recordingStore,synthesize,DEVOTIONAL_GOOGLE_MODEL,freeConfigured);
+ const freeAudio=createNaturalRecordingCache(recordingStore,synthesize,DEVOTIONAL_GOOGLE_MODEL+':mp3-64k-v1',freeConfigured,'Sola','mp3');
  async function audio(text:string){return {...await freeAudio(text),voice:'Sola · Natural · English'};}
  app.get('/api/natural-voice/library',billing.wrap(async(_req:Request,res:any)=>{
   res.json((await getShopCatalog()).filter(item=>item.kind==='Book'&&!item.replacedBy).map(item=>({id:item.id,title:item.title,author:item.author,artworkUrl:item.artworkUrl})));
@@ -115,7 +117,7 @@ export function registerNaturalVoice(app:Express,options:{stripe:Stripe|null;vie
   const endpoint=await options.stripe.webhookEndpoints.retrieve(id);
   if(endpoint.url!=='https://365dailydevotional.com/api/ministry-shop/webhook'||endpoint.status!=='enabled')throw Error('Shop payment notifications unavailable');
   const required=['invoice.paid','invoice.payment_failed','customer.subscription.created','customer.subscription.updated','customer.subscription.deleted','customer.subscription.paused','customer.subscription.resumed','radar.early_fraud_warning.created'] as const;
-  if(!endpoint.enabled_events.includes('*')&&required.some(event=>!endpoint.enabled_events.includes(event)))await options.stripe.webhookEndpoints.update(id,{enabled_events:[...new Set([...endpoint.enabled_events,...required])]});
+  if(!endpoint.enabled_events.includes('*')&&required.some(event=>!endpoint.enabled_events.includes(event)))await options.stripe.webhookEndpoints.update(id,{enabled_events:[...new Set([...endpoint.enabled_events,...required])] as Stripe.WebhookEndpointUpdateParams.EnabledEvent[]});
   webhookReady=true;
   let busy=false;
   const worker=setInterval(async()=>{

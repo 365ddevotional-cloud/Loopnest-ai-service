@@ -17,6 +17,7 @@ export function NaturalVoicePreview({productId}:{productId:string}){
   const data=await res.json();if(!res.ok)throw Error(data.message||'Natural voice is unavailable.');return data;
  }
  const access=useQuery<NaturalVoiceStatus>({queryKey:['natural-voice',user?.uid],queryFn:()=>call('status'),retry:false,staleTime:15000});
+ useEffect(()=>{const media=player.current;return()=>media?.pause();},[access.data?.active,productId,user?.uid]);
  useEffect(()=>{version.current++;parts.current=[];setSource('');setBusy(false);setError('');return()=>{version.current++;player.current?.pause();};},[productId,user?.uid]);
  async function play(next=0){
   const current=++version.current;setBusy(true);setError('');player.current?.pause();

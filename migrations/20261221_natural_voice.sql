@@ -3,6 +3,7 @@ CREATE TABLE IF NOT EXISTS natural_voice_memberships (
  subscription_id text UNIQUE, customer_id text, revoked boolean NOT NULL DEFAULT false,
  updated_at timestamptz NOT NULL DEFAULT now()
 );
+CREATE TABLE IF NOT EXISTS natural_voice_risks (customer_id text PRIMARY KEY,created_at timestamptz NOT NULL DEFAULT now());
 CREATE TABLE IF NOT EXISTS natural_voice_books (
  id text PRIMARY KEY, product_id text NOT NULL, asset_sha256 text NOT NULL,
  title text NOT NULL, paragraphs jsonb NOT NULL, created_at timestamptz NOT NULL DEFAULT now(),
