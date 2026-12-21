@@ -14,6 +14,7 @@ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]]){
    // Anonymous contexts. Never allow checkout, subscription, audio synthesis,
    // account writes, analytics writes, or any other live mutation.
    await context.route('**/*',async route=>{
+    try {
     const req=route.request();
     if(!['GET','HEAD'].includes(req.method()))return route.abort();
     const url=new URL(req.url());
@@ -21,7 +22,8 @@ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]]){
      const response=await context.request.get(production+url.pathname+url.search);
      return route.fulfill({response});
     }
-    return route.continue();
+    return await route.continue();
+    } catch(error) {if(!/closed/i.test(String(error)))throw error;}
    });
    const page=await context.newPage();
    await page.goto(base+'/shop/natural-voice',{waitUntil:'domcontentloaded'});
@@ -51,6 +53,7 @@ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]]){
    await page.getByRole('link',{name:'Sign in to read',exact:true}).waitFor({timeout:60000});
    assert.ok((await page.getByRole('link',{name:'Sign in to read',exact:true}).getAttribute('href')).includes(encodeURIComponent('/shop/listen/'+id)));
    report.push({engine:name,viewport:viewport.width,plan899:true,noTrial:true,sola:true,book293:true,languageSelection:true,planLink:true,readerRoute:true,liveWritesAllowed:false});
+   await context.unrouteAll({behavior:'ignoreErrors'});
    await context.close();
   }
  }finally{await browser.close();}

@@ -19,11 +19,13 @@ Object.assign(process.env,{DATABASE_URL:'postgres://fixture:fixture@localhost/un
 const {db,pool}=await import('./db');
 const {registerMinistryShopCommerce}=await import('./ministry-shop-commerce');
 
-test('Before Eden: isolated checkout, signed payment confirmation, complete 275-page download, ownership and expiry',async()=>{
- const bytes=gunzipSync(readFileSync(new URL('./fixtures/before-eden.pdf.gz',import.meta.url)));
+const revised=process.env.BOOK_REVISION_FIXTURE==='293';
+const expectedPages=revised?293:275;
+test(`Before Eden: isolated checkout, signed payment confirmation, complete ${expectedPages}-page download, ownership and expiry`,async()=>{
+ const bytes=gunzipSync(readFileSync(new URL(revised?'./book-revisions/before-eden-advocate.pdf.gz':'./fixtures/before-eden.pdf.gz',import.meta.url)));
  const sha=createHash('sha256').update(bytes).digest('hex');
- assert.equal(sha,'965204304913c8bb63f7a4dad0b040b386fb0c660366751eb5f40a32fce9caca');
- assert.equal((await PDFDocument.load(bytes)).getPageCount(),275);
+ assert.equal(sha,revised?'d1f96de4fe612bbb5b729a78a53310c9f391ec0e26525d55c3edb2fbd6d3e3a2':'965204304913c8bb63f7a4dad0b040b386fb0c660366751eb5f40a32fce9caca');
+ assert.equal((await PDFDocument.load(bytes)).getPageCount(),expectedPages);
  const bookId='676c25eeca3c4de3ab5417f64d6947b6';
  const product={id:bookId,title:'Before Eden: Creation, Satan, and the Questions We Ask',kind:'Book',
   sourcePrice:'$9.99',priceCents:999,useBasePrice:true,requiredFileCount:1,
@@ -35,7 +37,7 @@ test('Before Eden: isolated checkout, signed payment confirmation, complete 275-
   if(q==='SELECT id, payload, published FROM ministry_shop_managed_products')return {rows:[{id:bookId,payload:product,published:true}]};
   if(q.includes('FROM ministry_shop_sales_controls'))return {rows:[]};
   if(q.includes('FROM ministry_shop_assets WHERE product_id='))return {rows:[asset]};
-  if(q.startsWith('SELECT product_id, SUM(page_count)'))return {rows:[{product_id:bookId,pages:275,files:1}]};
+  if(q.startsWith('SELECT product_id, SUM(page_count)'))return {rows:[{product_id:bookId,pages:expectedPages,files:1}]};
   if(q.includes('ministry_shop_reader_editions'))return {rows:[]};
   if(q.startsWith('SELECT session_id, status FROM ministry_shop_orders'))return {rows:[]};
   if(q.startsWith('SELECT * FROM ministry_shop_orders WHERE session_id='))return {rows:orders.filter(o=>o.session_id===p[0])};
@@ -94,7 +96,7 @@ test('Before Eden: isolated checkout, signed payment confirmation, complete 275-
    assert.equal(files.status,200,JSON.stringify(files.body));assert.equal(files.body.files.length,1);assert.equal(files.body.files[0].name,asset.file_name);
   }
   const catalog=await request(app).get('/api/ministry-shop/catalog');assert.equal(catalog.status,200);
-  const publicBook=catalog.body.find((p:any)=>p.id===bookId);assert.equal(publicBook.pageCount,275);assert.equal(publicBook.previewTitle,product.previewTitle);
+  const publicBook=catalog.body.find((p:any)=>p.id===bookId);assert.equal(publicBook.pageCount,expectedPages);assert.equal(publicBook.previewTitle,product.previewTitle);
   assert.equal((await buy({amount:99})).status,409,'price tampering rejected');
   assert.equal((await buy({},'unverified')).status,403,'verified email required');
   const checkout=await buy();assert.equal(checkout.status,200,JSON.stringify(checkout.body));assert.equal(creations,1);
@@ -114,7 +116,7 @@ test('Before Eden: isolated checkout, signed payment confirmation, complete 275-
   const objectServer=express();objectServer.get(url.pathname,(_req,res)=>{res.type('application/octet-stream').send(bytes);});
   const customerFile=await request(objectServer).get(url.pathname).buffer(true).parse((res,done)=>{const chunks:Buffer[]=[];res.on('data',b=>chunks.push(b));res.on('end',()=>done(null,Buffer.concat(chunks)));});
   assert.equal(customerFile.status,200);assert.ok(Buffer.from(customerFile.body).equals(bytes),'download returns the complete original, not the sample');
-  assert.equal((await PDFDocument.load(customerFile.body)).getPageCount(),275);
+  assert.equal((await PDFDocument.load(customerFile.body)).getPageCount(),expectedPages);
   order.download_expires_at=new Date(Date.now()-1000).toISOString();assert.equal((await download(order.session_id)).status,410,'expired access rejected');
   order.download_expires_at=expires;assert.equal((await event('charge.refunded',{payment_intent:'pi_isolated'})).status,204);assert.equal((await download(order.session_id)).status,403,'refunded purchase cannot download');
   const nigeria=await buy({country:'NG',currency:'NGN',amount:399600,confirmNigeria:true},'nigerian-reader');
