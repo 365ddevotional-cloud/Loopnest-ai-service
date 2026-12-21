@@ -3,37 +3,38 @@
   --wine: #992036;
   --gold: #845516;
   --paper: #fff9ec;
-  --sky: #072c39;
-  --dusk: #236073;
-  --horizon: #ffc388;
+  --stock: url("/branding/promise-ivory.webp");
+  --edge: #be9f73;
+  --sky: #031329;
   isolation: isolate;
   height: 100dvh;
   padding-block: calc(68px + env(safe-area-inset-top)) max(24px, env(safe-area-inset-bottom));
-  background: linear-gradient(var(--sky), var(--dusk) 57%, var(--horizon) 91%);
+  background: linear-gradient(var(--sky), #0a2a50 78%);
   text-align: center;
 }
 .ttp-season[data-season="fireworks"] {
   --ink: #1a305c;
   --wine: #253b76;
   --sky: #080e2d;
-  --dusk: #303771;
-  --horizon: #e69881;
 }
 .ttp-season.ttp-dark {
   --ink: #fff5d8;
   --gold: #ffda88;
-  --paper: #092629;
+  --stock: url("/branding/promise-navy.webp");
+  --edge: #061323;
+  --paper: #101c39;
   --wine: #ffbcaa;
 }
-.ttp-season.ttp-dark[data-season="fireworks"] { --paper: #101c39; --wine: #ffdc92; }
+.ttp-season.ttp-dark[data-season="fireworks"] { --wine: #ffdc92; }
 
-.ttp-scenery, .ttp-stars, .ttp-hills, .ttp-burst {
+.ttp-scenery, .ttp-stars, .ttp-winter-scene, .ttp-burst {
   position: absolute;
   pointer-events: none;
 }
 .ttp-scenery { inset: 0; overflow: hidden; }
 .ttp-stars {
   inset: -185px 0 0;
+  opacity: .48;
   background-image:
     radial-gradient(circle at 12px 24px, #fff 1px, transparent 2px),
     radial-gradient(circle at 55px 148px, #fff6cf 1.4px, #ffe9a745 2px, transparent 5px),
@@ -44,7 +45,19 @@
 }
 .ttp-scenery[data-holiday-static="false"] .ttp-stars { animation: ttp-snow 22s linear infinite; }
 @keyframes ttp-snow { to { transform: translateY(185px); } }
-.ttp-hills { overflow: visible; left: 0; bottom: 0; width: 100%; height: min(35vw, 46dvh); }
+.ttp-winter-scene {
+  inset: auto 0 0;
+  height: min(56.28vw, 100%);
+  background: url("/branding/promise-chapel.webp") center / 100% 100% no-repeat;
+}
+.ttp-winter-scene circle { filter: drop-shadow(0 0 7px #ffd888); }
+/* Preserve both landmarks in portrait, extending the photograph into the night sky. */
+@media (max-aspect-ratio: 16/9) {
+  .ttp-winter-scene { mask-image: linear-gradient(transparent, black 19%); }
+}
+@media (min-aspect-ratio: 2/1) {
+  .ttp-winter-scene { height: 50vw; bottom: calc((100% - 50vw) * .35); }
+}
 .ttp-scenery .devotional-holiday-rails { z-index: 1; inset: 68px 3px 10%; }
 .ttp-scenery .devotional-holiday-rail { height: 100%; }
 .ttp-burst {
@@ -82,8 +95,11 @@
 .ttp-season :is(.ttp-landing-card, .ttp-card, .ttp-results-layout) {
   color: var(--ink);
   background: var(--paper);
-  border: 2px solid #e9bc70;
-  box-shadow: 0 18px 54px #04122455, inset 0 0 0 5px var(--paper), inset 0 0 0 6px #d7a95788;
+  border-radius: 4px;
+  border: 1px solid var(--edge);
+  /* Keep the foil corner stamps proportional as the text changes the card height. */
+  border-image: var(--stock) 132 fill / clamp(42px, 13vw, 62px) stretch;
+  box-shadow: 0 1px 0 var(--edge), 0 3px 0 var(--edge), 0 6px 10px #02081855, 0 24px 46px #010d2270;
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
   max-height: 100%;
@@ -98,14 +114,14 @@
   position: relative;
   isolation: isolate;
   width: 100%;
-  padding: 24px 0 5px;
+  padding: 32px 0 5px;
   color: var(--wine);
   font: italic 700 clamp(1.25rem, 5.5vw, 1.55rem)/1.25 Georgia, serif;
 }
 .ttp-greeting::before {
   content: "";
   position: absolute;
-  inset: 0;
+  inset: 13px 13px 0;
   z-index: -1;
   background: var(--christmas-reading-image, none) center top / 100% auto no-repeat;
   mask-image: linear-gradient(black 40%, transparent);
@@ -139,30 +155,49 @@
   color: #101d39;
 }
 .ttp-season .ttp-btn-ghost { margin-top: 6px; min-height: 44px; }
-.ttp-season.ttp-light .ttp-promise-text { color: var(--ink); }
-.ttp-season .ttp-card { padding: 36px 22px; }
+.ttp-season .ttp-card .ttp-promise-text { color: var(--ink); text-shadow: none; }
+.ttp-season .ttp-card { padding: 54px 32px 40px; }
+.ttp-season.ttp-light .ttp-card { text-shadow: 0 1px 0 #fff9; }
+.ttp-season .ttp-card.ttp-frozen { box-shadow: 0 3px 0 var(--edge), 0 0 44px #ffcf7680, 0 16px 38px #030b2159; }
 .ttp-season .ttp-promise-text { font-size: clamp(1.45rem, min(7vw, 6dvh), 2rem); }
 .ttp-season .ttp-results-header { padding: 0 0 12px; }
 .ttp-season .ttp-result-headline { padding-inline: 12px; font-size: clamp(1.125rem, 5.5vw, 1.375rem); }
-.ttp-results-header .ttp-greeting { padding-top: 25px; font-size: 1.15rem; }
+.ttp-results-header .ttp-greeting { padding-top: 34px; font-size: 1.15rem; }
 .ttp-results-header .ttp-greeting svg { display: none; }
-.ttp-season .ttp-results-scroll { flex: 0 1 auto; }
-.ttp-season .ttp-claimed-card { border-left: 3px solid var(--wine); }
+.ttp-season .ttp-results-scroll { flex: 0 1 auto; margin: 0 12px 16px; padding: 12px 8px; }
+.ttp-season .ttp-claimed-card {
+  background: var(--paper);
+  border-radius: 2px;
+  border-image: var(--stock) 132 fill / 24px stretch;
+  padding: 18px 25px;
+  box-shadow: 0 1px 0 var(--edge), 0 3px 6px #100a0345;
+}
 .ttp-season .ttp-tap-hint { animation: none; font-weight: 700; }
 
 @media (max-aspect-ratio: 4/5) {
-  .ttp-hills { height: min(42vw, 23dvh); }
+  .ttp-season:has(.ttp-landing-card) {
+    padding-bottom: clamp(16px, 100dvh - 548px, 45vw);
+  }
+  .ttp-season:has(.ttp-card) { padding-bottom: min(26vw, 12dvh); }
   .ttp-burst { width: 72vw; top: 4%; left: -10%; }
   .ttp-burst:last-child { right: -8%; top: auto; bottom: 7%; }
 }
 @media (max-height: 650px) {
   .ttp-season .ttp-landing-rules { margin-bottom: 12px; }
   .ttp-season .ttp-landing-card { padding-bottom: 8px; }
-  .ttp-greeting { padding-top: 14px; }
+  .ttp-greeting { padding-top: 20px; }
   .ttp-greeting svg { height: 30px; }
 }
+@media (orientation: portrait) and (max-height: 650px) {
+  .ttp-season:has(.ttp-landing-card) { padding-bottom: clamp(16px, 100dvh - 414px, 46vw); }
+  .ttp-greeting svg { margin-bottom: 2px; height: 24px; }
+  .ttp-season .ttp-landing-rules { margin-block: 7px; gap: 0; }
+  .ttp-season .ttp-landing-rules::before { display: none; }
+  .ttp-season .ttp-landing-sub { font-size: .875rem; }
+  .ttp-season .ttp-btn { margin-top: 0; padding-block: 10px; }
+}
 @media (max-height: 480px) {
-  .ttp-season .ttp-card { padding: 16px; max-width: 640px; overflow: auto; }
+  .ttp-season .ttp-card { padding: 20px 36px; max-width: 52vw; overflow: auto; border-image-width: 32px; }
   .ttp-season .ttp-promise-text { font-size: 1.2rem; margin-bottom: 4px; }
   .ttp-season .ttp-promise-ref { margin-bottom: 6px; }
   .ttp-season .ttp-results-header { padding: 14px 0 6px; }
@@ -171,7 +206,7 @@
 
 @media (orientation: landscape) and (max-height: 480px) {
   .ttp-season:has(.ttp-landing-card) { padding-block: 8px; }
-  .ttp-season .ttp-landing-card { width: clamp(260px, 100% - 288px, 432px); padding-bottom: 4px; }
+  .ttp-season .ttp-landing-card { width: clamp(260px, 52%, 432px); padding-bottom: 8px; border-image-width: 38px; }
   .ttp-season .ttp-landing-title { font-size: 1.55rem; }
   .ttp-season .ttp-landing-sub { font-size: .875rem; margin-top: 0; }
   .ttp-season .ttp-landing-rules { margin: 8px 0; gap: 0; }
