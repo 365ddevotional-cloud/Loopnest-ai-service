@@ -74,7 +74,9 @@ export function createNaturalBilling(stripe:Stripe|null,viewer:(req:Request)=>Pr
   const object:any=event.data.object;
   if(event.type.startsWith('checkout.session.')&&object.metadata?.app!==NATURAL_VOICE_PLAN)return;
   if(['charge.refunded','charge.dispute.created','radar.early_fraud_warning.created'].includes(event.type)){
-   const charge=event.type==='charge.refunded'?object:await stripe.charges.retrieve(typeof object.charge==='string'?object.charge:object.charge?.id);
+   const chargeId=typeof object.charge==='string'?object.charge:object.charge?.id;
+   if(event.type!=='charge.refunded'&&!chargeId)return;
+   const charge=event.type==='charge.refunded'?object:await stripe.charges.retrieve(chargeId);
    const customer=typeof charge.customer==='string'?charge.customer:charge.customer?.id;
    if(customer){await pool.query('INSERT INTO natural_voice_risks(customer_id) VALUES($1) ON CONFLICT DO NOTHING',[customer]);await pool.query('UPDATE natural_voice_memberships SET revoked=true,updated_at=now() WHERE customer_id=$1',[customer]);}
    return;

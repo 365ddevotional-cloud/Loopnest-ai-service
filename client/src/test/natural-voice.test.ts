@@ -1,8 +1,10 @@
 import {test,after} from 'node:test';import assert from 'node:assert/strict';import {mkdirSync} from 'node:fs';import path from 'node:path';import {pathToFileURL} from 'node:url';
-import React,{act} from 'react';import {JSDOM} from 'jsdom';import {build} from 'esbuild';import {QueryClient,QueryClientProvider} from '@tanstack/react-query';
+import React,{act} from 'react';import {JSDOM} from 'jsdom';import {build} from 'esbuild';
 const dom=new JSDOM('<html><body></body></html>',{url:'https://example.invalid/shop/natural-voice'});
 for(const key of ['window','document','navigator','location','HTMLElement','Element','Node','Event','MutationObserver','CustomEvent','localStorage'])Object.defineProperty(globalThis,key,{configurable:true,value:(dom.window as any)[key]});
 Object.assign(globalThis,{React,IS_REACT_ACT_ENVIRONMENT:true});
+Object.assign(globalThis,{addEventListener:dom.window.addEventListener.bind(dom.window),removeEventListener:dom.window.removeEventListener.bind(dom.window)});
+const {QueryClient,QueryClientProvider}=await import('@tanstack/react-query');
 let active=false,paused=0;const calls:string[]=[];
 (globalThis as any).naturalUser={user:{uid:'customer',email:'customer@example.invalid'},emailVerified:true,getIdToken:async()=> 'fixture'};
 Object.defineProperty(dom.window.HTMLMediaElement.prototype,'pause',{value(){paused++;},configurable:true});Object.defineProperty(dom.window.HTMLMediaElement.prototype,'play',{value:async()=>{},configurable:true});
