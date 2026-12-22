@@ -17,8 +17,8 @@ export function NaturalVoicePreview({productId,onStart}:{productId:string;onStar
 
  const path='previews/'+encodeURIComponent(productId);
  return <section className="my-4 rounded-xl border border-orange-300 p-3" aria-label="Natural voice preview">
-  <p className="flex items-center gap-2 font-semibold"><Volume2 size={18} aria-hidden/>Natural voice · Shola</p>
-  <p className="mb-3 mt-1 text-sm">English narration. We prepare up to four sections before playback and keep loading as you listen.</p>
+  <p className="flex items-center gap-2 font-semibold"><Volume2 size={18} aria-hidden/>Natural voice (Narrator – Sophia)</p>
+  <p className="mb-3 mt-1 text-sm">AI narration in English. We prepare up to four sections before playback and keep loading as you listen.</p>
   {access.data?.active?<SholaPlayer key={productId+':'+user?.uid} onStart={onStart}
    load={async()=>(await call(path)).paragraphs}
    request={(paragraphId,signal)=>call(path+'/audio',{paragraphId},signal)}/>

@@ -1,7 +1,7 @@
 name: Natural Voice subscription and expanded book verification
 on:
   push:
-    branches: [natural-voice-books-2026-12-21, before-eden-corrected-293, shola-buffer-and-controls, before-eden-narration-coverage]
+    branches: [natural-voice-books-2026-12-21, before-eden-corrected-293, shola-buffer-and-controls, before-eden-narration-coverage, bookshop-sophia]
 permissions:
   contents: read
 jobs:
@@ -25,12 +25,12 @@ jobs:
         run: node --import tsx --test client/src/test/book-preview-reader.test.ts client/src/hooks/useAudioReader.test.ts client/src/test/natural-voice.test.ts
       - run: npm run build
       - name: Install Chrome and Safari browser engines
-        if: github.ref_name == 'natural-voice-books-2026-12-21' || github.ref_name == 'shola-buffer-and-controls'
+        if: github.ref_name == 'natural-voice-books-2026-12-21' || github.ref_name == 'shola-buffer-and-controls' || github.ref_name == 'bookshop-sophia'
         run: |
           npm install --prefix /tmp/book-browser-tools playwright@1.57.0
           /tmp/book-browser-tools/node_modules/.bin/playwright install --with-deps chromium webkit
       - name: Test 29 sections, buffering, seeking and quota handling with local audio
-        if: github.ref_name == 'shola-buffer-and-controls'
+        if: github.ref_name == 'shola-buffer-and-controls' || github.ref_name == 'bookshop-sophia'
         env:
           PLAYWRIGHT_MODULE: /tmp/book-browser-tools/node_modules/playwright/index.mjs
         run: node script/shola-playback-check.mjs

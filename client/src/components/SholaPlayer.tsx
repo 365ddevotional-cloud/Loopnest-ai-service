@@ -72,7 +72,7 @@ export const SholaPlayer=forwardRef<SholaHandle,Props>(function SholaPlayer(prop
  function automated(i:number){
   const text=session.parts[i]?.text;
   if(!text||!window.speechSynthesis||!window.SpeechSynthesisUtterance){
-   stop();setDevice(false);setState('error');setMessage('Device speech is unavailable here. Retry Shola later.');return;
+   stop();setDevice(false);setState('error');setMessage('Device speech is unavailable here. Retry Sophia later.');return;
   }
   stop();latest.current.onStart?.();session.at=i;session.selected=-1;session.offset=0;
   setTime(0);setDuration(0);setIndex(i);setDevice(true);setState('playing');setMessage('Automated voice · Section '+(i+1)+' of '+session.parts.length);
@@ -90,7 +90,7 @@ export const SholaPlayer=forwardRef<SholaHandle,Props>(function SholaPlayer(prop
     else if(i+1<session.parts.length)automated(i+1);
     else{setDevice(false);setState('done');setMessage('Listening complete.');latest.current.onPauseSave?.();}
    };
-   part.onerror=()=>{if(run===session.run){speech.current=null;setDevice(false);setState('error');setMessage('Device speech stopped. Try the automated voice again or retry Shola.');}};
+   part.onerror=()=>{if(run===session.run){speech.current=null;setDevice(false);setState('error');setMessage('Device speech stopped. Try the automated voice again or retry Sophia.');}};
    window.speechSynthesis.speak(part);
   }
   window.speechSynthesis.resume();speak(0);
@@ -147,7 +147,7 @@ export const SholaPlayer=forwardRef<SholaHandle,Props>(function SholaPlayer(prop
    if(ready&&(ready>=target||left<=0||session.errors.has(at+ready))){
     session.started=true;void playReady(run);
    }else{
-    setMessage(left>0?'Preparing Shola · '+ready+' of '+target+' ready · up to '+left+'s':'Preparing section '+(at+1)+' · continuing automatically');
+    setMessage(left>0?'Preparing Sophia · '+ready+' of '+target+' ready · up to '+left+'s':'Preparing section '+(at+1)+' · continuing automatically');
    }
   }
   if(ready<end-at&&!session.errors.has(at+ready))session.timer=setTimeout(()=>pump(run),500);
@@ -164,12 +164,12 @@ export const SholaPlayer=forwardRef<SholaHandle,Props>(function SholaPlayer(prop
    if(run===session.run){session.loading=false;setState('playing');setMessage('');}
   }catch(e:any){
    if(run!==session.run)return;
-   if(e.name==='NotAllowedError'){stop();setState('paused');setMessage('Shola is ready. Tap Resume to listen.');}
+   if(e.name==='NotAllowedError'){stop();setState('paused');setMessage('Sophia is ready. Tap Resume to listen.');}
    else repair(e.name);
   }
  }
  function repair(reason:string){
-  console.warn('Shola playback',reason,audio.current?.error?.code,session.at+1);
+  console.warn('Sophia playback',reason,audio.current?.error?.code,session.at+1);
   if(!session.playing||session.selected!==session.at)return;
   const offset=position();session.offset=offset;
   drop(session.at);session.selected=-1;
@@ -180,7 +180,7 @@ export const SholaPlayer=forwardRef<SholaHandle,Props>(function SholaPlayer(prop
   stop();setDevice(false);latest.current.onStart?.();
   const run=session.run;session.playing=true;session.loading=true;session.repaired=repairing;
   session.at=i;session.offset=offset;session.started=false;session.deadline=repairing?0:Date.now()+30000;
-  setIndex(i);setTime(offset);setDuration(0);setState('loading');setMessage('Preparing Shola…');
+  setIndex(i);setTime(offset);setDuration(0);setState('loading');setMessage('Preparing Sophia…');
   session.selected=-1;
   try{
    if(!session.parts.length){
@@ -216,7 +216,7 @@ export const SholaPlayer=forwardRef<SholaHandle,Props>(function SholaPlayer(prop
   const t=Math.max(0,Math.min(duration,n));audio.current.currentTime=t;setTime(t);session.offset=t;
  }
  const busy=state==='loading',live=state==='playing';
- const label=busy?'Cancel':live?'Pause':state==='paused'?'Resume':state==='error'?'Retry section':state==='done'?'Replay':'Listen to Shola';
+ const label=busy?'Cancel':live?'Pause':state==='paused'?'Resume':state==='error'?'Retry section':state==='done'?'Replay':'Listen to Sophia';
  return <div className="space-y-2 text-sm leading-normal">
   <audio ref={audio} preload="auto" onEnded={advance} onError={()=>{if(audio.current?.error)repair('media '+audio.current.error.code);}}
    onLoadedMetadata={e=>{const a=e.currentTarget;if(session.selected!==session.at||!Number.isFinite(a.duration))return;
@@ -227,13 +227,13 @@ export const SholaPlayer=forwardRef<SholaHandle,Props>(function SholaPlayer(prop
    <button type="button" onClick={toggle} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-orange-700 px-3 font-semibold text-white">
     {busy?<X size={18} aria-hidden/>:live?<Pause size={18} aria-hidden/>:state==='paused'?<Play size={18} aria-hidden/>:<Volume2 size={19} aria-hidden/>}{label}
    </button>
-   <select aria-label="Shola playback speed" className="min-h-11 rounded-lg border bg-background px-2" value={speed} onChange={e=>{const s=Number(e.target.value);session.rate=s;setSpeed(s);if(audio.current)audio.current.playbackRate=s;latest.current.onRate?.(s);}}>
+   <select aria-label="Sophia playback speed" className="min-h-11 rounded-lg border bg-background px-2" value={speed} onChange={e=>{const s=Number(e.target.value);session.rate=s;setSpeed(s);if(audio.current)audio.current.playbackRate=s;latest.current.onRate?.(s);}}>
     {[.75,.9,1,1.25,1.5,1.75,2].map(s=><option key={s} value={s}>{s}×</option>)}
    </select>
   </div>
-  {state==='idle'&&<label className="flex min-h-9 items-center gap-2 text-xs"><input className="h-4 w-4 accent-orange-700" type="checkbox" defaultChecked={auto.current} onChange={e=>auto.current=e.target.checked}/>Continue with automated voice if Shola runs out of free recordings</label>}
+  {state==='idle'&&<label className="flex min-h-9 items-center gap-2 text-xs"><input className="h-4 w-4 accent-orange-700" type="checkbox" defaultChecked={auto.current} onChange={e=>auto.current=e.target.checked}/>Continue with automated voice if Sophia runs out of free recordings</label>}
   {state==='error'&&session.parts[index]?.text&&<button type="button" className={control+' w-full'} onClick={()=>automated(index)}><Volume2 aria-hidden size={18}/>Continue with automated voice from section {index+1}</button>}
-  {device&&<button type="button" className={control} onClick={()=>void start(index)}><Volume2 aria-hidden size={18}/>Retry Shola here</button>}
+  {device&&<button type="button" className={control} onClick={()=>void start(index)}><Volume2 aria-hidden size={18}/>Retry Sophia here</button>}
   {count>0&&!device&&<>
    <div className="flex items-center justify-between text-xs tabular-nums"><span>Section {index+1} of {count}</span><span>{clock(time)} / {duration?clock(duration):'–:––'}</span></div>
    <input type="range" aria-label="Position in section" className="block h-5 w-full accent-orange-600" min={0} max={duration||1} step={.1} value={Math.min(time,duration)} disabled={!duration} onChange={e=>seek(Number(e.target.value))}/>

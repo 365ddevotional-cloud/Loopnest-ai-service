@@ -49,13 +49,13 @@ for(const engine of [chromium,webkit]){
  page.on('pageerror',e=>console.log('Error',e.message));
  const click=name=>page.getByRole('button',{name,exact:true}).click({timeout:6000});
  try{
-  await page.goto(base+'delay');await click('Listen to Shola');
+  await page.goto(base+'delay');await click('Listen to Sophia');
   await page.getByText('Listening complete.').waitFor({timeout:45000});
   const stats=await page.evaluate(()=>window.stats);
   assert.deepEqual(stats.sections,Array.from({length:29},(_,i)=>i+1));assert.equal(stats.peak,2);
   assert.equal(stats.calls.filter(x=>x==='9').length,2);
   console.log(engine.name(),'all 29 in sequence with temporary delay at 9, two requests maximum');
-  await page.goto(base+'seek');await click('Listen to Shola');await click('Pause');
+  await page.goto(base+'seek');await click('Listen to Sophia');await click('Pause');
   assert.equal(await page.locator('audio').evaluate(a=>a.duration),45);await click('Forward 15 seconds');assert.ok(await page.locator('audio').evaluate(a=>a.currentTime>=15));
   await click('Rewind 15 seconds');assert.ok(await page.locator('audio').evaluate(a=>a.currentTime<3));
   await click('Resume');await click('Next section');await page.getByText('Section 2 of 29').waitFor();await click('Previous section');
@@ -66,13 +66,13 @@ for(const engine of [chromium,webkit]){
     Object.defineProperty(window,'SpeechSynthesisUtterance',{value:class{constructor(text){this.text=text}}});
     Object.defineProperty(window,'speechSynthesis',{value:{cancel(){},resume(){},pause(){},speak(part){window.readAloud.push(part.text);setTimeout(()=>part.onend(),10)}}});
   });
-  await page.goto(base+'quota');await click('Listen to Shola');
+  await page.goto(base+'quota');await click('Listen to Sophia');
   await page.getByText(/free voice allowance/).waitFor({timeout:7000});
   assert.deepEqual(await page.evaluate(()=>window.stats.sections),[1,2]);
   await click('Continue with automated voice from section 2');
   await page.getByText('Listening complete.').waitFor({timeout:6000});
   assert.deepEqual(await page.evaluate(()=>window.readAloud),Array.from({length:28},(_,i)=>'Passage '+(i+2)));
-  await page.goto(base+'quota');await page.getByRole('checkbox').check();await click('Listen to Shola');
+  await page.goto(base+'quota');await page.getByRole('checkbox').check();await click('Listen to Sophia');
   await page.getByText('Listening complete.').waitFor({timeout:8000});
   assert.deepEqual(await page.evaluate(()=>window.readAloud),Array.from({length:28},(_,i)=>'Passage '+(i+2)));
   console.log(engine.name(),'quota pause preserved section 2, manual and opt-in device fallback passed');

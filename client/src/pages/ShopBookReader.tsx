@@ -122,7 +122,7 @@ export default function ShopBookReader() {
     {reader.isLoading && <p className="mt-5">{tx("Opening your book…")}</p>}
     {reader.error && <p role="alert" className="mt-5">{reader.error.message} {natural&&<Link className="underline" href="/shop/natural-voice">View the monthly plan</Link>}</p>}
     {book && <>
-      <h1 className="mt-5 font-serif text-3xl font-bold">{book.title}</h1>
+      <h1 className="mt-5 font-serif text-3xl font-bold">{book.title}</h1>{natural&&<p className="mt-1 text-sm text-muted-foreground">(Narrator – Sophia)</p>}
       <p className="mt-2 text-sm text-muted-foreground">{book.author??tx("Moses Afolabi")} {tx("· Your reading position saves automatically.")}</p>
       <nav className="mt-5"><label className="text-sm font-semibold">{tx("Go to a section")}<select className="mt-2 block min-h-11 w-full rounded-md border bg-background p-2" value={book.paragraphs[index]?.id} onChange={e=>{
         const next=book.paragraphs.findIndex(p=>p.id===e.target.value);if(next<0)return;

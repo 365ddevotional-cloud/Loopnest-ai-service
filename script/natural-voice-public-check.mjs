@@ -38,7 +38,7 @@ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]]){
    await page.getByRole('heading',{name:'Before Eden: Creation, Satan, and the Questions We Ask',exact:true}).waitFor({timeout:60000});
    await page.getByText('293 pages',{exact:true}).waitFor();
    await page.getByText('Chapter 19 — Lucifer and the Fallen King',{exact:true}).click();
-   await page.getByText('Natural voice · Shola',{exact:true}).waitFor();
+   await page.getByText('Natural voice (Narrator – Sophia)',{exact:true}).waitFor();
    const choice=page.getByRole('link',{name:'Choose natural voice · $8.99/month',exact:true});
    assert.equal(await choice.getAttribute('href'),'/shop/natural-voice');
    const language=page.getByLabel('Preview language',{exact:true});
