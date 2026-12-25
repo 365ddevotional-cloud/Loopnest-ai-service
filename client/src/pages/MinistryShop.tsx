@@ -131,7 +131,7 @@ function SongPreview({ product }: { product: CatalogProduct }) {
   const releasePreview = instrumental ? `/christmas-instrumental-previews/${instrumental.preview}.mp3` : "spiritToneSlug" in product && typeof product.spiritToneSlug === "string" ? christmasPreview(product.spiritToneSlug) : undefined;
   const tracks = titles.flatMap((title, index) => {
     const name = product.id === "x29Tw" ? `${product.id}-${index + 1}` : product.id;
-    const src = releasePreview ?? audioPreviews[`/src/assets/shop-previews/${name}.mp3`];
+    const src = ["dMC6L","uo7BE","soB3H"].includes(product.id) ? "/api/ministry-shop/pt-sample/"+product.id : releasePreview ?? audioPreviews[`/src/assets/shop-previews/${name}.mp3`];
     return src ? [{ title, src }] : [];
   });
   const track = tracks[selected];

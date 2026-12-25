@@ -1,4 +1,4 @@
-import { measureSong } from "./song-review";
+import { songEditions } from "./song-review";
 import { protectedSongs } from "../shared/featured-calendar";
 import { shopCurrencies } from "../shared/shop-countries";
 import { estimateShopPrice, shopRate } from "./shop-estimates";
@@ -189,7 +189,8 @@ export async function registerMinistryShopCommerce(app: Express, verifyToken: Ve
       const {rows} = await db.execute<Asset>(sql`SELECT object_key,file_name,content_type,size_bytes FROM ministry_shop_assets WHERE product_id=${item.id} ORDER BY object_key`);
       if (r2 && bucket && rows.length && await canSell(item.id,rows,item)) {
         await verifyStoredAssets(rows);
-        for (const asset of rows) {
+        for (const original of rows) {
+          const asset=choices.includes(item.id)?(await corrected(item.id,original)).file:original;
           const url = await getSignedUrl(r2,new GetObjectCommand({Bucket:bucket,Key:asset.object_key,
             ResponseContentType:asset.content_type,ResponseContentDisposition:"inline; filename*=UTF-8''"+encodeURIComponent(asset.file_name).replace(/['()*]/g,c=>"%"+c.charCodeAt(0).toString(16))}),{expiresIn:900});
           files.push({name:asset.file_name,url,type:asset.content_type});
@@ -229,28 +230,31 @@ export async function registerMinistryShopCommerce(app: Express, verifyToken: Ve
     await verifyStoredAssets(rows);
     return rows[0];
   }
+  const editions=r2 && bucket ? songEditions(r2,bucket) : null;
+  async function corrected(id:string,asset:Asset){
+    if(!editions)issue(503,"Audio unavailable");
+    return editions(id,asset);
+  }
+  app.get("/api/ministry-shop/pt-sample/:id",async(req,res)=>{
+    try{
+      const id=req.params.id;
+      const {sample}=await corrected(id,await giftFile(id));
+      res.set("Cache-Control","public, max-age=3600").type("audio/mpeg").send(sample);
+    }catch{res.sendStatus(503);}
+  });
   async function prepareInvitation() {
     await db.execute(sql`CREATE TABLE IF NOT EXISTS ministry_song_gift_claims (
       invitation text NOT NULL, slot smallint NOT NULL CHECK(slot IN (1,2)),
       product_id text NOT NULL, claimed_at timestamptz NOT NULL DEFAULT now(),
       PRIMARY KEY(invitation,slot), UNIQUE(invitation,product_id))`);
-    const claims=await db.execute(sql`SELECT product_id FROM ministry_song_gift_claims WHERE invitation=${invitation}`);
-    console.info("[Song review] used",claims.rows.length);
-    const ref=await storage.getSongBySlug("manger-light-midnight-groove");
-    if(ref?.audioUrl) {
-      const url=await getMusicDownloadUrl(ref.audioUrl,ref.title,"mp3",120,true);
-      const response=await fetch(url,{signal:AbortSignal.timeout(30000)});
-      if(response.ok)await measureSong("reference",Buffer.from(await response.arrayBuffer()));
-    }
     for(const id of choices){
       try{
-        const file=await giftFile(id);
-        const obj=await r2!.send(new GetObjectCommand({Bucket:bucket!,Key:file.object_key}));
-        await measureSong(id,Buffer.from(await obj.Body!.transformToByteArray()));
-      }catch{console.warn("[Song review] unable",id);}
+        await corrected(id,await giftFile(id));
+        console.info("[Song review] verified",id);
+      }catch(e:any){
+        console.warn("[Song review] unavailable",id,["upload","format","level","metadata","integrity","source","sample","unexpected edition"].includes(e.message)?e.message:e.name);
+      }
     }
-    const checks = await Promise.allSettled(choices.map(giftFile));
-    console.info("[Song gift] MP3 checks",checks.map(x=>x.status).join(","));
   }
   if (env.NODE_ENV==="production") void prepareInvitation().catch(()=>console.warn("[Song gift] Setup unavailable"));
   const giftPath="/api/ministry-shop/presente";
@@ -266,17 +270,16 @@ export async function registerMinistryShopCommerce(app: Express, verifyToken: Ve
     res.set("Cache-Control","private, no-store");
     try {
       await checkInvitation(req);
-      issue(503,"Estamos revisando o áudio. Tente novamente em breve.");
       const id=req.body?.id;
       if(!choices.includes(id)) issue(404,"Canção indisponível.");
       const prior=await db.execute<{product_id:string}>(sql`SELECT product_id FROM ministry_song_gift_claims WHERE invitation=${invitation}`);
       if(prior.rows.length>=2 || prior.rows.some(r=>r.product_id===id)) issue(409,"Download já utilizado.");
-      const file=await giftFile(id);
+      const {file}=await corrected(id,await giftFile(id));
       if(!r2 || !bucket) issue(503,"Arquivo indisponível.");
       const obj=await r2.send(new GetObjectCommand({Bucket:bucket,Key:file.object_key}));
       const bytes=await obj.Body?.transformToByteArray();
       if(!bytes || bytes.length!==Number(file.size_bytes) ||
-        createHash("sha256").update(bytes).digest("hex")!==file.object_key.split("/").pop())
+        createHash("sha256").update(bytes).digest("hex")!==file.digest)
         issue(503,"Arquivo indisponível.");
       if(res.destroyed) return;
       // Both unique constraints apply even when two devices submit at once.
@@ -576,6 +579,9 @@ export async function registerMinistryShopCommerce(app: Express, verifyToken: Ve
         if(rows.length===1 && rows[0].object_key===correctedEdenKey) delivery=rows;
       }
       await verifyStoredAssets(delivery);
+      if(choices.includes(paid.product_id) && delivery.length===1){
+        delivery=[(await corrected(paid.product_id,delivery[0])).file];
+      }
       const seconds = Math.min(900, Math.floor((new Date(paid.download_expires_at!).getTime() - Date.now()) / 1000));
       if (seconds < 1) issue(410, "Your two-hour download window has ended.");
       const files = await Promise.all(delivery.map(async asset => ({

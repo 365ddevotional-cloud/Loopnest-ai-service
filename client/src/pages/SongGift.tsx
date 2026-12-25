@@ -48,7 +48,7 @@ export default function SongGift(){
   return <main lang="pt" className="max-w-xl mx-auto px-6 py-10 space-y-5">
     <p className="font-bold text-orange-600">365 Daily Devotional</p>
     <h1 className="text-3xl font-bold">Duas canções de presente</h1>
-    <p>Estamos melhorando o áudio. Volte em breve para escolher duas das três canções. Cada MP3 pode ser baixado uma única vez. Guarde os arquivos no seu aparelho.</p>
+    <p>Escolha duas das três canções. Cada MP3 pode ser baixado uma única vez. Guarde os arquivos no seu aparelho.</p>
     {loading ? "Aguarde…" : !user || !emailVerified ?
       <a className="inline-block rounded-xl bg-teal-800 text-white p-4" href="/signin?return=%2Fpresente">Entrar com o e-mail verificado do convite</a>
       : used ? <>
@@ -56,7 +56,7 @@ export default function SongGift(){
       {songs.map(([id,title])=><section key={id} className="flex items-center gap-3 border rounded-xl p-3">
         <img src={"/shop-art/editions/"+id+".webp"} alt="" className="w-14 h-14 object-cover rounded-lg"/>
         <a className="flex-1 underline" href={"/shop/"+id} target="_blank" rel="noreferrer">{title}</a>
-        <button className="rounded-lg bg-teal-800 text-white p-3 disabled:opacity-50" disabled onClick={()=>save(id,title)}>{used.includes(id)?"Baixado":used.length>=2?"—":"Baixar"}</button>
+        <button className="rounded-lg bg-teal-800 text-white p-3 disabled:opacity-50" disabled={busy||used.includes(id)||used.length>=2} onClick={()=>save(id,title)}>{used.includes(id)?"Baixado":used.length>=2?"—":"Baixar"}</button>
       </section>)}</> : !message && "Aguarde…"}
     <p role="status">{message}</p>
   </main>;
