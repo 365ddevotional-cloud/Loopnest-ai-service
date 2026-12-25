@@ -1,3 +1,4 @@
+import { measureSong } from "./song-review";
 import { protectedSongs } from "../shared/featured-calendar";
 import { shopCurrencies } from "../shared/shop-countries";
 import { estimateShopPrice, shopRate } from "./shop-estimates";
@@ -233,6 +234,21 @@ export async function registerMinistryShopCommerce(app: Express, verifyToken: Ve
       invitation text NOT NULL, slot smallint NOT NULL CHECK(slot IN (1,2)),
       product_id text NOT NULL, claimed_at timestamptz NOT NULL DEFAULT now(),
       PRIMARY KEY(invitation,slot), UNIQUE(invitation,product_id))`);
+    const claims=await db.execute(sql`SELECT product_id FROM ministry_song_gift_claims WHERE invitation=${invitation}`);
+    console.info("[Song review] used",claims.rows.length);
+    const ref=await storage.getSongBySlug("manger-light-midnight-groove");
+    if(ref?.audioUrl) {
+      const url=await getMusicDownloadUrl(ref.audioUrl,ref.title,"mp3",120,true);
+      const response=await fetch(url,{signal:AbortSignal.timeout(30000)});
+      if(response.ok)await measureSong("reference",Buffer.from(await response.arrayBuffer()));
+    }
+    for(const id of choices){
+      try{
+        const file=await giftFile(id);
+        const obj=await r2!.send(new GetObjectCommand({Bucket:bucket!,Key:file.object_key}));
+        await measureSong(id,Buffer.from(await obj.Body!.transformToByteArray()));
+      }catch{console.warn("[Song review] unable",id);}
+    }
     const checks = await Promise.allSettled(choices.map(giftFile));
     console.info("[Song gift] MP3 checks",checks.map(x=>x.status).join(","));
   }
@@ -250,6 +266,7 @@ export async function registerMinistryShopCommerce(app: Express, verifyToken: Ve
     res.set("Cache-Control","private, no-store");
     try {
       await checkInvitation(req);
+      issue(503,"Estamos revisando o áudio. Tente novamente em breve.");
       const id=req.body?.id;
       if(!choices.includes(id)) issue(404,"Canção indisponível.");
       const prior=await db.execute<{product_id:string}>(sql`SELECT product_id FROM ministry_song_gift_claims WHERE invitation=${invitation}`);
