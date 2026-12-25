@@ -247,6 +247,8 @@ export async function registerMinistryShopCommerce(app: Express, verifyToken: Ve
       invitation text NOT NULL, slot smallint NOT NULL CHECK(slot IN (1,2)),
       product_id text NOT NULL, claimed_at timestamptz NOT NULL DEFAULT now(),
       PRIMARY KEY(invitation,slot), UNIQUE(invitation,product_id))`);
+    const redeemed=await db.execute<{product_id:string}>(sql`SELECT product_id FROM ministry_song_gift_claims WHERE invitation=${invitation} ORDER BY claimed_at`);
+    console.info("[PT gift] claimed",JSON.stringify(redeemed.rows.map(r=>r.product_id).filter(id=>choices.includes(id))));
     for(const id of choices){
       try{
         await corrected(id,await giftFile(id));
@@ -287,6 +289,8 @@ export async function registerMinistryShopCommerce(app: Express, verifyToken: Ve
         const claim=await db.execute(sql`INSERT INTO ministry_song_gift_claims(invitation,slot,product_id)
           VALUES (${invitation},${slot},${id}) ON CONFLICT DO NOTHING RETURNING slot`);
         if(claim.rows.length){
+          res.once("finish",()=>console.info("[PT gift] delivered",id,slot));
+          res.once("close",()=>{if(!res.writableFinished)console.warn("[PT gift] interrupted",id,slot);});
           res.set("Content-Disposition",'attachment; filename="'+id+'.mp3"');
           return res.type("audio/mpeg").send(Buffer.from(bytes));
         }
