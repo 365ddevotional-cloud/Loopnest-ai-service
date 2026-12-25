@@ -206,6 +206,75 @@ export async function registerMinistryShopCommerce(app: Express, verifyToken: Ve
     } catch(error) {sendError(res,error);}
   });
 
+  // One invitation, shared across devices. Never issue reusable object URLs.
+  const invitation = "d8e1554045fa2e174d7d6d51d155c3b18f69cf64a0abee8828450f9e658869d9";
+  const choices = ["dMC6L","uo7BE","soB3H"];
+  async function checkInvitation(req: Request) {
+    const claims = await viewer(req);
+    if (!claims.email_verified || !claims.email ||
+        createHash("sha256").update(claims.email.trim().toLowerCase()).digest("hex") !== invitation)
+      issue(403,"Entre com o e-mail verificado que recebeu o convite.");
+  }
+  async function giftFile(id: string) {
+    if (!choices.includes(id)) issue(404,"Canção indisponível.");
+    const item = await getShopProduct(id);
+    const {rows} = await db.execute<Asset>(sql`
+      SELECT a.object_key,a.file_name,a.content_type,a.size_bytes FROM ministry_shop_assets a
+      LEFT JOIN ministry_shop_sales_controls c ON a.product_id=c.product_id
+      WHERE a.product_id=${id} AND NOT coalesce(c.paused,false)`);
+    if (item?.kind !== "Music" || rows.length !== 1 || rows[0].content_type !== "audio/mpeg" ||
+        !shopAssetsMatchProduct(item,rows,shopBundleId) || Number(rows[0].size_bytes)>64000000)
+      issue(409,"Arquivo indisponível.");
+    await verifyStoredAssets(rows);
+    return rows[0];
+  }
+  async function prepareInvitation() {
+    await db.execute(sql`CREATE TABLE IF NOT EXISTS ministry_song_gift_claims (
+      invitation text NOT NULL, slot smallint NOT NULL CHECK(slot IN (1,2)),
+      product_id text NOT NULL, claimed_at timestamptz NOT NULL DEFAULT now(),
+      PRIMARY KEY(invitation,slot), UNIQUE(invitation,product_id))`);
+    const checks = await Promise.allSettled(choices.map(giftFile));
+    console.info("[Song gift] MP3 checks",checks.map(x=>x.status).join(","));
+  }
+  if (env.NODE_ENV==="production") void prepareInvitation().catch(()=>console.warn("[Song gift] Setup unavailable"));
+  const giftPath="/api/ministry-shop/presente";
+  app.get(giftPath,async(req,res)=>{
+    res.set("Cache-Control","private, no-store");
+    try {
+      await checkInvitation(req);
+      const {rows}=await db.execute<{product_id:string}>(sql`SELECT product_id FROM ministry_song_gift_claims WHERE invitation=${invitation}`);
+      res.json({used:rows.map(x=>x.product_id)});
+    } catch(e){sendError(res,e);}
+  });
+  app.post(giftPath,async(req,res)=>{
+    res.set("Cache-Control","private, no-store");
+    try {
+      await checkInvitation(req);
+      const id=req.body?.id;
+      if(!choices.includes(id)) issue(404,"Canção indisponível.");
+      const prior=await db.execute<{product_id:string}>(sql`SELECT product_id FROM ministry_song_gift_claims WHERE invitation=${invitation}`);
+      if(prior.rows.length>=2 || prior.rows.some(r=>r.product_id===id)) issue(409,"Download já utilizado.");
+      const file=await giftFile(id);
+      if(!r2 || !bucket) issue(503,"Arquivo indisponível.");
+      const obj=await r2.send(new GetObjectCommand({Bucket:bucket,Key:file.object_key}));
+      const bytes=await obj.Body?.transformToByteArray();
+      if(!bytes || bytes.length!==Number(file.size_bytes) ||
+        createHash("sha256").update(bytes).digest("hex")!==file.object_key.split("/").pop())
+        issue(503,"Arquivo indisponível.");
+      if(res.destroyed) return;
+      // Both unique constraints apply even when two devices submit at once.
+      for(const slot of [1,2]){
+        const claim=await db.execute(sql`INSERT INTO ministry_song_gift_claims(invitation,slot,product_id)
+          VALUES (${invitation},${slot},${id}) ON CONFLICT DO NOTHING RETURNING slot`);
+        if(claim.rows.length){
+          res.set("Content-Disposition",'attachment; filename="'+id+'.mp3"');
+          return res.type("audio/mpeg").send(Buffer.from(bytes));
+        }
+      }
+      issue(409,"Download já utilizado.");
+    } catch(e){sendError(res,e);}
+  });
+
   async function eligibleGoldSongs() {
     const products = await getShopCatalog();
     const {rows} = await db.execute<Asset & {product_id: string}>(sql`

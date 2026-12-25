@@ -77,6 +77,7 @@ import { BIBLE_CARD_EDITOR_PATH } from "@/share/cardCampaign";
 const Admin = lazy(() => import("@/pages/Admin"));
 const Bible = lazy(() => import("@/pages/Bible"));
 const BibleCardStudio = lazy(() => import("@/pages/BibleCardStudio"));
+const SongGift = lazy(() => import("@/pages/SongGift"));
 const Music = lazy(() => import("@/pages/Music"));
 const MusicPurchases = lazy(() => import("@/pages/MusicPurchases"));
 const ShopBookReader = lazy(() => import("@/pages/ShopBookReader"));
@@ -233,6 +234,7 @@ const Router = memo(function Router() {
       <Route path="/testimonies" component={TestimonyWall} />
       <Route path="/quick-prayer" component={QuickPrayer} />
       <Route path="/daily-promise" component={DailyPromise} />
+      <Route path="/presente"><Suspense fallback={<FeaturePageFallback />}><SongGift /></Suspense></Route>
       <Route path="/music/purchases"><Suspense fallback={<FeaturePageFallback />}><MusicPurchases /></Suspense></Route>
       <Route path="/music/:slug"><Suspense fallback={<FeaturePageFallback />}><SongDetail /></Suspense></Route>
       <Route path="/music"><Suspense fallback={<FeaturePageFallback />}><Music /></Suspense></Route>
