@@ -1,6 +1,7 @@
 export const READING_LANGUAGES = [
   { code: "en", label: "English" },
   { code: "es", label: "Español" },
+  { code: "pt", label: "Português (Portuguese)" },
   { code: "fr", label: "Français" },
   { code: "yo", label: "Èdè Yorùbá" },
   { code: "pcm", label: "Naijá Pidgin" },

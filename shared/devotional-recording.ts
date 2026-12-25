@@ -7,7 +7,7 @@ export interface RecordingText {
   _originalScripture?: boolean;
   christianQuotes?: string | null; propheticDeclaration?: string | null;
 }
-export const naturalNarrationLanguages = ["hi", "he", "ar", "zh", "ko"] as const;
+export const naturalNarrationLanguages = ["hi", "he", "ar", "zh", "ko", "pt"] as const;
 
 export const scheduledNarrationLanguages = ["en", "ha", "ig", "yo", "pcm", "fr", "es", ...naturalNarrationLanguages] as const;
 

@@ -133,6 +133,10 @@ function chooseVoice(englishVoices: SpeechSynthesisVoice[], language = 'en'): Sp
     if (saved) return saved;
   }
 
+  if (speechLanguage(language) === 'pt-BR') {
+    const brazilian = englishVoices.filter(v => /^pt[-_]BR$/i.test(v.lang));
+    if (brazilian.length) return brazilian.find(v => v.localService) ?? brazilian[0];
+  }
   if (speechLanguage(language) === 'en-US') {
     const preferredFemale = englishVoices.find(v =>
       v.localService && /\b(?:female|ava|samantha|sonia|karen|moira|zira|victoria|allison|serena)\b/i.test(v.name)
@@ -156,7 +160,7 @@ function chooseVoice(englishVoices: SpeechSynthesisVoice[], language = 'en'): Sp
   return englishVoices[0];
 }
 
-const speechLanguages: Record<string, string> = { en: 'en-US', es: 'es-ES', fr: 'fr-FR', yo: 'yo-NG', ha: 'ha-NG', pcm: 'pcm-NG', ig: 'ig-NG', he: 'he-IL', hi: 'hi-IN', ar: 'ar', zh: 'zh-CN', ko: 'ko-KR' };
+const speechLanguages: Record<string, string> = { en: 'en-US', es: 'es-ES', fr: 'fr-FR', yo: 'yo-NG', ha: 'ha-NG', pcm: 'pcm-NG', ig: 'ig-NG', he: 'he-IL', hi: 'hi-IN', ar: 'ar', zh: 'zh-CN', ko: 'ko-KR', pt: 'pt-BR' };
 function speechLanguage(language = 'en') {
   const base = language.toLowerCase().replace('_', '-').split('-')[0];
   return Object.hasOwn(speechLanguages, base) ? speechLanguages[base] : 'en-US';

@@ -97,7 +97,7 @@ test('an in-flight English request cannot overwrite the newly selected language 
 });
 
 test("new reading languages persist and localize the original-language notice", () => {
- for (const code of ["he", "hi", "ar", "zh", "ko"]) {
+ for (const code of ["he", "hi", "ar", "zh", "ko", "pt"]) {
   assert.ok(APP_LANGUAGE_CODES.some(language => language === code));
   assert.ok(isAppLanguage(code));
   applyAppLanguage(code);

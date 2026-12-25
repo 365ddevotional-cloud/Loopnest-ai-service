@@ -258,8 +258,8 @@ test('a playback start counts once across speech segments', () => {
   reader().stop();
 });
 
-test("the five added languages use device voices in the selected language, including on retry", () => {
-  for (const [language, voiceTag] of [["he", "iw-IL"], ["hi", "hi-IN"], ["ar", "ar-SA"], ["zh", "cmn-CN"], ["ko", "ko-KR"]]) {
+test("the additional reading languages use device voices in the selected language, including on retry", () => {
+  for (const [language, voiceTag] of [["he", "iw-IL"], ["hi", "hi-IN"], ["ar", "ar-SA"], ["zh", "cmn-CN"], ["ko", "ko-KR"], ["pt", "pt-BR"], ["pt", "pt-PT"]]) {
     setup();
     const voice = {name: language, voiceURI: language, lang: voiceTag} as SpeechSynthesisVoice;
     availableVoices = [{name:"English",voiceURI:"en",lang:"en-US"}, {name:"Cantonese",voiceURI:"yue",lang:"zh-HK"}, voice] as SpeechSynthesisVoice[];

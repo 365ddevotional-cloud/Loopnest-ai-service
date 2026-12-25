@@ -13,7 +13,7 @@ import tomorrowPrepared from './content-translations/prepared-2026-11-21.json';
 import scriptures from './content-translations/verified-scriptures-2026-11-20.json';
 
 export const preparationLanguages=['yo','ha','ig','pcm'] as const;
-export const extendedReadingLanguages=['he','hi','ar','zh','ko'] as const;
+export const extendedReadingLanguages=['he','hi','ar','zh','ko','pt'] as const;
 const languages=z.enum([...preparationLanguages,...extendedReadingLanguages,"es","fr"]),kinds=z.enum(['devotional','school']);
 export type Kind=z.infer<typeof kinds>;
 export type Language=z.infer<typeof languages>;
@@ -94,7 +94,7 @@ export function createPreparationTranslator(env:NodeJS.ProcessEnv=process.env,re
   if(originalScripture&&!options?.preserveUnverifiedScripture)throw new Error('VERIFIED_BIBLE_QUOTE_REQUIRED');
   const name={yo:'Yoruba with complete, correct tone marks and natural Biblica Yoruba Bible style',ig:'Igbo with correct diacritics and natural Biblica Igbo Bible style',ha:'natural Nigerian Hausa',pcm:'natural Nigerian Pidgin, not standard English',
   he:'natural modern Hebrew',hi:'natural Hindi in Devanagari',ar:'natural Modern Standard Arabic',
-  zh:'natural Mandarin Chinese in simplified characters',ko:'natural Korean',es:'natural Spanish',fr:'natural French'}[language];
+  zh:'natural Mandarin Chinese in simplified characters',ko:'natural Korean',pt:'natural Brazilian Portuguese with clear, reverent biblical language',es:'natural Spanish',fr:'natural French'}[language];
   const input={...fields,...(quote?{scriptureText:quote.text}:{})};
   if(originalScripture)delete input.scriptureText;
   const draftPrefix=preparationPrefix(kind,source.id,language,preparationSourceHash(kind,source));
@@ -141,7 +141,7 @@ export function createPreparationTranslator(env:NodeJS.ProcessEnv=process.env,re
 export function createContentPreparation(deps:{read:(kind:Kind,id:number)=>Promise<Source|undefined>;list:(kind:Kind)=>Promise<Source[]>;today:()=>string;store:ArtifactStore|null;recordings:RecordingStore|null;env?:NodeJS.ProcessEnv;translate?:(kind:Kind,source:Source,language:Language)=>Promise<Document>;synthesize?:(script:string)=>Promise<Buffer>;readingRange?:{start:string;end:string}}){
  const env=deps.env??process.env,store=deps.store,readingRange=deps.readingRange;
  const key=readingRange?`${root}reading-plan.json`:`${root}plan.json`;
- const maxJobs=readingRange?8000:1000;
+ const maxJobs=readingRange?9600:1000;
  const cache=new Map<string,{expires:number;value:Document|null}>();let busy=false;
  const demandMode=()=>!readingRange&&env.CONTENT_PREPARATION_MODE==='on-demand';
  type Interest=Record<string,{language:Language;date:string;taps:number;plays?:number}>;
@@ -320,7 +320,7 @@ export function createContentPreparation(deps:{read:(kind:Kind,id:number)=>Promi
   const priority=(job:Job)=>job.kind==='devotional'&&job.date===today?0:job.kind==='school'&&job.date===nextSunday?1:2;
   jobs.sort((a,b)=>priority(a)-priority(b)||distance(a.date)-distance(b.date)||b.date.localeCompare(a.date)||a.kind.localeCompare(b.kind));
   if(!jobs.length||jobs.length>maxJobs)throw new Error('READING_PLAN_SIZE');
-  await store!.write(key,{...existing?.value,version:1,...readingRange,enabled:true,authorization:'Owner requested five reading languages through 2029',jobs,days:existing?.value.days??{}},existing?.etag);
+  await store!.write(key,{...existing?.value,version:1,...readingRange,enabled:true,authorization:'Owner requested six reading languages through 2029',jobs,days:existing?.value.days??{}},existing?.etag);
   console.info(`[Reading translations] ${jobs.filter(job=>job.textReady).length}/${jobs.length} saved editions.`);
  }
  return {overlay,plan,step,status,invalidate(kind:Kind,source:Source,language:Language){

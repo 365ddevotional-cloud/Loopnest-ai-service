@@ -34,7 +34,7 @@ export function startNaturalDevotionalNarration(deps: {
       for (const language of scheduledNarrationLanguages) {
         let reading = await deps.translate(original, language);
         if (language !== "en" && reading._translatedTo !== language) {
-          if (!deps.translations || ["hi","he","ar","zh","ko"].includes(language)) continue;
+          if (!deps.translations || ["hi","he","ar","zh","ko","pt"].includes(language)) continue;
           const hash = preparationSourceHash("devotional", original);
           const prefix = preparationPrefix("devotional", original.id, language as Language, hash);
           const key = `${prefix}/translation.json`;
