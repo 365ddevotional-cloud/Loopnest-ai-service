@@ -20,6 +20,16 @@ export type Kind=z.infer<typeof kinds>;
 export type Language=z.infer<typeof languages>;
 type Source=Record<string,any> & {id:number;date:string;title:string};
 type Job={key:string;kind:Kind;id:number;date:string;language:Language;hash:string;status:'pending'|'running'|'done'|'blocked';textReady:boolean;part:number;error?:string;textFailures?:number;phraseRepairTried?:boolean;textRepairs?:number};
+// A 429 saves no audio, but the original reservation remains charged to the cap.
+// Allow one separately metered retry after the scheduled reset, even on the same UTC day.
+function audioClaimId(prefix:string,index:number,day:string,job:Job,reset?:string) {
+ const key=[prefix,index,day,'Sola'];
+ if(job.kind==='school' && job.language==='pt' && job.textReady &&
+    job.error==='FREE_QUOTA_WAIT' && reset && Date.parse(reset)<=Date.now()) {
+  key.push('after-quota-reset');
+ }
+ return sha(key);
+}
 type Plan={version:1;start:string;end:string;enabled:boolean;authorization:string;jobs:Job[];days:Record<string,{text:number;audio:number}>;lease?:{token:string;job:string;expires:number};textCredentialMode?:string;textBlockedUntil?:string;audioBlockedUntil?:string};
 type Document={sourceHash:string;fields:Record<string,any>;translationHash:string;originalScripture?:boolean;approval:{method:'owner-authorized-automated-review'|'bundled-portuguese';date:string};scripture?:{edition:string;urls:string[];reference:string};parts:string[]};
 export interface ArtifactStore {read<T>(key:string):Promise<{value:T;etag:string}|null>;write(key:string,value:unknown,etag?:string):Promise<void>}
@@ -213,7 +223,7 @@ export function createContentPreparation(deps:{read:(kind:Kind,id:number)=>Promi
    const source=await deps.read(job.kind,job.id);if(!source||source.isDeleted||preparationSourceHash(job.kind,source)!==job.hash)throw new Error('SOURCE_CHANGED');const prefix=preparationPrefix(job.kind,job.id,job.language,job.hash);
    if(stage==='text'){const saved=await store!.read<Document>(`${prefix}/translation.json`);doc=saved?.value??await translate(job.kind,source,job.language);if(doc.sourceHash!==job.hash||doc.translationHash!==sha(doc.fields)||doc.approval?.method!=='owner-authorized-automated-review')throw new Error('SOURCE_CHANGED');if(!saved)await store!.write(`${prefix}/translation.json`,doc);job.textReady=true;if(readingRange && !(job.kind==='school' && job.language==='pt' && doc.parts.length))nextStatus='done';cache.delete(prefix);}
    else {doc=await document(job.kind,source,job.language);if(!doc)throw new Error('TRANSLATION_UNAVAILABLE');const index=job.part,script=doc.parts[index];if(!script)throw new Error('PART_UNAVAILABLE');
-    const claim=await reserveGoogleRecording(deps.recordings!.generationLedger!,sha([prefix,index,day,'Sola']),script.length,googleVoiceConfig(env)!.cap,day);
+    const claim=await reserveGoogleRecording(deps.recordings!.generationLedger!,audioClaimId(prefix,index,day,job,state.audioBlockedUntil),script.length,googleVoiceConfig(env)!.cap,day);
     if(claim==='capacity'){state.audioBlockedUntil=new Date(Date.parse(day)+86400000).toISOString().slice(0,10);error='DAILY_CHARACTER_LIMIT';}
     else {if(claim!=='reserved')throw new Error('GENERATION_ALREADY_CLAIMED');const bytes=await synthesize(script);const current=await deps.read(job.kind,job.id);if(!current||current.isDeleted||preparationSourceHash(job.kind,current)!==job.hash)throw new Error('SOURCE_CHANGED');await deps.recordings!.saveAudio(`${prefix}/part-${index}.wav`,bytes,'wav');job.part++;
      if(job.part===doc.parts.length){await store!.write(`${prefix}/audio.json`,{sourceHash:job.hash,translationHash:doc.translationHash,parts:doc.parts.length,approval:doc.approval});nextStatus='done';}
