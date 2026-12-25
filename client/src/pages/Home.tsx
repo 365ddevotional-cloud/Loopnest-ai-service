@@ -29,7 +29,7 @@ const shortcutTile = "flex min-h-16 min-w-0 flex-col items-center justify-center
 
 export default function Home() {
   const [quickGuideOpen, setQuickGuideOpen] = useState(false);
-  useI18n();
+  const {lang} = useI18n();
   const { className: christmasBackground, style: christmasStyle } = useChristmasBackground();
   const christmas = Boolean(christmasBackground);
   const { data: devotional, isLoading, error } = useTodayDevotional();
@@ -98,8 +98,8 @@ export default function Home() {
         <ShopFeature compact christmas={christmas} />
         <Link href="/today/translation" onClick={() => trackFeatureUsage("language_open")} className={`${featureTileClass} flex-col gap-0.5 text-center`}>
             <Globe2 className="h-4 w-4 text-primary" aria-hidden="true" />
-            <span>{tx("Try a translation")}</span>
-            <span className="text-xs font-bold leading-tight sm:text-sm">Read in your language.</span>
+            <span>{lang === "pt" ? "Escolha o idioma" : tx("Try a translation")}</span>
+            <span className="text-xs font-bold leading-tight sm:text-sm">{lang === "pt" ? "Leia no seu idioma." : "Read in your language."}</span>
         </Link>
       </div>
       <div className="grid grid-cols-3 divide-x divide-border overflow-hidden rounded-xl border border-border/70" data-testid="home-compact-tools">

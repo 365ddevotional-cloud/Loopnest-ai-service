@@ -213,19 +213,19 @@ export default function SundaySchool() {
           <ShopFeature compact christmas={christmas} />
           <Link href="/sunday-school/translation" onClick={() => trackFeatureUsage("language_open")} className={`${featureTileClass} flex-col gap-0.5 text-center ${christmas ? "!bg-[#a51f32] !text-white hover:!bg-[#8f1928]" : ""}`}>
             <Globe2 className={`h-4 w-4 ${christmas ? "text-white" : "text-primary"}`} aria-hidden="true" />
-            <span>{tx("Try a translation")}</span>
-            <span className="text-[10px] font-bold leading-tight sm:text-xs">Read in your language.</span>
+            <span>{lang === "pt" ? "Escolha o idioma" : tx("Try a translation")}</span>
+            <span className="text-[10px] font-bold leading-tight sm:text-xs">{lang === "pt" ? "Leia no seu idioma." : "Read in your language."}</span>
           </Link>
         </div>
         <div className={`!mt-4 text-center space-y-3 ${christmasBackground}`}>
           <div className="flex items-center justify-center gap-3">
             <GraduationCap className="w-8 h-8 text-primary" />
             <h1 className="font-serif text-3xl md:text-4xl font-bold text-primary" data-testid="text-sunday-school-title">
-              Sunday School
+              {t("sundaySchool")}
             </h1>
           </div>
           <p className="text-muted-foreground max-w-xl mx-auto">
-            Weekly lessons designed to deepen your understanding of Scripture and strengthen your walk with God.
+            {lang === "pt" ? "Lições semanais para aprofundar o seu conhecimento da Bíblia e fortalecer a sua caminhada com Deus." : "Weekly lessons designed to deepen your understanding of Scripture and strengthen your walk with God."}
           </p>
           <GooglePlayReviewLink christmas={christmas} />
         </div>
@@ -234,7 +234,7 @@ export default function SundaySchool() {
           <section className="space-y-4">
             <h2 className="font-serif text-xl font-semibold text-foreground flex items-center gap-2" data-testid="text-upcoming-heading">
               <Calendar className="w-5 h-5 text-primary" />
-              Upcoming Lessons
+              {lang === "pt" ? "Próximas lições" : "Upcoming Lessons"}
             </h2>
             <div className="grid gap-4 sm:grid-cols-2">
               {upcomingLessons.map((lesson: any, index: number) => {
@@ -248,9 +248,9 @@ export default function SundaySchool() {
                           {lesson.title}
                         </CardTitle>
                         {isThisSunday ? (
-                          <Badge variant="default" className="shrink-0" data-testid={`badge-this-sunday-${lesson.id}`}>This Sunday</Badge>
+                          <Badge variant="default" className="shrink-0" data-testid={`badge-this-sunday-${lesson.id}`}>{lang === "pt" ? "Neste domingo" : "This Sunday"}</Badge>
                         ) : (
-                          <Badge variant="secondary" className="shrink-0" data-testid={`badge-upcoming-${lesson.id}`}>Upcoming</Badge>
+                          <Badge variant="secondary" className="shrink-0" data-testid={`badge-upcoming-${lesson.id}`}>{lang === "pt" ? "Em breve" : "Upcoming"}</Badge>
                         )}
                       </div>
                       <p className="text-sm text-muted-foreground">
@@ -270,7 +270,7 @@ export default function SundaySchool() {
                       <Link href={`/sunday-school/${lesson.id}`}>
                         <Button variant="outline" className="w-full gap-2" data-testid={`button-open-lesson-${lesson.id}`}>
                           <BookOpen className="w-4 h-4" />
-                          Open Lesson
+                          {lang === "pt" ? "Abrir lição" : "Open Lesson"}
                           <ChevronRight className="w-4 h-4 ml-auto" />
                         </Button>
                       </Link>
