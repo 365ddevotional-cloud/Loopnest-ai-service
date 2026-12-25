@@ -69,7 +69,7 @@ const preparationSources = {
   today: getTodayDateString,
 };
 const contentPreparation = createContentPreparation({...preparationSources, recordings: privateRecordingStore()});
-const readingPreparation = createContentPreparation({...preparationSources, recordings: null, readingRange: {start:'2026-12-01',end:'2030-01-01'}});
+const readingPreparation = createContentPreparation({...preparationSources, recordings: privateRecordingStore(), readingRange: {start:'2026-12-01',end:'2030-01-01'}});
 
 function preparationForLanguage(lang: string | undefined) {
   return extendedReadingLanguages.some(code => code === lang) ? readingPreparation : contentPreparation;

@@ -21,7 +21,7 @@ export type Language=z.infer<typeof languages>;
 type Source=Record<string,any> & {id:number;date:string;title:string};
 type Job={key:string;kind:Kind;id:number;date:string;language:Language;hash:string;status:'pending'|'running'|'done'|'blocked';textReady:boolean;part:number;error?:string;textFailures?:number;phraseRepairTried?:boolean;textRepairs?:number};
 type Plan={version:1;start:string;end:string;enabled:boolean;authorization:string;jobs:Job[];days:Record<string,{text:number;audio:number}>;lease?:{token:string;job:string;expires:number};textCredentialMode?:string;textBlockedUntil?:string;audioBlockedUntil?:string};
-type Document={sourceHash:string;fields:Record<string,any>;translationHash:string;originalScripture?:boolean;approval:{method:'owner-authorized-automated-review';date:string};scripture?:{edition:string;urls:string[];reference:string};parts:string[]};
+type Document={sourceHash:string;fields:Record<string,any>;translationHash:string;originalScripture?:boolean;approval:{method:'owner-authorized-automated-review'|'bundled-portuguese';date:string};scripture?:{edition:string;urls:string[];reference:string};parts:string[]};
 export interface ArtifactStore {read<T>(key:string):Promise<{value:T;etag:string}|null>;write(key:string,value:unknown,etag?:string):Promise<void>}
 const root='content-preparation/';
 export function privatePreparationStore(env:NodeJS.ProcessEnv=process.env):ArtifactStore|null {
@@ -136,7 +136,7 @@ export function createPreparationTranslator(env:NodeJS.ProcessEnv=process.env,re
    throw new Error('LANGUAGE_REVIEW_FAILED');
   }
   const script=[clean.title,clean.scriptureText,quote?verified.reference:reference,clean.content??clean.lessonContent,...(clean.prayerPoints??clean.discussionQuestions??[]),...(clean.faithDeclarations??[]),clean.christianQuotes,clean.propheticDeclaration,clean.prayerFocus,clean.weeklyAssignment].filter(Boolean).join('\n\n');
-  return {sourceHash:preparationSourceHash(kind,source),fields:clean,translationHash:sha(clean),...(originalScripture?{originalScripture:true}:{}),approval:{method:'owner-authorized-automated-review',date:new Date().toISOString().slice(0,10)},...(quote?{scripture:{edition:quote.edition,urls:quote.urls,reference:verified.reference}}:{}),parts:extendedReadingLanguages.some(code=>code===language)?[]:splitPreparationScript(script)};
+  return {sourceHash:preparationSourceHash(kind,source),fields:clean,translationHash:sha(clean),...(originalScripture?{originalScripture:true}:{}),approval:{method:'owner-authorized-automated-review',date:new Date().toISOString().slice(0,10)},...(quote?{scripture:{edition:quote.edition,urls:quote.urls,reference:verified.reference}}:{}),parts:kind==='school'&&language==='pt'?splitPreparationScript(script):extendedReadingLanguages.some(code=>code===language)?[]:splitPreparationScript(script)};
  };
 }
 export function createContentPreparation(deps:{read:(kind:Kind,id:number)=>Promise<Source|undefined>;list:(kind:Kind)=>Promise<Source[]>;today:()=>string;store:ArtifactStore|null;recordings:RecordingStore|null;env?:NodeJS.ProcessEnv;translate?:(kind:Kind,source:Source,language:Language)=>Promise<Document>;synthesize?:(script:string)=>Promise<Buffer>;readingRange?:{start:string;end:string}}){
@@ -161,13 +161,22 @@ export function createContentPreparation(deps:{read:(kind:Kind,id:number)=>Promi
  const limit=(name:string,fallback:number,max:number)=>{const n=Number(env[name]??fallback);return Number.isInteger(n)&&n>0&&n<=max?n:fallback;};
  const translate=deps.translate??createPreparationTranslator(readingRange?{...env,CONTENT_PREPARATION_TEXT_API_KEY:undefined}:env,fetch,store),synthesize=deps.synthesize??createGoogleDevotionalNarrator(env);
  const readPlan=async()=>{const p=await store?.read<Plan>(key);if(p&&(p.value.version!==1||!Array.isArray(p.value.jobs)||p.value.jobs.length>maxJobs))throw new Error('INVALID_PLAN');return p??null;};
- async function document(kind:Kind,source:Source,language:Language){const prefix=preparationPrefix(kind,source.id,language,preparationSourceHash(kind,source));const cached=cache.get(prefix);if(cached&&cached.expires>Date.now())return cached.value;const d=(await store?.read<Document>(`${prefix}/translation.json`))?.value??null;const valid=d&&d.sourceHash===preparationSourceHash(kind,source)&&d.translationHash===sha(d.fields)&&d.approval?.method==='owner-authorized-automated-review'?d:null;cache.set(prefix,{value:valid,expires:Date.now()+(valid?60000:300000)});if(cache.size>5000)cache.delete(cache.keys().next().value!);return valid;}
+ async function document(kind:Kind,source:Source,language:Language){
+  if (kind==='school' && language==='pt') {
+   const fields=portugueseLaunchReading(kind,source);
+   if(fields && 'lessonContent' in fields) {
+    const script=[fields.title,fields.scriptureText,fields.lessonContent,...fields.discussionQuestions,fields.prayerFocus,fields.weeklyAssignment].join('\n\n');
+    return {sourceHash:preparationSourceHash(kind,source),fields,translationHash:sha(fields),
+      parts:splitPreparationScript(script),approval:{method:'bundled-portuguese',date:'2026-12-24'}} as Document;
+   }
+  }
+  const prefix=preparationPrefix(kind,source.id,language,preparationSourceHash(kind,source));const cached=cache.get(prefix);if(cached&&cached.expires>Date.now())return cached.value;const d=(await store?.read<Document>(`${prefix}/translation.json`))?.value??null;const valid=d&&d.sourceHash===preparationSourceHash(kind,source)&&d.translationHash===sha(d.fields)&&d.approval?.method==='owner-authorized-automated-review'?d:null;cache.set(prefix,{value:valid,expires:Date.now()+(valid?60000:300000)});if(cache.size>5000)cache.delete(cache.keys().next().value!);return valid;}
  async function overlay(kind:Kind,source:Source,lang:string|undefined){
   if (lang === 'pt') {
    const edition = portugueseLaunchReading(kind,source);
    if (edition) return {...source,...edition,_translatedTo:lang,
      _preparationSourceHash:preparationSourceHash(kind,source),
-     _scriptureTranslation:'Tradução em português'};
+     _scriptureTranslation:undefined};
   }
   if(!languages.safeParse(lang).success||!store)return source;try{const d=await document(kind,source,lang as Language);if(!d)return source;return {...source,...d.fields,...(d.scripture?{[kind==='devotional'?'scriptureReference':'scriptureReferences']:d.scripture.reference,_scriptureTranslation:d.scripture.edition,_scriptureSourceUrls:d.scripture.urls}:{}),...(d.originalScripture?{_originalScripture:true}:{}),_translatedTo:lang,_preparationSourceHash:d.sourceHash,_preparationReview:d.approval.method};}catch{return source;}}
  async function status(){const p=(await readPlan())?.value;return {enabled:enabled(),textCredentialMode:!readingRange&&env.CONTENT_PREPARATION_TEXT_API_KEY?.trim()?'dedicated':'free',busy,start:p?.start??deps.today(),end:p?.end??new Date(new Date(deps.today()+'T12:00:00Z').setUTCMonth(new Date(deps.today()+'T12:00:00Z').getUTCMonth()+5)).toISOString().slice(0,10),textPausedUntil:p?.textBlockedUntil,audioPausedUntil:p?.audioBlockedUntil,total:p?.jobs.length??0,textReady:p?.jobs.filter(j=>j.textReady).length??0,audioReady:readingRange?0:p?.jobs.filter(j=>j.status==='done').length??0,blocked:p?.jobs.filter(j=>j.status==='blocked').length??0,days:p?.days??{},textRequestLimit:readingRange?40:p?.jobs.length && p.jobs.every(j=>fundedTextKey(env,j.date))?null:limit('CONTENT_PREPARATION_TEXT_REQUEST_LIMIT',80,100),audioRequestLimit:readingRange?0:limit('CONTENT_PREPARATION_AUDIO_REQUEST_LIMIT',10,10),jobs:p?.jobs.filter(j=>j.status==='blocked'||j.date<=deps.today()).slice(0,24)??[]};}
@@ -193,16 +202,16 @@ export function createContentPreparation(deps:{read:(kind:Kind,id:number)=>Promi
     j.status='pending';j.phraseRepairTried=true;delete j.error;
    }
   }
-  const canAudio=usage.audio<limit('CONTENT_PREPARATION_AUDIO_REQUEST_LIMIT',10,10)&&(!state.audioBlockedUntil||state.audioBlockedUntil<=new Date().toISOString());
+  const canAudio=!!deps.recordings?.generationLedger && env.CONTENT_PREPARATION_OWNER_AUTHORIZED==='true' && usage.audio<limit('CONTENT_PREPARATION_AUDIO_REQUEST_LIMIT',10,10)&&(!state.audioBlockedUntil||state.audioBlockedUntil<=new Date().toISOString());
   const canText=(job:Job)=>((!readingRange&&fundedTextKey(env,job.date))||usage.text+2<=(readingRange?40:limit('CONTENT_PREPARATION_TEXT_REQUEST_LIMIT',80,100)))&&(!state.textBlockedUntil||state.textBlockedUntil<=new Date().toISOString());
   const seeded=(j:Job)=>!readingRange&&Boolean(checkedEdition(j.kind,j.id,j.hash));
-  const job=state.jobs.find(j=>eligible(j)&&j.status==='pending'&&j.textReady&&canAudio)??state.jobs.find(j=>eligible(j)&&j.status==='pending'&&!j.textReady&&(seeded(j)||canText(j)));if(!job)return {result:'daily-limit-or-finished'};
+  const job=state.jobs.find(j=>eligible(j)&&j.status==='pending'&&j.textReady&&canAudio&&(!readingRange||(j.kind==='school'&&j.language==='pt'&&Math.abs(Date.parse(j.date)-Date.parse(deps.today()))<=7*86400000)))??state.jobs.find(j=>eligible(j)&&j.status==='pending'&&!j.textReady&&(seeded(j)||canText(j)));if(!job)return {result:'daily-limit-or-finished'};
   const stage=job.textReady?'audio':'text',token=randomUUID();job.status='running';state.lease={token,job:job.key,expires:Date.now()+300000};if(stage==='text')usage.text+=seeded(job)?0:2;else usage.audio++;
   try{await store!.write(key,state,p.etag);}catch(e:any){if(e?.$metadata?.httpStatusCode===412)return {result:'busy'};throw e;}
   let nextStatus:Job['status']='pending',error:string|undefined,doc:Document|null=null;
   try{
    const source=await deps.read(job.kind,job.id);if(!source||source.isDeleted||preparationSourceHash(job.kind,source)!==job.hash)throw new Error('SOURCE_CHANGED');const prefix=preparationPrefix(job.kind,job.id,job.language,job.hash);
-   if(stage==='text'){const saved=await store!.read<Document>(`${prefix}/translation.json`);doc=saved?.value??await translate(job.kind,source,job.language);if(doc.sourceHash!==job.hash||doc.translationHash!==sha(doc.fields)||doc.approval?.method!=='owner-authorized-automated-review')throw new Error('SOURCE_CHANGED');if(!saved)await store!.write(`${prefix}/translation.json`,doc);job.textReady=true;if(readingRange)nextStatus='done';cache.delete(prefix);}
+   if(stage==='text'){const saved=await store!.read<Document>(`${prefix}/translation.json`);doc=saved?.value??await translate(job.kind,source,job.language);if(doc.sourceHash!==job.hash||doc.translationHash!==sha(doc.fields)||doc.approval?.method!=='owner-authorized-automated-review')throw new Error('SOURCE_CHANGED');if(!saved)await store!.write(`${prefix}/translation.json`,doc);job.textReady=true;if(readingRange && !(job.kind==='school' && job.language==='pt' && doc.parts.length))nextStatus='done';cache.delete(prefix);}
    else {doc=await document(job.kind,source,job.language);if(!doc)throw new Error('TRANSLATION_UNAVAILABLE');const index=job.part,script=doc.parts[index];if(!script)throw new Error('PART_UNAVAILABLE');
     const claim=await reserveGoogleRecording(deps.recordings!.generationLedger!,sha([prefix,index,day,'Sola']),script.length,googleVoiceConfig(env)!.cap,day);
     if(claim==='capacity'){state.audioBlockedUntil=new Date(Date.parse(day)+86400000).toISOString().slice(0,10);error='DAILY_CHARACTER_LIMIT';}
@@ -283,7 +292,7 @@ export function createContentPreparation(deps:{read:(kind:Kind,id:number)=>Promi
   app.post('/api/admin/content-preparation/plan',guard,requireAdmin,origin,route(async(q,r)=>{const input=z.object({start:z.string(),end:z.string()}).strict().parse(q.body);r.json(await plan(input.start,input.end));}));
   app.post('/api/admin/content-preparation/step',guard,requireAdmin,origin,route(async(_q,r)=>{r.json(await step());}));
   const base='/api/prepared-audio/:kind/:id/:language/:hash';
-  async function delivery(q:any){const kind=kinds.parse(q.params.kind),id=z.coerce.number().int().positive().parse(q.params.id),language=languages.parse(q.params.language),hash=z.string().regex(/^[a-f0-9]{64}$/).parse(q.params.hash);const source=await deps.read(kind,id);if(!source||source.isDeleted||kind==='devotional'&&source.date>deps.today()||preparationSourceHash(kind,source)!==hash)return null;const d=await document(kind,source,language);const prefix=preparationPrefix(kind,id,language,hash),a=(await store?.read<any>(`${prefix}/audio.json`))?.value;if(!d||!a||a.sourceHash!==hash||a.translationHash!==d.translationHash||a.parts!==d.parts.length||a.approval?.method!=='owner-authorized-automated-review')return null;return {prefix,parts:a.parts as number};}
+  async function delivery(q:any){const kind=kinds.parse(q.params.kind),id=z.coerce.number().int().positive().parse(q.params.id),language=languages.parse(q.params.language),hash=z.string().regex(/^[a-f0-9]{64}$/).parse(q.params.hash);const source=await deps.read(kind,id);if(!source||source.isDeleted||kind==='devotional'&&source.date>deps.today()||preparationSourceHash(kind,source)!==hash)return null;const d=await document(kind,source,language);const prefix=preparationPrefix(kind,id,language,hash),a=(await store?.read<any>(`${prefix}/audio.json`))?.value;if(!d||!a||a.sourceHash!==hash||a.translationHash!==d.translationHash||a.parts!==d.parts.length||a.approval?.method!==d.approval.method)return null;return {prefix,parts:a.parts as number};}
   app.get(base,guard,route(async(q,r)=>{const d=await delivery(q);r.json(d?{available:true,parts:Array.from({length:d.parts},(_,i)=>`${q.path}/${i}`)}:{available:false});}));
   app.get(`${base}/:part`,guard,route(async(q,r)=>{const d=await delivery(q),part=z.coerce.number().int().nonnegative().parse(q.params.part);if(!d||part>=d.parts||!deps.recordings)return void r.sendStatus(404);r.redirect(302,await deps.recordings.signAudio(`${d.prefix}/part-${part}.wav`));}));
  }
@@ -316,10 +325,11 @@ export function createContentPreparation(deps:{read:(kind:Kind,id:number)=>Promi
    for(const {source,date} of selected.values()){
     const hash=preparationSourceHash(kind,source);
     for(const language of extendedReadingLanguages){
-     if(language==='pt' && portugueseLaunchReading(kind,source)) continue;
+     const included = language==='pt' && portugueseLaunchReading(kind,source);
+     if(included && kind==='devotional') continue;
      const jobKey=`${kind}:${source.id}:${language}:${hash}`;
      const old=jobsByKey.get(jobKey);
-     jobs.push(old?{...old,date}:{key:jobKey,kind,id:source.id,date,language,hash,status:'pending',textReady:false,part:0});
+     jobs.push(old?{...old,date}:{key:jobKey,kind,id:source.id,date,language,hash,status:'pending',textReady:!!included,part:0});
     }
    }
   }
@@ -351,7 +361,7 @@ export function createContentPreparation(deps:{read:(kind:Kind,id:number)=>Promi
    try{
     if(readingRange&&Date.now()-lastRefresh>3600000){await refreshReadingPlan();lastRefresh=Date.now();}
     const result=await step();
-    if(readingRange&&result.stage==='text')console.info('[Reading translations]',result.kind,result.id,result.language,result.result,result.error??'');
+    if(readingRange&&result.stage)console.info('[Reading translations]',result.kind,result.id,result.language,result.result,result.error??'');
    }catch{console.error('[Content preparation] Worker could not complete this tick.');}
    finally{ticking=false;}
   };
