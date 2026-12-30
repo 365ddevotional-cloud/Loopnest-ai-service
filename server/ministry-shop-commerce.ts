@@ -1,3 +1,4 @@
+import { registerMinistryGifts } from "./ministry-gifts";
 import { songEditions } from "./song-review";
 import { protectedSongs } from "../shared/featured-calendar";
 import { shopCurrencies } from "../shared/shop-countries";
@@ -128,6 +129,8 @@ export async function registerMinistryShopCommerce(app: Express, verifyToken: Ve
           object.Metadata?.sha256 !== asset.object_key.split("/").pop()) throw new Error("Stored file differs from catalog.");
     }));
   }
+
+  registerMinistryGifts(app,requireAdmin,{ viewer,verifyStoredAssets,r2,bucket });
 
   async function orderFor(sessionId: string) {
     const result = await db.execute<Order>(sql`SELECT * FROM ministry_shop_orders WHERE session_id = ${sessionId}`);

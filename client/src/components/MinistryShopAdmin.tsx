@@ -1,3 +1,4 @@
+import MinistryGiftAdmin, { giftCounts, useGiftReport } from "./MinistryGiftAdmin";
 import ShopAudiobookStudio from "./ShopAudiobookStudio";
 import ShopProductEditor from "./ShopProductEditor";
 import { useState } from "react";
@@ -42,6 +43,7 @@ export default function MinistryShopAdmin() {
   const [search, setSearch] = useState("");
   const [feedback, setFeedback] = useState("");
   const client = useQueryClient();
+  const report = useGiftReport();
   const dashboard = useQuery<ShopDashboard>({ queryKey: adminKey });
   const changeSales = useMutation({
     mutationFn: async (product: ShopProduct) => {
@@ -101,6 +103,7 @@ export default function MinistryShopAdmin() {
       )}
       {data && (
         <>
+          <MinistryGiftAdmin products={data.products} report={report} />
           <ShopProductEditor />
           <ShopAudiobookStudio />
           <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -196,7 +199,7 @@ export default function MinistryShopAdmin() {
           <div className="max-h-[32rem] overflow-auto rounded-lg border">
             <table className="w-full text-sm">
               <thead className="sticky top-0 bg-muted text-left">
-                <tr>{["Product", "Visits", "Paid sales", "Files", "Sales control"].map(label => <th key={label} scope="col" className="px-3 py-2">{label}</th>)}</tr>
+                <tr>{["Product", "Visits", "Paid sales", "Free gifts (downloaded / released)", "Files", "Sales control"].map(label => <th key={label} scope="col" className="px-3 py-2">{label}</th>)}</tr>
               </thead>
               <tbody>
                 {data.products.filter(item => `${item.title} ${item.kind}`.toLowerCase().includes(search.trim().toLowerCase())).map(item => (
@@ -207,6 +210,7 @@ export default function MinistryShopAdmin() {
                     </th>
                     <td className="px-3 py-2">{item.visits.toLocaleString()}</td>
                     <td className="px-3 py-2">{item.sales.toLocaleString()}</td>
+                    <td className="px-3 py-2">{giftCounts(report.data,item.id)}</td>
                     <td className="min-w-32 px-3 py-2">
                       {item.filesReady ? `${item.fileCount} registered` : item.fileCount ? "Review file type" : "Pending"}
                     </td>
