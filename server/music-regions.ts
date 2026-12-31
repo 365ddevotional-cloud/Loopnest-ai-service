@@ -402,7 +402,7 @@ export const musicRegions: Record<string, {name: string; currency: string; strip
 export type MusicPrices = Record<string, {single: number; five: number; video?: number}>;
 export function readMusicPrices(raw?: string): MusicPrices {
   // Existing approved prices remain available while private configuration is staged.
-  const defaults: MusicPrices = {US:{single:standardMusicAudioCents,five:299}, NG:{single:20000,five:100000}, GH:{single:180,five:900}};
+  const defaults: MusicPrices = {US:{single:standardMusicAudioCents,five:299}, NG:{single:20000,five:100000,video:50000}, GH:{single:180,five:900}};
   if (!raw) return defaults;
   const parsed = JSON.parse(raw);
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('Invalid music price configuration');
@@ -411,7 +411,7 @@ export function readMusicPrices(raw?: string): MusicPrices {
     const v = value as {single?: unknown; five?: unknown; video?: unknown};
     if (!musicRegions[code] || !v || !Number.isSafeInteger(v.single) || !Number.isSafeInteger(v.five) || Number(v.single) <= 0 || Number(v.five) < 50) throw new Error('Invalid music price configuration');
     if (v.video !== undefined && (!Number.isSafeInteger(v.video) || Number(v.video) < 50)) throw new Error('Invalid music video price configuration');
-    prices[code] = {single:code === "US" ? standardMusicAudioCents : Number(v.single),five:Number(v.five),video:v.video === undefined ? undefined : Number(v.video)};
+    prices[code] = {single:code === "US" ? standardMusicAudioCents : Number(v.single),five:Number(v.five),video:v.video === undefined ? defaults[code]?.video : Number(v.video)};
   }
   return prices;
 }
@@ -426,8 +426,8 @@ export function regionalMusicPrice(country: string, count: number, prices: Music
     return {
       currency: region.currency,
       cents: country === "US" ? product.cents : configured.video!,
-      ready: region.stripe,
-      message: region.stripe ? undefined : `Payments in ${region.currency} are unavailable.`,
+      ready: region.stripe && (country !== "NG" || configured.video! >= 50000),
+      message: !region.stripe ? `Payments in ${region.currency} are unavailable.` : country === "NG" && configured.video! < 50000 ? "The Nigerian MP4 price must be at least ₦500." : undefined,
     };
   }
   const amount = country === "US" && count === 1 && product ? product.cents : count === 5 ? configured.five : count === 3 ? (country === 'US' ? 189 : configured.single * 3) : configured.single;
