@@ -17,13 +17,13 @@ import {compactNarration} from './natural-voice-encoding';
 import legacyPreviews from '../client/src/data/ministry-shop-book-previews.json';
 
 type Book={id:string;product_id:string;asset_sha256:string;title:string;paragraphs:ReaderParagraph[]};
-export function registerNaturalVoice(app:Express,options:{stripe:Stripe|null;viewer:(req:Request)=>Promise<NaturalIdentity>;r2:S3Client|null;bucket?:string}){
+export function registerNaturalVoice(app:Express,options:{stripe:Stripe|null;viewer:(req:Request)=>Promise<NaturalIdentity>;r2:S3Client|null;bucket?:string;verifyPackages:()=>Promise<void>}){
  const {r2,bucket}=options;const recordings=privateRecordingStore();
  const freeConfigured=()=>!!r2&&!!bucket&&!!recordings?.generationLedger&&!!googleVoiceConfig();
  let webhookReady=process.env.NODE_ENV!=='production';
  let voiceReady=process.env.NODE_ENV!=='production';
  const configured=()=>webhookReady&&voiceReady&&freeConfigured();
- const billing=createNaturalBilling(options.stripe,options.viewer,configured);billing.register(app);
+ const billing=createNaturalBilling(options.stripe,options.viewer,configured,options.verifyPackages);billing.register(app);
  const narrator=createGoogleDevotionalNarrator();
  const synthesize=async(text:string)=>{try{return await compactNarration(await narrator(text));}catch(e){if(e instanceof GoogleNarrationError&&e.reason==='http'&&e.detail==='429')throw Object.assign(new Error('The free voice allowance is exhausted. This section is queued for the next allowance reset.'),{status:429});throw e;}};
  const makeParagraphs=(text:string)=>naturalParts(text).map((text,index)=>({id:'p'+index+'_'+naturalHash(text).slice(0,12),text}));
@@ -168,7 +168,7 @@ export function registerNaturalVoice(app:Express,options:{stripe:Stripe|null;vie
    }catch{ /* Failed or ambiguous generations stay claimed for repair. */ }finally{busy=false;}
   },60000);worker.unref();
  }
- return {handleEvent:billing.handleEvent,prepareBilling};
+ return {handleEvent:billing.handleEvent,prepareBilling,reconcile:billing.reconcile};
 }
 
 

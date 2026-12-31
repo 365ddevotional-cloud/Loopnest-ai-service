@@ -23,11 +23,12 @@ export function registerGoldBilling(app: Express, { stripe, viewer, sendError, v
   function fail(status: number, message: string): never { throw Object.assign(new Error(message), { status }); }
 
   app.get("/api/spirittone-gold/availability", (req, res) => {
-    res.set("Cache-Control", "no-store").json({ sandbox, enabled: enabled && !isAndroidReaderRequest(req) && musicCountryFromRequest(req) === "US" });
+    res.set("Cache-Control", "no-store").json({ sandbox, enabled: enabled && !live && !isAndroidReaderRequest(req) && musicCountryFromRequest(req) === "US" });
   });
 
   app.post("/api/spirittone-gold/checkout", async (req, res) => {
     try {
+      if (live) fail(409, 'Choose your regional membership from the audiobook membership page.');
       if (!enabled || !stripe || !price || !origin || isAndroidReaderRequest(req)) fail(403, "Enrollment is closed.");
       if (musicCountryFromRequest(req) !== "US" || req.body?.acceptedMonthlyPrice !== true) fail(400, "Confirm the U.S. monthly price before enrolling.");
       const user = await viewer(req);
