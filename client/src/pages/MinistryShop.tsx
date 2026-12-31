@@ -402,6 +402,7 @@ function ProductDetail({ id, views, sales, price, checking, track, country }: { 
                   </Link>
                 )}
                 {product.id === "sOkZu" && <><GoldSandboxCheckout /><GoldMemberDownloads /></>}
+                {completePackageReady && product.kind === "Music" && !separateFormats && <p className="mt-3 text-sm text-muted-foreground">{tx("Complete ZIP packages contain the verified original recording (MP3 audio or MP4 music video), cover artwork and lyrics. Separate MP3 and MP4 purchases are listed where available.")}</p>}
                 {!separateFormats && !checking && product.kind !== "Membership" && (!isSpiritTonePreview || completePackageReady) && (
                   isAndroidReader() || product.sourcePrice
                     ? <ShopCheckout key={`checkout-${product.id}`} productId={product.id} price={price} />

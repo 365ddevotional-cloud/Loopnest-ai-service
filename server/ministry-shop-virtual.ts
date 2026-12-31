@@ -12,7 +12,7 @@ import durations from "./song-durations.json";
 
 const origin="https://365dailydevotional.com";
 const ids=[...Array.from({length:59},(_,i)=>"st"+String(i+2).padStart(3,"0")),"st062","st149","st150","st152","st154","st174","st175","st176"];
-const marker="20261231-virtual-master-packages-v2-historical";
+const marker="20261231-virtual-master-packages-v3-format-aware";
 type Asset={object_key:string;file_name:string;content_type:string;size_bytes:string};
 type Part={name:string;size:number;sha:string;source:"media"|"shop"|"local"|"text";key:string;etag?:string};
 type Manifest={name:string;files:Part[];size:number};
@@ -33,7 +33,45 @@ function clients(){
 }
 type Clients=NonNullable<ReturnType<typeof clients>>;
 function bucket(s:"shop"|"media"){return s==="shop"?"365dailydevotional-shop-private":"365dailydevotional-media";}
-async function sourcePart(cs:Clients,source:"media"|"shop",key:string,name:string,expected?:{bytes:number;sha:string}):Promise<Part>{
+// Validate the indexed MP4 master itself: complete container, video and audio tracks,
+ // and a movie duration matching the historical catalog. No transcoding or storage writes.
+function verifiedMp4(b:Buffer,seconds:number):boolean{
+  type Box={type:string;start:number;end:number};
+  function boxes(start:number,end:number):Box[]{
+    const out:Box[]=[];
+    for(let p=start;p<end;){
+      if(end-p<8)throw Error("mp4-box");
+      let size=b.readUInt32BE(p),header=8;
+      const type=b.toString("ascii",p+4,p+8);
+      if(size===1){if(end-p<16)throw Error("mp4-box");size=Number(b.readBigUInt64BE(p+8));header=16;}
+      else if(size===0)size=end-p;
+      if(!Number.isSafeInteger(size)||size<header||p+size>end)throw Error("mp4-box");
+      out.push({type,start:p+header,end:p+size});p+=size;
+    }
+    return out;
+  }
+  try{
+    const top=boxes(0,b.length),moov=top.find(x=>x.type==="moov");
+    if(top[0]?.type!=="ftyp"||!moov||!top.some(x=>x.type==="mdat"&&x.end-x.start>1000))return false;
+    const children=boxes(moov.start,moov.end),mvhd=children.find(x=>x.type==="mvhd");
+    if(!mvhd||mvhd.end-mvhd.start<32)return false;
+    const p=mvhd.start,v=b[p];
+    if(v!==0&&v!==1)return false;
+    const timescale=b.readUInt32BE(p+(v===1?20:12));
+    const duration=v===1?Number(b.readBigUInt64BE(p+24)):b.readUInt32BE(p+16);
+    const actual=duration/timescale;
+    if(!Number.isFinite(actual)||!Number.isFinite(seconds)||Math.abs(actual-seconds)>Math.max(3,seconds*.02))return false;
+    const tracks=new Set<string>();
+    for(const trak of children.filter(x=>x.type==="trak")){
+      const mdia=boxes(trak.start,trak.end).find(x=>x.type==="mdia");
+      if(!mdia)continue;
+      const h=boxes(mdia.start,mdia.end).find(x=>x.type==="hdlr");
+      if(h&&h.end-h.start>=12)tracks.add(b.toString("ascii",h.start+8,h.start+12));
+    }
+    return tracks.has("soun")&&tracks.has("vide");
+  }catch{return false;}
+}
+async function sourcePart(cs:Clients,source:"media"|"shop",key:string,name:string,expected?:{bytes:number;sha:string},duration?:number):Promise<Part>{
   const client=cs[source], Bucket=bucket(source);
   const head=await client.send(new HeadObjectCommand({Bucket,Key:key}),{abortSignal:AbortSignal.timeout(15000)});
   const size=Number(head.ContentLength), etag=head.ETag;
@@ -46,13 +84,16 @@ async function sourcePart(cs:Clients,source:"media"|"shop",key:string,name:strin
   if(!probe.ok||(cors!==origin&&cors!=="*"))throw Error("browser-cors");
   const obj=await client.send(new GetObjectCommand({Bucket,Key:key,IfMatch:etag}),{abortSignal:AbortSignal.timeout(90000)});
   const hash=createHash("sha256");let total=0;let magic=Buffer.alloc(0);
+  const video=name.endsWith(".mp4");
+  if(video&&(head.ContentType!=="video/mp4"||!Number.isFinite(duration)))throw Error("source-format");
+  const mp4=video?Buffer.alloc(size):null;
   for await(const chunk of obj.Body as AsyncIterable<Uint8Array>){
     if(magic.length<16)magic=Buffer.concat([magic,Buffer.from(chunk.subarray(0,16-magic.length))]);
-    total+=chunk.length;if(total>size)throw Error("source-size");hash.update(chunk);
+    if(total+chunk.length>size)throw Error("source-size");if(mp4)mp4.set(chunk,total);total+=chunk.length;hash.update(chunk);
   }
   const digest=hash.digest("hex");
   const audio=name.endsWith(".mp3");
-  const valid=audio?(magic.subarray(0,3).toString()==="ID3"||(magic[0]===255&&(magic[1]&0xe0)===0xe0))
+  const valid=video?verifiedMp4(mp4!,duration!):audio?(magic.subarray(0,3).toString()==="ID3"||(magic[0]===255&&(magic[1]&0xe0)===0xe0))
     :(magic.subarray(0,4).equals(Buffer.from([137,80,78,71]))||magic.subarray(0,2).equals(Buffer.from([255,216]))||magic.subarray(0,4).toString()==="RIFF"&&magic.subarray(8,12).toString()==="WEBP");
   if(total!==size||!valid||(expected&&digest!==expected.sha))throw Error("source-integrity");
   return {name,size,sha:digest,source,key,etag};
@@ -82,12 +123,18 @@ async function songParts(cs:Clients,item:ShopCatalogProduct,song:Song,prefix="")
   const s=withLyrics({id:song.id,slug:song.slug,title:song.title,lyrics:song.lyrics,songType:song.song_type});
   const words=shopSongText(item,new Map([[s.slug,s]]));
   if(!words.instrumental&&!words.lyrics)throw Error("lyrics-missing");
-  const audio=motion?await sourcePart(cs,"shop","music-releases/"+motion.mp3.sha+".mp3",prefix+"Recording.mp3",motion.mp3)
-    :await sourcePart(cs,"media",".private"+d.path.replace("/objects",""),prefix+"Recording.mp3");
-  if(!motion&&(audio.size<d.seconds*2000||audio.size>d.seconds*45000))throw Error("source-duration-size");
+  let audio:Part;
+  if(motion)audio=await sourcePart(cs,"shop","music-releases/"+motion.mp3.sha+".mp3",prefix+"Recording.mp3",motion.mp3);
+  else{
+    const key=".private"+d.path.replace("/objects","");
+    const head=await cs.media.send(new HeadObjectCommand({Bucket:bucket("media"),Key:key}),{abortSignal:AbortSignal.timeout(15000)});
+    const ext=head.ContentType==="video/mp4"?"mp4":"mp3";
+    audio=await sourcePart(cs,"media",key,prefix+"Recording."+ext,undefined,d.seconds);
+  }
+  if(!motion&&(audio.size<d.seconds*2000||audio.size>d.seconds*(audio.name.endsWith(".mp4")?250000:45000)))throw Error("source-duration-size");
   const cover=await coverPart(cs,song,prefix);
   return [audio,cover,textPart(prefix+"Lyrics.txt",words.lyrics||"Instrumental recording — no sung lyrics."),
-    textPart(prefix+"Song information.txt",[song.title,"SpiritTone Records",song.language||"", "365 Daily Devotional", "Full MP3 recording"].filter(Boolean).join("\n"))];
+    textPart(prefix+"Song information.txt",[song.title,"SpiritTone Records",song.language||"", "365 Daily Devotional", audio.name.endsWith(".mp4")?"Full original MP4 music video (with audio)":"Full MP3 recording"].filter(Boolean).join("\n"))];
 }
 async function ensure(){await pool.query("CREATE TABLE IF NOT EXISTS ministry_shop_virtual_manifests (digest text PRIMARY KEY, product_id text NOT NULL, manifest jsonb NOT NULL, created_at timestamptz NOT NULL DEFAULT now())");}
 export async function restoreVirtualShopPackages(){
@@ -102,10 +149,10 @@ export async function restoreVirtualShopPackages(){
     const blocked=new Set((await conn.query("SELECT product_id FROM ministry_shop_sales_controls WHERE paused")).rows.map(r=>r.product_id));
     const seen=new Set<string>();
     const prior=(await conn.query("SELECT manifest FROM ministry_shop_virtual_manifests WHERE product_id ~ '^st[0-9]{3}$'")).rows;
-    for(const row of prior){ const audio=row.manifest?.files?.find((f:Part)=>f.name==="Recording.mp3");if(audio?.sha)seen.add(audio.sha); }
+    for(const row of prior){ const audio=row.manifest?.files?.find((f:Part)=>f.name==="Recording.mp3"||f.name==="Recording.mp4");if(audio?.sha)seen.add(audio.sha); }
     let good=0,missing=0,already=0;let corsBlocked=0;
     const register=async(item:ShopCatalogProduct,files:Part[])=>{
-      const name=fileName(item.title)+".zip",size=sizeOf(files);
+      const name=fileName(item.title)+(files.some(f=>f.name.endsWith(".mp4"))?" - MP4 package":"")+".zip",size=sizeOf(files);
       if(size>100000000||files.length>35||files.some(f=>Buffer.byteLength(f.name)>255)||new Set(files.map(f=>f.name)).size!==files.length)throw Error("package-size");
       const manifest={name,size,files:files.map(f=>({name:f.name,size:f.size,sha:f.sha,source:f.source,key:f.key,...(f.etag?{etag:f.etag}:{})}))};const digest=sha(JSON.stringify(manifest));
       await conn.query("BEGIN");
