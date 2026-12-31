@@ -55,7 +55,7 @@ export default function PrivacyPolicy() {
           <section className="space-y-4">
             <h2 className="font-serif text-xl font-bold text-primary">Children's Privacy</h2>
             <p>
-              This app is intended for a general audience and does not knowingly collect data from children under 13. Children’s Corner provides reading and quizzes without requiring an account, asking for personal information, storing quiz answers, or recording audience-analytics events from that page. Parents and caregivers are encouraged to read together with children.
+              This app is intended for a general audience and does not knowingly collect data from children under 13. Children’s Daily Devotional provides reading and quizzes without requiring an account, asking for personal information, storing quiz answers, or recording audience-analytics events from that page. Parents and caregivers are encouraged to read together with children.
             </p>
           </section>
 

@@ -34,20 +34,23 @@ test("unsubscribe signatures are account-specific, reject tampering, and link is
 test("subscription and delivery lifecycle, reserve, repeat runs, unsubscribe without sending real mail",async()=>{
   const old={...process.env};
   process.env.BREVO_API_KEY="simulated-key";process.env.SESSION_SECRET="test-only-secret";process.env.EMAIL_FROM="test@365dailydevotional.com";
-  const subs:any[]=[]; const attempts=new Map<string,string>(); let sent=0; let availableCredits=300; let account:any=null; let providerFailure=false;
+  const subs:any[]=[]; const attempts=new Map<string,string>(); let sent=0; let availableCredits=300; let account:any=null; let providerFailure=false;let simulatedNow=new Date("2026-12-31T00:00:00Z");
   const result=(rows:any[]=[])=>({rows,rowCount:rows.length});
   const query=async(sql:string,params:any[]=[])=>{
     if(/^\s*CREATE|^(BEGIN|COMMIT|ROLLBACK)|pg_advisory_xact_lock|pg_advisory_unlock/.test(sql))return result();
     if(sql.includes("pg_try_advisory_lock"))return result([{acquired:true}]);
     if(sql.includes("SELECT format,email")||sql.includes("SELECT id,email FROM")) return result(subs.filter(s=>s.uid===params[0]));
     if(sql.includes("SELECT 1 FROM daily_devotional_email_subscribers"))return result(subs.filter(s=>s.email===params[0]&&s.uid!==params[1]));
+    if(sql.includes("AS active"))return result([{active:subs.length,full:subs.filter(s=>s.format==="full").length,link:subs.filter(s=>s.format==="link").length}]);
+    if(sql.includes("AS accepted"))return result([{accepted:[...attempts.values()].filter(x=>x==="sent").length,failed:[...attempts.values()].filter(x=>x==="failed").length,uncertain:[...attempts.values()].filter(x=>x==="attempted").length}]);
     if(sql.includes("count(*)")&&sql.includes("subscribers"))return result([{n:subs.length}]);
-    if(sql.includes("INSERT INTO daily_devotional_email_subscribers")){const sub={id:params[0],uid:params[1],email:params[2],format:params[3]};const ix=subs.findIndex(s=>s.uid===sub.uid);if(ix>=0)subs[ix]=sub;else subs.push(sub);return result();}
+    if(sql.includes("INSERT INTO daily_devotional_email_subscribers")){const sub={id:params[0],uid:params[1],email:params[2],format:params[3],date:deliveryWindow(simulatedNow).date};const ix=subs.findIndex(s=>s.uid===sub.uid);if(ix>=0)subs[ix]=sub;else subs.push(sub);return result();}
     if(sql.includes("DELETE FROM daily_devotional_email_subscribers")){const ix=subs.findIndex(s=>sql.includes("WHERE uid=")?s.uid===params[0]:s.id===params[0]);if(ix>=0)subs.splice(ix,1);return result();}
     if(sql.includes("SELECT id,uid,email,format")&&sql.includes("WHERE id")) return result(subs.filter(s=>s.id===params[0]));
-    if(sql.includes("SELECT id,uid,email,format"))return result(subs.slice());
-    if(sql.includes("SELECT 1 FROM daily_devotional_email_attempts"))return result(attempts.has(params.join(":"))?[{}]:[]);
-    if(sql.includes("count(*)")&&sql.includes("attempts"))return result([{n:attempts.size}]);
+    if(sql.includes("SELECT id,uid,email,format")&&sql.includes("WHERE uid")) return result(subs.filter(s=>s.uid===params[0]));
+    if(sql.includes("SELECT id,uid,email,format"))return result(sql.includes("consented_at AT TIME ZONE")?subs.filter(s=>s.date===params[1]):subs.slice());
+    if(sql.includes("SELECT outcome FROM daily_devotional_email_attempts"))return result(attempts.has(params.join(":"))?[{outcome:attempts.get(params.join(":"))}]:[]);
+    if(sql.includes("count(*)")&&sql.includes("attempts"))return result([{n:[...attempts.keys()].filter(k=>k.startsWith(params[0]+":")).length}]);
     if(sql.includes("INSERT INTO daily_devotional_email_attempts")){const k=params.join(":");if(attempts.has(k))return result();attempts.set(k,"attempted");return result([{}]);}
     if(sql.includes("UPDATE daily_devotional_email_attempts")){attempts.set(params.slice(0,2).join(":"),params[2]);return result();}
     if(sql.includes("DELETE FROM daily_devotional_email_attempts"))return result();
@@ -56,13 +59,13 @@ test("subscription and delivery lifecycle, reserve, repeat runs, unsubscribe wit
   const pool={query,connect:async()=>({query,release(){}})} as unknown as Pool;
   const handlers=new Map<string,any>();
   const app=Object.fromEntries(["get","put","delete","post"].map(method=>[method,(path:string,fn:any)=>handlers.set(method+path,fn)])) as unknown as Express;
-  async function request(method:string,path:string,token:string|null,body:any={}){
+  async function request(method:string,path:string,token:string|null,body:any={},isAdmin=false){
     const response={code:200,data:null as any,status(code:number){this.code=code;return this;},json(data:any){this.data=data;return this;},setHeader(){}};
-    await handlers.get(method+"/api/daily-email/"+path)({headers:token?{authorization:"Bearer "+token}:{},body},response);
+    await handlers.get(method+(path==="stats"?"/api/admin/daily-email/stats":"/api/daily-email/"+path))({headers:token?{authorization:"Bearer "+token}:{},body,session:{isAdmin}},response);
     return response;
   }
   try{
-    const service=createDailyEmailService({pool,verifyToken:async v=>({uid:v,email:v+"@example.com",email_verified:v!=="unverified"}),readDevotional:async()=>devotional,now:()=>new Date("2026-12-30T14:00:00Z"),fetcher:async(input,init)=>{
+    const service=createDailyEmailService({pool,verifyToken:async v=>({uid:v,email:v+"@example.com",email_verified:v!=="unverified"}),readDevotional:async()=>devotional,now:()=>simulatedNow,fetcher:async(input,init)=>{
       if(String(input).endsWith("/account"))return Response.json(account??free(availableCredits));
       assert.match(String(input),/smtp\/email$/);assert.equal(init?.method,"POST");sent++;availableCredits--;return Response.json({}, {status:providerFailure?429:201});
     }});
@@ -73,19 +76,32 @@ test("subscription and delivery lifecycle, reserve, repeat runs, unsubscribe wit
     account={plan:[{type:"premium",credits:300,creditsType:"sendLimit"}]};
     assert.equal((await request("put","subscription","alice",{format:"full",consent:true})).code,503);
     account=null;
-    assert.equal((await request("put","subscription","alice",{format:"full",consent:true})).code,200);
+    availableCredits=100;
+    assert.equal((await request("put","subscription","alice",{format:"full",consent:true})).data.deliveryStatus,"paused");
     assert.equal((await request("get","status","alice")).data.subscribed,true);
-    availableCredits=100;await service.tick();assert.equal(sent,0);
-    availableCredits=300;await service.tick();await service.tick();assert.equal(sent,1);
-    assert.equal((await request("put","subscription","alice",{format:"link",consent:true})).data.format,"link");
+    await service.tick();assert.equal(sent,0);
+    availableCredits=300;
+    await service.tick();assert.equal(sent,1); // deferred initial send outside morning
+    assert.equal((await request("put","subscription","alice",{format:"full",consent:true})).data.deliveryStatus,"already");
     await service.tick();assert.equal(sent,1);
+    assert.equal((await request("get","stats",null)).code,401);
+    assert.deepEqual((await request("get","stats",null,{},true)).data,{date:"2026-12-30",active:1,full:1,link:0,accepted:1,failed:0,uncertain:0,capacity:50,reservedCredits:100});
+    simulatedNow=new Date("2026-12-31T14:00:00Z");
+    await service.tick();await service.tick();assert.equal(sent,2);
+    assert.equal((await request("put","subscription","alice",{format:"link",consent:true})).data.format,"link");
+    await service.tick();assert.equal(sent,2);
+    // New verified subscriber receives today's reading immediately.
+    assert.equal((await request("put","subscription","bob",{format:"full",consent:true})).data.deliveryStatus,"sent");
+    assert.equal(sent,3);
+    assert.equal((await request("delete","subscription","bob")).data.subscribed,false);
     const unsubscribe=unsubscribeToken(subs[0].id,process.env.SESSION_SECRET!);
     assert.equal((await request("post","unsubscribe",null,{token:"invalid"})).code,400);
     assert.equal((await request("post","unsubscribe",null,{token:unsubscribe})).data.subscribed,false);
     assert.equal((await request("get","status","alice")).data.subscribed,false);
+    availableCredits=100;
     for(let i=0;i<50;i++)assert.equal((await request("put","subscription","user"+i,{format:"link",consent:true})).code,200);
     assert.equal((await request("put","subscription","overflow",{format:"link",consent:true})).code,409);
-    providerFailure=true;await service.tick();assert.equal(sent,2);assert.equal(subs.length,50);
+    availableCredits=300;providerFailure=true;await service.tick();assert.equal(sent,4);assert.equal(subs.length,50);
     assert.equal((await request("delete","subscription","user0")).data.subscribed,false);
   } finally {for(const name of ["BREVO_API_KEY","SESSION_SECRET","EMAIL_FROM"])if(old[name]===undefined)delete process.env[name];else process.env[name]=old[name];}
 });

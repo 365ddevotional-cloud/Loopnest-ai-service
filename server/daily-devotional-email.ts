@@ -54,15 +54,17 @@ export function verifyUnsubscribeToken(token: unknown, secret: string): string |
 }
 const esc = (value: string) => value.replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]!));
 const paragraphs = (text: string) => text.split(/\n\s*\n/).map(p=>`<p style="line-height:1.65">${esc(p).replace(/\n/g,"<br>")}</p>`).join("");
-const bulletList = (title: string, points: string[]) => points.length ? `<h3>${title}</h3><ul>${points.map(point=>`<li>${esc(point)}</li>`).join("")}</ul>` : "";
+const bulletList = (title: string, points: string[]) => points.length ? `<h3 style="font-family:Georgia,serif;color:#13213a;font-size:20px;margin:24px 0 10px">${title}</h3><ul style="padding-left:24px;line-height:1.7">${points.map(point=>`<li style="padding-bottom:7px">${esc(point)}</li>`).join("")}</ul>` : "";
 export function makeDevotionalEmail(devotional: Devotional, date: string, sub: Pick<Subscriber,"id"|"format">, secret: string) {
   const link = `${BASE}/devotional/${date}`;
   const unsubscribe = `${BASE}/daily-email/unsubscribe#${unsubscribeToken(sub.id, secret)}`;
   const full = sub.format === "full";
-  const body = `<p style="color:#536078">${esc(date)}</p><h2>${esc(devotional.title)}</h2><blockquote style="border-left:4px solid #9c6b30;padding:12px">${esc(devotional.scriptureText)}<br><strong>${esc(devotional.scriptureReference)}</strong></blockquote>` +
-    (full ? paragraphs(devotional.content) + bulletList("Prayer points", devotional.prayerPoints) + bulletList("Faith declarations", devotional.faithDeclarations) : "") +
-    `<p><a style="display:inline-block;background:#9c6b30;color:white;padding:12px 18px;border-radius:6px" href="${link}">Read today's devotional</a></p><p style="font-size:13px;color:#536078">You opted in to daily devotional emails. <a href="${unsubscribe}">Unsubscribe</a> anytime or change your format in the app.</p>`;
-  return { subject: `365 Daily Devotional — ${devotional.title.replace(/[\r\n]/g," ").slice(0,160)}`, html: brandEmailHtml(body), text: [devotional.title,devotional.scriptureReference,devotional.scriptureText,...(full?[devotional.content,"Prayer points",...devotional.prayerPoints,"Faith declarations",...devotional.faithDeclarations]:[]),link,"Unsubscribe: "+unsubscribe].join("\n\n") };
+  const displayDate = new Intl.DateTimeFormat("en-US",{dateStyle:"full",timeZone:"UTC"}).format(new Date(date+"T12:00:00Z"));
+  const body = `<p style="font-size:12px;letter-spacing:1.5px;font-weight:bold;color:#87501c;margin:0">TODAY'S DEVOTIONAL</p><p style="color:#536078;margin:8px 0 20px;font-size:14px">${esc(displayDate)}</p><h2 style="font-family:Georgia,serif;color:#13213a;font-size:30px;line-height:1.2;margin:0 0 20px">${esc(devotional.title)}</h2><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td style="background:#fff6ea;border-left:4px solid #ed842c;padding:18px;color:#172033"><p style="font-size:12px;text-transform:uppercase;letter-spacing:1px;font-weight:bold;color:#87501c;margin:0 0 10px">Scripture reading</p><p style="font-family:Georgia,serif;font-size:19px;line-height:1.6;margin:0 0 12px">${esc(devotional.scriptureText)}</p><strong>${esc(devotional.scriptureReference)}</strong></td></tr></table>` +
+    (full ? '<h3 style="font-family:Georgia,serif;color:#13213a;font-size:20px;margin:24px 0 10px">Today’s reflection</h3>' + paragraphs(devotional.content) + bulletList("Prayer points", devotional.prayerPoints) + bulletList("Faith declarations", devotional.faithDeclarations) : "") +
+    `<p style="text-align:center;margin:28px 0"><a style="display:inline-block;background:#995116;color:white;font-weight:bold;padding:14px 24px;border-radius:8px;text-decoration:none" href="${link}">Read today's devotional in the app</a></p><p style="border-top:1px solid #e5e7eb;padding-top:16px;font-family:Georgia,serif;font-size:17px;color:#13213a">May the Word of God strengthen your faith today.</p><p style="font-size:13px;line-height:1.6;color:#536078">You opted in to daily devotional emails. <a href="${unsubscribe}">Unsubscribe</a> anytime or <a href="${BASE}/daily-email">manage your email preferences</a>.</p>`;
+
+  return { subject: `365 Daily Devotional — ${devotional.title.replace(/[\r\n]/g," ").slice(0,160)}`, html: brandEmailHtml(body), text: ["365 Daily Devotional",displayDate,devotional.title,devotional.scriptureReference,devotional.scriptureText,...(full?[devotional.content,"Prayer points",...devotional.prayerPoints,"Faith declarations",...devotional.faithDeclarations]:[]),link,"Unsubscribe: "+unsubscribe].join("\n\n") };
 }
 
 export function createDailyEmailService(deps: Dependencies) {
@@ -150,8 +152,36 @@ export function createDailyEmailService(deps: Dependencies) {
         });
         if (result==="full") return res.status(409).json({message:"The free daily email places are full. You can still read every devotional in the app."});
         if (result==="duplicate") return res.status(409).json({message:"This email already has a subscription."});
-        res.json({subscribed:true,format,email});
+        // First delivery is automatic, even after the regular morning window.
+        // A worker already running, low credits or an unavailable reading will be
+        // checked on subsequent ticks. The persisted subscription is not lost.
+        let deliveryStatus:string="pending";
+        try {
+          deliveryStatus=await withWorker(async worker=>{
+            const date=deliveryWindow(now()).date;
+            const sub=(await worker.query<Subscriber>("SELECT id,uid,email,format FROM daily_devotional_email_subscribers WHERE uid=$1",[who.uid])).rows[0];
+            if(!sub || sub.email!==email) return "missing";
+            const devotional=await readDevotional(date);
+            if(!devotional) return "unpublished";
+            return deliverOne(worker,sub,devotional,date,false);
+          });
+        } catch {console.warn("[Daily email] First delivery could not be confirmed; no duplicate retry.");}
+        res.json({subscribed:true,format,email,deliveryStatus});
       } catch {res.status(503).json({message:"Subscription could not be saved. Please try again."});}
+    });
+    // Aggregate statistics only; never expose addresses or hashes in the dashboard.
+    app.get("/api/admin/daily-email/stats",async(req,res)=>{
+      noCache(res);
+      if(!req.session?.isAdmin) return res.status(401).json({message:"Admin authentication required."});
+      if(!available) return res.status(503).json({message:"Statistics unavailable."});
+      try{
+        const date=deliveryWindow(now()).date;
+        const [subscribers,deliveries]=await Promise.all([
+          pool.query("SELECT count(*)::int AS active, count(*) FILTER(WHERE format='full')::int AS full, count(*) FILTER(WHERE format='link')::int AS link FROM daily_devotional_email_subscribers"),
+          pool.query("SELECT count(*) FILTER(WHERE outcome='sent')::int AS accepted, count(*) FILTER(WHERE outcome='failed')::int AS failed, count(*) FILTER(WHERE outcome='attempted')::int AS uncertain FROM daily_devotional_email_attempts WHERE delivery_date=$1",[date])
+        ]);
+        res.json({date,...subscribers.rows[0],...deliveries.rows[0],capacity:MAX_DAILY_EMAILS,reservedCredits:RESERVED_EMAIL_CREDITS});
+      }catch{res.status(503).json({message:"Statistics unavailable."});}
     });
     app.delete("/api/daily-email/subscription",async(req,res)=>{
       noCache(res);
@@ -171,60 +201,73 @@ export function createDailyEmailService(deps: Dependencies) {
     });
   }
 
-  async function tick() {
-    if (!available || !configured() || busy) return;
-    const window = deliveryWindow(now());
-    if (!window.open) return;
-    busy = true;
-    let worker: PoolClient | undefined;
-    let acquired = false;
-    try {
-      // Serialize delivery across replicas; claims are persisted before network I/O.
-      worker = await pool.connect();
-      acquired = (await worker.query("SELECT pg_try_advisory_lock($1) AS acquired",[DELIVERY_LOCK_ID])).rows[0].acquired === true;
-      if (!acquired) return;
-      const result = await worker.query<Subscriber>("SELECT id,uid,email,format FROM daily_devotional_email_subscribers ORDER BY consented_at LIMIT $1",[MAX_DAILY_EMAILS]);
-      if (!result.rows.length) return;
-      const devotional = await readDevotional(window.date);
-      if (!devotional) return;
-      for (const candidate of result.rows) {
-        const liveWindow = deliveryWindow(now());
-        if (!liveWindow.open || liveWindow.date !== window.date) break;
-        const hash = createHmac("sha256",secret()).update("365-daily-email-recipient:"+candidate.email).digest("hex");
-        if ((await worker.query("SELECT 1 FROM daily_devotional_email_attempts WHERE delivery_date=$1 AND recipient_hash=$2",[window.date,hash])).rowCount) continue;
-        const balance = await credits();
-        if (balance === null || balance <= RESERVED_EMAIL_CREDITS) break;
-        const claim = await locked(async c=>{
-          const sub = (await c.query<Subscriber>("SELECT id,uid,email,format FROM daily_devotional_email_subscribers WHERE id=$1",[candidate.id])).rows[0];
-          if (!sub || sub.email !== candidate.email || !deliveryWindow(now()).open || deliveryWindow(now()).date !== window.date) return null;
-          if (Number((await c.query("SELECT count(*)::int AS n FROM daily_devotional_email_attempts WHERE delivery_date=$1",[window.date])).rows[0].n) >= MAX_DAILY_EMAILS) return null;
-          const attempt = await c.query("INSERT INTO daily_devotional_email_attempts(delivery_date,recipient_hash) VALUES($1,$2) ON CONFLICT DO NOTHING RETURNING recipient_hash",[window.date,hash]);
-          return attempt.rowCount ? sub : null;
-        });
-        if (!claim) continue;
-        // Recheck consent immediately before sending. A claim without a send is not retried.
-        const sub = (await worker.query<Subscriber>("SELECT id,uid,email,format FROM daily_devotional_email_subscribers WHERE id=$1",[claim.id])).rows[0];
-        if (!sub || sub.email !== claim.email) continue;
-        let outcome = "failed";
-        try {
-          const message = makeDevotionalEmail(devotional,window.date,sub,secret());
-          const r = await fetcher("https://api.brevo.com/v3/smtp/email",{method:"POST",headers:{"api-key":apiKey(),"Content-Type":"application/json",Accept:"application/json"},body:JSON.stringify({sender:{name:"365 Daily Devotional",email:sender()},to:[{email:sub.email}],subject:message.subject,htmlContent:message.html,textContent:message.text}),signal:AbortSignal.timeout(12000)});
-          if (r.ok) outcome = "sent";
-          else console.warn("[Daily email] Provider declined delivery:",r.status);
-        } catch {console.warn("[Daily email] Delivery outcome uncertain; no retry.");}
-        await worker.query("UPDATE daily_devotional_email_attempts SET outcome=$3 WHERE delivery_date=$1 AND recipient_hash=$2",[window.date,hash,outcome]);
-        if (outcome !== "sent") break;
-      }
-      await worker.query("DELETE FROM daily_devotional_email_attempts WHERE delivery_date < CURRENT_DATE - 30");
-    } catch {console.error("[Daily email] Delivery run could not finish; no paid fallback.");}
-    finally {
-      if (worker) {
-        let discard = false;
-        if (acquired) try { await worker.query("SELECT pg_advisory_unlock($1)",[DELIVERY_LOCK_ID]); } catch { discard = true; }
+  async function withWorker<T>(fn:(worker:PoolClient)=>Promise<T>):Promise<T | "busy"> {
+    if(busy) return "busy";
+    busy=true;
+    let worker:PoolClient|undefined, acquired=false;
+    try{
+      worker=await pool.connect();
+      acquired=(await worker.query("SELECT pg_try_advisory_lock($1) AS acquired",[DELIVERY_LOCK_ID])).rows[0].acquired===true;
+      if(!acquired)return "busy";
+      return await fn(worker);
+    }finally{
+      if(worker){
+        let discard=false;
+        if(acquired)try{await worker.query("SELECT pg_advisory_unlock($1)",[DELIVERY_LOCK_ID]);}catch{discard=true;}
         worker.release(discard);
       }
       busy=false;
     }
+  }
+
+  type DeliveryOutcome = "sent"|"already"|"attempted"|"failed"|"paused"|"missing"|"limit";
+  async function deliverOne(worker:PoolClient,candidate:Subscriber,devotional:Devotional,date:string,scheduled:boolean):Promise<DeliveryOutcome>{
+    const eligible=()=>{const w=deliveryWindow(now());return w.date===date && (!scheduled||w.open);};
+    if(!eligible()) return "paused";
+    const hash=createHmac("sha256",secret()).update("365-daily-email-recipient:"+candidate.email).digest("hex");
+    const existing=(await worker.query("SELECT outcome FROM daily_devotional_email_attempts WHERE delivery_date=$1 AND recipient_hash=$2",[date,hash])).rows[0];
+    if(existing)return existing.outcome==="sent"?"already":"attempted";
+    const balance=await credits();
+    if(balance===null||balance<=RESERVED_EMAIL_CREDITS)return "paused";
+    const claim=await locked(async c=>{
+      const sub=(await c.query<Subscriber>("SELECT id,uid,email,format FROM daily_devotional_email_subscribers WHERE id=$1",[candidate.id])).rows[0];
+      if(!sub||sub.email!==candidate.email||!eligible())return {status:"missing" as const};
+      if(Number((await c.query("SELECT count(*)::int AS n FROM daily_devotional_email_attempts WHERE delivery_date=$1",[date])).rows[0].n)>=MAX_DAILY_EMAILS)return {status:"limit" as const};
+      const attempt=await c.query("INSERT INTO daily_devotional_email_attempts(delivery_date,recipient_hash) VALUES($1,$2) ON CONFLICT DO NOTHING RETURNING recipient_hash",[date,hash]);
+      return attempt.rowCount?{status:"claimed" as const,sub}:{status:"attempted" as const};
+    });
+    if(claim.status!=="claimed")return claim.status;
+    const sub=(await worker.query<Subscriber>("SELECT id,uid,email,format FROM daily_devotional_email_subscribers WHERE id=$1",[claim.sub.id])).rows[0];
+    if(!sub||sub.email!==claim.sub.email||!eligible())return "missing";
+    let outcome:"sent"|"failed"|"attempted"="failed";
+    try{
+      const message=makeDevotionalEmail(devotional,date,sub,secret());
+      const r=await fetcher("https://api.brevo.com/v3/smtp/email",{method:"POST",headers:{"api-key":apiKey(),"Content-Type":"application/json",Accept:"application/json"},body:JSON.stringify({sender:{name:"365 Daily Devotional",email:sender()},to:[{email:sub.email}],subject:message.subject,htmlContent:message.html,textContent:message.text}),signal:AbortSignal.timeout(12000)});
+      if(r.ok)outcome="sent";
+      else console.warn("[Daily email] Provider declined delivery:",r.status);
+    }catch{outcome="attempted";console.warn("[Daily email] Delivery outcome uncertain; no retry.");}
+    await worker.query("UPDATE daily_devotional_email_attempts SET outcome=$3 WHERE delivery_date=$1 AND recipient_hash=$2",[date,hash,outcome]);
+    return outcome;
+  }
+
+  async function tick(){
+    if(!available||!configured())return;
+    const window=deliveryWindow(now());
+    try{
+      await withWorker(async worker=>{
+        if(window.open)await worker.query("DELETE FROM daily_devotional_email_attempts WHERE delivery_date < CURRENT_DATE - 30");
+        const result=window.open
+          ? await worker.query<Subscriber>("SELECT id,uid,email,format FROM daily_devotional_email_subscribers ORDER BY consented_at LIMIT $1",[MAX_DAILY_EMAILS])
+          : await worker.query<Subscriber>("SELECT id,uid,email,format FROM daily_devotional_email_subscribers WHERE (consented_at AT TIME ZONE 'America/Chicago')::date=$2::date ORDER BY consented_at LIMIT $1",[MAX_DAILY_EMAILS,window.date]);
+        if(!result.rows.length)return;
+        const devotional=await readDevotional(window.date);
+        if(!devotional)return;
+        for(const candidate of result.rows){
+          const outcome=await deliverOne(worker,candidate,devotional,window.date,window.open);
+          if(["paused","failed","limit"].includes(outcome))break;
+        }
+      });
+    }catch{console.error("[Daily email] Delivery run could not finish; no paid fallback.");}
   }
 
   function start() {

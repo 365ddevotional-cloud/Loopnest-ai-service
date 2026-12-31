@@ -14,8 +14,8 @@ export default function Updates() {
       <section className="rounded-xl border border-primary/20 bg-card p-5 md:p-8 space-y-4 leading-relaxed">
         <p className="text-sm font-semibold uppercase tracking-wide text-primary">Community update · December 2026</p>
         <h2 className="font-serif text-2xl md:text-3xl font-bold">Read together, or receive your devotional by email</h2>
-        <p>Families can explore six illustrated Bible stories with simple lessons, prayers and quizzes in Children’s Corner. Prefer reading in your inbox? Verified account holders can opt in to full English devotionals or a short reading with a link, subject to available free email places.</p>
-        <div className="flex flex-wrap gap-3"><Link href="/childrens-corner"><Button>Children’s Corner</Button></Link><Link href="/daily-email"><Button variant="outline">Daily devotional by email</Button></Link></div>
+        <p>Families can read a different children’s devotional for every calendar day, with Bible readings, reflections, prayers, faith declarations and practical actions. Optional Bible stories and activities are also available. Prefer reading in your inbox? Verified account holders can opt in to full English devotionals or a short reading with a link, subject to available free email places.</p>
+        <div className="flex flex-wrap gap-3"><Link href="/childrens-corner"><Button>Children’s Daily Devotional</Button></Link><Link href="/daily-email"><Button variant="outline">Daily devotional by email</Button></Link></div>
       </section>
       <header className="space-y-4">
         <p className="text-sm font-semibold uppercase tracking-wide text-primary">Community update · October 4, 2026</p>

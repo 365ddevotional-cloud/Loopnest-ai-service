@@ -252,7 +252,7 @@ export function Header() {
     { href: "/bible", label: t("bible"), icon: Book, external: false },
     { href: "/sunday-school", label: t("sundaySchool"), icon: GraduationCap, external: false },
     { href: "/daily-email", label: "Daily devotional by email", icon: Mail, external: false },
-    { href: "/childrens-corner", label: "Children’s Corner", icon: Heart, external: false },
+    { href: "/childrens-corner", label: "Children’s Daily Devotional", icon: Heart, external: false },
     { href: "/daily-promise", label: t("ui_promises"), icon: Sparkles, external: false },
     { href: "/music", label: "SpiritTone Music", icon: Music2, external: false },
     { href: "https://www.youtube.com/@365DailyDevotional", label: "YouTube", icon: SiYoutube, external: true },
@@ -603,7 +603,7 @@ export function Header() {
                   data-testid="link-sunday-school-nav-mobile"
                 />
                 <MobileNavItem onClick={() => navigateWithTransition("/daily-email")} isActive={location === "/daily-email"} icon={Mail} label="Daily devotional by email" data-testid="link-daily-email-mobile" />
-                <MobileNavItem onClick={() => navigateWithTransition("/childrens-corner")} isActive={location === "/childrens-corner"} icon={Heart} label="Children’s Corner" data-testid="link-childrens-corner-mobile" />
+                <MobileNavItem onClick={() => navigateWithTransition("/childrens-corner")} isActive={location === "/childrens-corner"} icon={Heart} label="Children’s Daily Devotional" data-testid="link-childrens-corner-mobile" />
                 <MobileNavItem
                   onClick={() => navigateWithTransition("/daily-promise")}
                   isActive={location === "/daily-promise"}

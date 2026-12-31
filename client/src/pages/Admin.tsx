@@ -1,3 +1,4 @@
+import { DailyEmailAdmin } from "@/components/DailyEmailAdmin";
 import { FeatureUsageReport } from "@/components/FeatureUsageReport";
 import MusicAlbumAdmin from "@/components/MusicAlbumAdmin";
 import { FeedbackAdmin } from "@/components/FeedbackAdmin";
@@ -2480,6 +2481,7 @@ export default function Admin() {
     { value: "churches",               label: "Churches",           icon: Building2,     count: 0 },
     { value: "church-oversight",       label: "Oversight",          icon: TrendingUp,    count: 0 },
     { value: "church-deletions",       label: "Deletion Requests",  icon: Trash2,        count: 0 },
+    { value: "daily-email",             label: "Daily Email",        icon: Send,          count: 0 },
     { value: "analytics",              label: "Analytics",          icon: BarChart3,     count: 0 },
     { value: "org-applications",       label: "Applications",       icon: ShieldCheck,   count: 0 },
     { value: "compliance",             label: "Compliance",         icon: Flag,          count: 0 },
@@ -2779,7 +2781,10 @@ export default function Admin() {
           </Card>
         </TabsContent>
 
+        <TabsContent value="daily-email"><DailyEmailAdmin /></TabsContent>
+
         <TabsContent value="analytics">
+          <div className="mb-4"><Button variant="outline" onClick={()=>setActiveTab("daily-email")}><Send size={16} className="mr-2"/> Daily email subscriber and delivery counts</Button></div>
           <Card className="border-primary/10 shadow-lg shadow-primary/5">
             <CardHeader className="bg-muted/30 border-b border-border">
               <CardTitle className="font-serif text-2xl text-primary flex items-center gap-2">

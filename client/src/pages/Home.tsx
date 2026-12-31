@@ -128,7 +128,7 @@ export default function Home() {
       </div>
       <div className="grid grid-cols-2 gap-2 sm:gap-3" data-testid="home-community-links">
         <Link href="/daily-email" className="flex min-w-0 items-center gap-2 rounded-lg border bg-card p-3 text-sm font-semibold text-foreground hover:bg-muted"><Mail className="size-5 shrink-0 text-primary" aria-hidden="true"/><span>Daily devotional by email</span></Link>
-        <Link href="/childrens-corner" className="flex min-w-0 items-center gap-2 rounded-lg border bg-card p-3 text-sm font-semibold text-foreground hover:bg-muted"><Heart className="size-5 shrink-0 text-primary" aria-hidden="true"/><span>Children’s Corner</span></Link>
+        <Link href="/childrens-corner" className="flex min-w-0 items-center gap-2 rounded-lg border bg-card p-3 text-sm font-semibold text-foreground hover:bg-muted"><Heart className="size-5 shrink-0 text-primary" aria-hidden="true"/><span>Children’s Daily Devotional</span></Link>
       </div>
       <div className="grid grid-cols-2 gap-2 sm:gap-4" data-testid="home-reading-links">
         {continuation && <Link href={continuation.href} onClick={() => trackContinueReading(continuation.href)} className="flex min-w-0 items-start gap-1.5 rounded py-1 text-[0.875rem] font-semibold leading-tight text-primary underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary sm:text-base" data-testid="continue-reading">

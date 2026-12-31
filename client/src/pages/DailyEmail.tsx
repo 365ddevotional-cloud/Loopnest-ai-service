@@ -41,7 +41,11 @@ export default function DailyEmail() {
       const data=await r.json(); if(!r.ok) throw new Error(data.message || "Unable to save your choice.");
       setStatus({...status,subscribed:!remove,format:remove?null:data.format,email:data.email??status.email});
       setConsent(false);
-      setMessage(remove?"You have unsubscribed from daily devotional emails.": "Your daily email preference is saved.");
+      setMessage(remove?"You have unsubscribed from daily devotional emails.":
+        data.deliveryStatus==="sent"?"Subscribed! Today's devotional has been accepted by the email provider. Check your inbox or Spam folder.":
+        data.deliveryStatus==="already"?"Your preference is saved. Today's devotional was already sent; no duplicate will be sent.":
+        ["attempted","failed"].includes(data.deliveryStatus)?"Subscribed. Today's delivery was attempted but could not be confirmed. Please check your inbox; we won't send a duplicate.":
+        "Subscribed! Today's devotional will be sent automatically when the reading and free email allowance are available.");
     }catch(e){setProblem(e instanceof Error?e.message:"Please try again.");}
     finally{setBusy(false);}
   }
@@ -66,7 +70,7 @@ export default function DailyEmail() {
       {problem && <p role="alert" className="text-destructive">{problem}</p>}
       {message && <p role="status" className="font-medium">{message}</p>}
     </div>
-    <section className="rounded-xl border p-4 text-sm space-y-2"><h2 className="font-semibold">When will I receive it?</h2><p>Emails are attempted between 7 and 11 a.m. US Central time, when today's reading is available. There are 50 free subscription places in this first release. Delivery may pause when the free email allowance is low; all devotionals remain available in the app.</p><Link href="/privacy-policy" className="text-primary underline">Privacy policy</Link></section>
+    <section className="rounded-xl border p-4 text-sm space-y-2"><h2 className="font-semibold">When will I receive it?</h2><p>After you subscribe, today’s reading is sent automatically. Future daily emails are attempted between 7 and 11 a.m. US Central time, when the reading is available. One delivery attempt per address each day. There are 50 free subscription places in this first release. Delivery may pause when the free email allowance is low; all devotionals remain available in the app.</p><Link href="/privacy-policy" className="text-primary underline">Privacy policy</Link></section>
   </article>;
 }
 
