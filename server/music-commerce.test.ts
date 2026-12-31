@@ -412,7 +412,7 @@ test("Android readers can download an existing purchase but cannot start paid ch
   assert.equal(f.created.length, 1);
 });
 
-test("MP4 quotes distinguish standard, release-specific, and unconfigured regional video prices", async () => {
+test("MP4 quotes distinguish US and Nigeria prices and protect the Nigerian minimum", async () => {
   const f = fixture({
     getSong: async (slug: string) => ({ slug, title: slug, isActive: true, audioUrl: archive, videoUrl: archive }),
   });
@@ -425,15 +425,17 @@ test("MP4 quotes distinguish standard, release-specific, and unconfigured region
 
   const ng = await request(f.app).get("/api/music-commerce/catalog?country=NG");
   assert.equal(ng.body.singleSongOffer.cents, 20000);
-  assert.equal(ng.body.videoSongOffer.cents, null);
-  assert.equal(ng.body.videoSongOffer.ready, false);
+  assert.equal(ng.body.videoSongOffer.cents, 50000);
+  assert.equal(ng.body.videoSongOffer.ready, true);
   assert.equal((await f.post("checkout", {
     productId: "video:heaven-reigns-original",
     email: "fixture@example.test",
     downloadPolicyAccepted: true,
     selectedCountry: "NG",
-  })).status, 409);
-  assert.equal(f.created.length, 1);
+  })).status, 200);
+  assert.equal(f.created.length, 2);
+  assert.equal(f.created[1].line_items[0].price_data.currency, "ngn");
+  assert.equal(f.created[1].line_items[0].price_data.unit_amount, 50000);
 });
 
 test("album orders keep their 12-track revision and edition after unpublication", async () => {
@@ -490,4 +492,13 @@ test("weekly purchases never issue a free link, including a five-pack and a priv
     f.pay();
     assert.equal((await f.post("download",{sessionId:"cs_test_1"},"owner")).status,200);
   }
+});
+
+
+test("a Nigerian MP4 override below the local payment minimum is not purchasable", async () => {
+  const f = fixture({resolveCountry: () => "NG", regionalPrices: JSON.stringify({NG:{single:20000,five:100000,video:49999}})});
+  const catalog = await request(f.app).get("/api/music-commerce/catalog?country=NG");
+  assert.equal(catalog.body.videoSongOffer.ready, false);
+  assert.equal((await f.post("checkout", {productId:"video:heaven-reigns-original",email:"fixture@example.test",downloadPolicyAccepted:true})).status,409);
+  assert.equal(f.created.length,0);
 });
