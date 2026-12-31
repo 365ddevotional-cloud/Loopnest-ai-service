@@ -24,6 +24,7 @@ import { conversationDDL, registerFeedbackConversations } from "./feedback-conve
 import { pool as conversationPool } from "./db";
 import { getUncachableSendGridClient } from "./sendgrid";
 import { ensureMinistryShopTables } from "./ministry-shop-migrations";
+import { recoverMissingShopFiles } from "./ministry-shop-recover";
 import { registerMinistryShopCommerce } from "./ministry-shop-commerce";
 import { registerMinistryShopRoutes } from "./ministry-shop";
 import { registerBibleCardTranslation } from "./bible-card-translation";
@@ -251,7 +252,7 @@ export async function registerRoutes(
     readSource: id => storage.getDevotional(id),
   });
   // The shop can fail closed without preventing the rest of the app from starting.
-  try { await ensureMinistryShopTables(); }
+  try { await ensureMinistryShopTables(); void recoverMissingShopFiles().catch(()=>console.error("[Shop recovery] Could not complete.")); }
   catch { console.error("[Ministry Shop] Shop tables could not be prepared."); }
   const verifyShopToken = async (token: string) => (await import("./firebase-admin")).auth.verifyIdToken(token);
   registerMinistryShopRoutes(app, verifyShopToken);
