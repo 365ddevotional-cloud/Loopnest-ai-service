@@ -12,7 +12,7 @@ import durations from "./song-durations.json";
 
 const origin="https://365dailydevotional.com";
 const ids=[...Array.from({length:59},(_,i)=>"st"+String(i+2).padStart(3,"0")),"st062","st149","st150","st152","st154","st174","st175","st176"];
-const marker="20261231-virtual-master-packages-v1";
+const marker="20261231-virtual-master-packages-v2-historical";
 type Asset={object_key:string;file_name:string;content_type:string;size_bytes:string};
 type Part={name:string;size:number;sha:string;source:"media"|"shop"|"local"|"text";key:string;etag?:string};
 type Manifest={name:string;files:Part[];size:number};
@@ -77,12 +77,14 @@ async function songParts(cs:Clients,item:ShopCatalogProduct,song:Song,prefix="")
   if(!song.is_active||item.spiritToneSongId!==song.id||item.spiritToneSlug!==song.slug||item.title!==song.title||!upload.test(song.audio_url??""))throw Error("edition-mismatch");
   const motion=seasonal.find(x=>x.slug===song.slug);
   const d=(durations as Record<string,{path:string;seconds:number}>)[song.slug];
-  if(motion? song.audio_url!=="/objects/uploads/"+motion.mp3.uuid : !d||d.path!==song.audio_url||d.seconds<60)throw Error("full-recording-unverified");
+  // An exact historical slug-to-file index identifies the complete master even when the current player points at a newer preview. Never use an unindexed replacement.
+  if(motion? song.audio_url!=="/objects/uploads/"+motion.mp3.uuid : !d||!upload.test(d.path)||!Number.isFinite(d.seconds)||d.seconds<60)throw Error("full-recording-unverified");
   const s=withLyrics({id:song.id,slug:song.slug,title:song.title,lyrics:song.lyrics,songType:song.song_type});
   const words=shopSongText(item,new Map([[s.slug,s]]));
   if(!words.instrumental&&!words.lyrics)throw Error("lyrics-missing");
   const audio=motion?await sourcePart(cs,"shop","music-releases/"+motion.mp3.sha+".mp3",prefix+"Recording.mp3",motion.mp3)
-    :await sourcePart(cs,"media",".private"+song.audio_url.replace("/objects",""),prefix+"Recording.mp3");
+    :await sourcePart(cs,"media",".private"+d.path.replace("/objects",""),prefix+"Recording.mp3");
+  if(!motion&&(audio.size<d.seconds*2000||audio.size>d.seconds*45000))throw Error("source-duration-size");
   const cover=await coverPart(cs,song,prefix);
   return [audio,cover,textPart(prefix+"Lyrics.txt",words.lyrics||"Instrumental recording — no sung lyrics."),
     textPart(prefix+"Song information.txt",[song.title,"SpiritTone Records",song.language||"", "365 Daily Devotional", "Full MP3 recording"].filter(Boolean).join("\n"))];
@@ -98,7 +100,118 @@ export async function restoreVirtualShopPackages(){
     const items=await getShopCatalog(), songs=(await conn.query<Song>("SELECT id,slug,title,audio_url,cover_image_url,lyrics,song_type,language,is_active FROM songs WHERE is_active")).rows;
     const existing=new Set((await conn.query("SELECT DISTINCT product_id FROM ministry_shop_assets")).rows.map(r=>r.product_id));
     const blocked=new Set((await conn.query("SELECT product_id FROM ministry_shop_sales_controls WHERE paused")).rows.map(r=>r.product_id));
-    const seen=new Set<string>();let good=0,missing=0,already=0;let corsBlocked=0;
+    const seen=new Set<string>();
+    const prior=(await conn.query("SELECT manifest FROM ministry_shop_virtual_manifests WHERE product_id ~ '^st[0-9]{3}
+    const register=async(item:ShopCatalogProduct,files:Part[])=>{
+      const name=fileName(item.title)+".zip",size=sizeOf(files);
+      if(size>100000000||files.length>35||files.some(f=>Buffer.byteLength(f.name)>255)||new Set(files.map(f=>f.name)).size!==files.length)throw Error("package-size");
+      const manifest={name,size,files:files.map(f=>({name:f.name,size:f.size,sha:f.sha,source:f.source,key:f.key,...(f.etag?{etag:f.etag}:{})}))};const digest=sha(JSON.stringify(manifest));
+      await conn.query("BEGIN");
+      try{
+        await conn.query("SELECT pg_advisory_xact_lock(hashtext($1))",[item.id]);
+        const r=await conn.query("SELECT 1 FROM ministry_shop_assets WHERE product_id=$1",[item.id]);
+        if(r.rowCount){await conn.query("ROLLBACK");return false;}
+        await conn.query("INSERT INTO ministry_shop_virtual_manifests(digest,product_id,manifest) VALUES($1,$2,$3::jsonb) ON CONFLICT DO NOTHING",[digest,item.id,JSON.stringify(manifest)]);
+        if(item.id==="christmasinmotion"){
+          const update=await conn.query("UPDATE ministry_shop_managed_products SET payload=payload||'{\"packageFormat\":\"zip\",\"requiredFileCount\":1}'::jsonb WHERE id=$1 AND published",[item.id]);
+          if(update.rowCount!==1)throw Error("album-not-published");
+        }
+        const insert=await conn.query(`INSERT INTO ministry_shop_assets(product_id,sha256,object_key,file_name,content_type,size_bytes)
+          SELECT $1,$2,$3,$4,'application/zip',$5 WHERE NOT EXISTS(SELECT 1 FROM ministry_shop_sales_controls WHERE product_id=$1 AND paused)
+          AND NOT EXISTS(SELECT 1 FROM ministry_shop_managed_products WHERE id=$1 AND NOT published) ON CONFLICT DO NOTHING`,[item.id,digest,"virtual-shop/"+item.id+"/"+digest,name,size]);
+        if(!insert.rowCount){await conn.query("ROLLBACK");return false;}
+        await conn.query("COMMIT");return true;
+      }catch(e){await conn.query("ROLLBACK");throw e;}
+    };
+    const partsBySlug=new Map<string,Part[]>();
+    for(const id of ids){
+      if(existing.has(id)||blocked.has(id)){already++;continue;}
+      try{
+        const item=items.find(i=>i.id===id);const song=songs.find(s=>s.id===item?.spiritToneSongId);
+        if(!item||!song||item.replacedBy||item.kind!=="Music"||item.packageFormat!=="zip")throw Error("product-mismatch");
+        const files=await songParts(cs,item,song);
+        if(seen.has(files[0].sha))throw Error("duplicate-master");
+        seen.add(files[0].sha);partsBySlug.set(song.slug,files);
+        if(await register(item,files)){good++;console.log("[Virtual shop]",id,"restored");}else already++;
+      }catch(e:any){missing++;const reason=/^[a-z-]+$/.test(e.message)?e.message:e.name??"error";if(reason==="browser-cors")corsBlocked++;console.log("[Virtual shop]",id,reason);}
+    }
+    if(!existing.has("christmasinmotion")&&!blocked.has("christmasinmotion")){
+      try{
+        const album=items.find(i=>i.id==="christmasinmotion");if(!album)throw Error("album-missing");
+        const files:Part[]=[];
+        for(const s of seasonal){
+          let p=partsBySlug.get(s.slug);
+          if(!p){const item=items.find(i=>i.spiritToneSlug===s.slug&&i.spiritToneSongId);const song=songs.find(x=>x.id===item?.spiritToneSongId);if(!item||!song)throw Error("album-track-missing");p=await songParts(cs,item,song);}
+          files.push(...p.map(f=>({...f,name:String(s.number).padStart(2,"0")+" "+fileName(s.title)+" - "+f.name})));
+        }
+        if(await register(album,files)){good++;console.log("[Virtual shop] christmasinmotion restored");}else already++;
+      }catch(e:any){missing++;console.log("[Virtual shop] christmasinmotion",/^[a-z-]+$/.test(e.message)?e.message:e.name??"error");}
+    }
+    await conn.query("INSERT INTO ministry_shop_repair_runs(name) VALUES($1) ON CONFLICT DO NOTHING",[marker]);
+    console.log("[Virtual shop] completed",JSON.stringify({good,missing,already,corsBlocked,missingBooks:4,storageWrites:0}));
+  }finally{if(lock)await conn.query("SELECT pg_advisory_unlock(365,3113)").catch(()=>{});conn.release();cs.media.destroy();cs.shop.destroy();}
+}
+async function manifestFor(a:Asset):Promise<Manifest>{
+  const m=virtualPattern.exec(a.object_key);if(!m)throw Error("Invalid manifest key");
+  const r=await pool.query("SELECT manifest FROM ministry_shop_virtual_manifests WHERE digest=$1 AND product_id=$2",[m[2],m[1]]);
+  const p=r.rows[0]?.manifest as Manifest|undefined;
+  // jsonb can reorder properties; normalize back to the canonical order used at registration.
+  if(!p||!Array.isArray(p.files))throw Error("Missing manifest");
+  const canon={name:p.name,size:p.size,files:p.files.map(f=>({name:f.name,size:f.size,sha:f.sha,source:f.source,key:f.key,...(f.etag?{etag:f.etag}:{})}))};
+  if(sha(JSON.stringify(canon))!==m[2]||p.name!==a.file_name||p.size!==Number(a.size_bytes)||sizeOf(p.files)!==p.size)throw Error("Manifest mismatch");
+  return canon;
+}
+async function checkParts(p:Manifest,cs:Clients){
+  for(const f of p.files){
+    if(f.source==="text"){if(sha(f.key)!==f.sha||Buffer.byteLength(f.key)!==f.size)throw Error("Text changed");continue;}
+    if(f.source==="local"){
+      if(!safeCover.test(f.key))throw Error("Invalid cover");const b=await readFile(path.join(__dirname,"public",f.key.slice(1)));if(b.length!==f.size||sha(b)!==f.sha)throw Error("Cover changed");continue;
+    }
+    if(f.source!=="shop"&&f.source!=="media")throw Error("Invalid source");
+    const head=await cs[f.source].send(new HeadObjectCommand({Bucket:bucket(f.source),Key:f.key}),{abortSignal:AbortSignal.timeout(12000)});
+    if(head.ContentLength!==f.size||head.ETag!==f.etag)throw Error("Original changed");
+  }
+}
+export async function verifyVirtualShopAsset(a:Asset){
+  const cs=clients();if(!cs)throw Error("Storage unavailable");
+  try{await checkParts(await manifestFor(a),cs);}finally{cs.media.destroy();cs.shop.destroy();}
+}
+function hmac(payload:string){
+  const secret=process.env.SHOP_R2_SECRET_ACCESS_KEY;if(!secret)throw Error("Storage unavailable");
+  return createHmac("sha256",secret).update("365-virtual-shop-link-v1:"+payload).digest("hex");
+}
+export function virtualShopUrl(a:Asset,seconds:number){
+  if(!isVirtualShopAsset(a))throw Error("Invalid link");
+  const payload=Buffer.from(JSON.stringify({a,exp:Math.floor(Date.now()/1000)+Math.min(seconds,900)})).toString("base64url");
+  return origin+"/shop-package.html#"+payload+"."+hmac(payload);
+}
+export function registerVirtualShopDelivery(app:Express){
+  app.post("/api/ministry-shop/virtual-manifest",async(req,res)=>{
+    res.set("Cache-Control","private, no-store").set("Referrer-Policy","no-referrer");
+    try{
+      if(!req.is("application/json")||typeof req.body?.token!=="string"||req.body.token.length>2000)return res.sendStatus(400);
+      const [payload,sig,extra]=req.body.token.split(".");
+      if(extra||!sig||!/^[a-f0-9]{64}$/.test(sig)||!timingSafeEqual(Buffer.from(hmac(payload),"hex"),Buffer.from(sig,"hex")))return res.sendStatus(403);
+      const {a,exp}=JSON.parse(Buffer.from(payload,"base64url").toString());
+      const seconds=exp-Math.floor(Date.now()/1000);
+      if(!Number.isSafeInteger(seconds)||seconds<1||seconds>900||!isVirtualShopAsset(a))return res.sendStatus(410);
+      const cs=clients();if(!cs)return res.sendStatus(503);
+      try{
+        const p=await manifestFor(a);await checkParts(p,cs);
+        const files=await Promise.all(p.files.map(async f=>{
+          const {name,size,sha}=f;
+          if(f.source==="text")return {name,size,sha,text:f.key};
+          if(f.source==="local")return {name,size,sha,url:f.key};
+          return {name,size,sha,url:await getSignedUrl(cs[f.source],new GetObjectCommand({Bucket:bucket(f.source),Key:f.key}),{expiresIn:seconds})};
+        }));
+        res.json({name:p.name,size:p.size,files});
+      }finally{cs.media.destroy();cs.shop.destroy();}
+    }catch{res.sendStatus(503);}
+  });
+}
+")).rows;
+    for(const row of prior){ const audio=row.manifest?.files?.find((f:Part)=>f.name==="Recording.mp3");if(audio?.sha)seen.add(audio.sha); }
+    let good=0,missing=0,already=0;let corsBlocked=0;
     const register=async(item:ShopCatalogProduct,files:Part[])=>{
       const name=fileName(item.title)+".zip",size=sizeOf(files);
       if(size>100000000||files.length>35||files.some(f=>Buffer.byteLength(f.name)>255)||new Set(files.map(f=>f.name)).size!==files.length)throw Error("package-size");
