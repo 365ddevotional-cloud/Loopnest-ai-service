@@ -17,10 +17,10 @@ test('isolated monthly checkout: no trial, no duplicate subscriptions, paid acce
   throw Error('Unexpected isolated membership query: '+sql);
  };
  const qm=mock.method(pool,'query',query as any),cm=mock.method(pool,'connect',async()=>({query,release(){}}) as any);
- const stripe:any={checkout:{sessions:{retrieve:async(id:string)=>sessions.get(id),create:async(data:any)=>{
-  assert.equal(data.mode,'subscription');assert.equal(data.line_items[0].price_data.unit_amount,899);assert.equal(data.line_items[0].price_data.currency,'usd');assert.equal(data.line_items[0].price_data.recurring.interval,'month');
+ const stripe:any={checkout:{sessions:{retrieve:async(id:string)=>sessions.get(id),expire:async(id:string)=>{sessions.get(id).status='expired';},create:async(data:any)=>{
+  assert.equal(data.mode,'subscription');assert.equal(data.line_items[0].price_data.unit_amount,499);assert.equal(data.line_items[0].price_data.currency,'usd');assert.equal(data.line_items[0].price_data.recurring.interval,'month');
   assert.equal(data.subscription_data.trial_period_days,undefined);assert.equal(data.subscription_data.trial_end,undefined);
-  const id='cs_test_natural'+(++created),session={...data,id,status:'open',url:'https://checkout.stripe.com/isolated-natural',subscription:null};sessions.set(id,session);return session;
+  const id='cs_test_natural'+(++created),session={...data,id,status:'open',amount_total:499,currency:'usd',url:'https://checkout.stripe.com/isolated-natural',subscription:null};sessions.set(id,session);return session;
  }}},subscriptions:{retrieve:async(id:string)=>subs.get(id),update:async(id:string,changes:any)=>Object.assign(subs.get(id),changes)}};
  const viewer=async(req:any)=>{const uid=req.get('authorization')?.replace('Bearer ','');if(!uid)throw Object.assign(Error('Sign in.'),{status:401});return {uid,email:uid==='owner1'?'365ddevotional@gmail.com':uid==='owner2'?'smefas37@gmail.com':uid+'@example.invalid',email_verified:uid!=='unverified'};};
  const billing=createNaturalBilling(stripe,viewer,()=>true),app=express();app.use(express.json());billing.register(app);
@@ -28,12 +28,12 @@ test('isolated monthly checkout: no trial, no duplicate subscriptions, paid acce
  const get=(path:string,uid='reader')=>request(app).get(path).set('authorization','Bearer '+uid);
  const checkout=(body:any={acceptedMonthlyPrice:true},uid='reader')=>request(app).post('/api/natural-voice/checkout').set('authorization','Bearer '+uid).send(body);
  try{
-  assert.equal((await get('/private')).status,402);assert.equal((await get('/private','owner1')).status,200);assert.equal((await get('/private','owner2')).status,200);assert.equal((await get('/private','unverified')).status,403);
+  assert.equal((await get('/api/natural-voice/status')).body.monthlyCents,499);assert.equal((await get('/private')).status,402);assert.equal((await get('/private','owner1')).status,200);assert.equal((await get('/private','owner2')).status,200);assert.equal((await get('/private','unverified')).status,403);
   assert.equal((await checkout({acceptedMonthlyPrice:false})).status,400);assert.equal((await checkout(undefined,'unverified')).status,403);assert.equal((await checkout(undefined,'owner1')).status,409);
-  assert.equal((await checkout()).status,200);assert.equal((await checkout()).status,200);assert.equal(created,1);assert.equal((await get('/private')).status,402,'checkout creation is not payment');
+  assert.equal((await checkout()).status,200);assert.equal((await checkout()).status,200);assert.equal(created,1);const stale=sessions.get(members.get('reader').checkout_session_id);stale.amount_total=899;assert.equal((await checkout()).status,200);assert.equal(stale.status,'expired');assert.equal(created,2);assert.equal((await get('/private')).status,402,'checkout creation is not payment');
   const session=sessions.get(members.get('reader').checkout_session_id);Object.assign(session,{status:'complete',subscription:'sub_fixture'});
   const end=Math.floor(Date.now()/1000)+86400;
-  const sub={id:'sub_fixture',customer:'cus_fixture',metadata:{app:NATURAL_VOICE_PLAN,uid:'reader'},status:'active',trial_end:null,cancel_at_period_end:false,items:{data:[{quantity:1,price:{unit_amount:899,currency:'usd',recurring:{interval:'month',interval_count:1}}}]},latest_invoice:{status:'paid',amount_paid:899,currency:'usd',lines:{data:[{period:{end}}]}}};subs.set(sub.id,sub);
+  const sub={id:'sub_fixture',customer:'cus_fixture',metadata:{app:NATURAL_VOICE_PLAN,uid:'reader'},status:'active',trial_end:null,cancel_at_period_end:false,items:{data:[{quantity:1,price:{unit_amount:499,currency:'usd',recurring:{interval:'month',interval_count:1}}}]},latest_invoice:{status:'paid',amount_paid:499,currency:'usd',lines:{data:[{period:{end}}]}}};subs.set(sub.id,sub);
   assert.equal((await get('/private')).status,200);assert.equal((await get('/private','other-reader')).status,402);assert.equal((await checkout()).status,409,'an active membership cannot be bought twice');
   assert.equal((await request(app).post('/api/natural-voice/cancel').set('authorization','Bearer reader').send({})).status,200);assert.equal(sub.cancel_at_period_end,true);assert.equal((await get('/private')).status,200,'cancelled renewal retains the paid period');
   sub.status='past_due';assert.equal((await get('/private')).status,402,'failed renewal does not grant access');sub.status='active';

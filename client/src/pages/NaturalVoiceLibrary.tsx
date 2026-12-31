@@ -5,7 +5,7 @@ import {Link} from 'wouter';
 import {useUser} from '@/contexts/UserContext';
 import {Button} from '@/components/ui/button';
 import {isAndroidReader} from '@/lib/android-reader';
-import {NATURAL_VOICE_PATH,type NaturalVoiceStatus} from '@shared/natural-voice';
+import {NATURAL_VOICE_PATH,NATURAL_VOICE_MONTHLY_LABEL,type NaturalVoiceStatus} from '@shared/natural-voice';
 
 export default function NaturalVoiceLibrary(){
  const {user,getIdToken,emailVerified}=useUser();const [accepted,setAccepted]=useState(false);const [search,setSearch]=useState('');
@@ -21,7 +21,7 @@ export default function NaturalVoiceLibrary(){
   <h1 className="mt-5 font-serif text-3xl font-bold">Natural Voice Books</h1>
   <p className="mt-3 text-lg">Listen to books in English with Sophia, our AI narrator.</p>
   <section className="mt-6 space-y-4 rounded-xl border border-orange-300 p-5" aria-label="Natural Voice monthly plan">
-   <h2 className="text-2xl font-bold">$8.99 USD per month</h2>
+   <h2 className="text-2xl font-bold">{NATURAL_VOICE_MONTHLY_LABEL} USD per month</h2>
    <p>Read books in the app and listen as often as you like during your subscription. Your place saves automatically. Newly requested narration is saved section by section and reused for other readers.</p>
    <p className="text-sm">No free trial. Renews monthly until cancelled. Cancel renewal at any time; access continues through your paid period. PDF downloads are sold separately. English natural narration is available now; your existing preview language options remain available.</p>
    <p className="text-sm">New recordings may need preparation time. If the voice service reaches its allowance, saved audio remains available while new sections wait for preparation.</p>
@@ -32,8 +32,8 @@ export default function NaturalVoiceLibrary(){
     {status.data?.paidUntil&&<p>Access through {new Date(status.data.paidUntil).toLocaleDateString()}.</p>}
     {!status.data?.owner&&(status.data?.cancelAtPeriodEnd?<p>Renewal cancelled. You can listen through your paid period.</p>:<Button variant="outline" disabled={cancel.isPending} onClick={()=>cancel.mutate()}>Cancel monthly renewal</Button>)}
    </>:!user?<Button asChild><Link href={'/signin?return='+encodeURIComponent(NATURAL_VOICE_PATH)}>Sign in to subscribe</Link></Button>:!emailVerified?<p>Verify your email in My Account before subscribing.</p>:isAndroidReader()?<p>Visit 365dailydevotional.com in your browser to manage your subscription.</p>:<>
-    <label className="flex items-start gap-3"><input className="mt-1" type="checkbox" checked={accepted} onChange={e=>setAccepted(e.target.checked)}/><span>I agree to pay $8.99 USD every month until I cancel. There is no free trial.</span></label>
-    <Button disabled={!accepted||!status.data?.enabled||subscribe.isPending} onClick={()=>subscribe.mutate()}>{subscribe.isPending?'Opening secure checkout…':'Subscribe for $8.99/month'}</Button>
+    <label className="flex items-start gap-3"><input className="mt-1" type="checkbox" checked={accepted} onChange={e=>setAccepted(e.target.checked)}/><span>I agree to pay {NATURAL_VOICE_MONTHLY_LABEL} USD every month until I cancel. There is no free trial.</span></label>
+    <Button disabled={!accepted||!status.data?.enabled||subscribe.isPending} onClick={()=>subscribe.mutate()}>{subscribe.isPending?'Opening secure checkout…':`Subscribe for ${NATURAL_VOICE_MONTHLY_LABEL}/month`}</Button>
     {status.data&&!status.data.enabled&&<p role="status">Enrollment will open when the natural-voice service is ready.</p>}
    </>}
    {(subscribe.error||cancel.error)&&<p role="alert">{subscribe.error?.message||cancel.error?.message}</p>}

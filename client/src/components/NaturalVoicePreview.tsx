@@ -3,7 +3,7 @@ import {SholaPlayer} from './SholaPlayer';
 import {useQuery} from '@tanstack/react-query';
 import {Link} from 'wouter';
 import {useUser} from '@/contexts/UserContext';
-import {NATURAL_VOICE_PATH,type NaturalVoiceStatus} from '@shared/natural-voice';
+import {NATURAL_VOICE_PATH,NATURAL_VOICE_MONTHLY_LABEL,type NaturalVoiceStatus} from '@shared/natural-voice';
 
 import {isAndroidReader} from '@/lib/android-reader';
 
@@ -22,6 +22,6 @@ export function NaturalVoicePreview({productId,onStart}:{productId:string;onStar
   {access.data?.active?<SholaPlayer key={productId+':'+user?.uid} onStart={onStart}
    load={async()=>(await call(path)).paragraphs}
    request={(paragraphId,signal)=>call(path+'/audio',{paragraphId},signal)}/>
-   :<Link href={NATURAL_VOICE_PATH} className="inline-flex min-h-11 items-center gap-2 rounded-md border px-3 font-semibold"><Volume2 size={18} aria-hidden/>{isAndroidReader()?'Natural Voice subscriber access':'Choose natural voice · $8.99/month'}</Link>}
+   :<Link href={NATURAL_VOICE_PATH} className="inline-flex min-h-11 items-center gap-2 rounded-md border px-3 font-semibold"><Volume2 size={18} aria-hidden/>{isAndroidReader()?'Natural Voice subscriber access':`Choose natural voice · ${NATURAL_VOICE_MONTHLY_LABEL}/month`}</Link>}
  </section>;
 }

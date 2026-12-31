@@ -3,7 +3,7 @@ import type {Express,Request} from 'express';
 import {pool} from './db';
 import {getDownloadAccess} from './download-access';
 import {isAndroidReaderRequest} from './android-reader';
-import {NATURAL_VOICE_MONTHLY_CENTS,NATURAL_VOICE_PLAN,NATURAL_VOICE_PATH} from '../shared/natural-voice';
+import {NATURAL_VOICE_MONTHLY_CENTS,NATURAL_VOICE_MONTHLY_LABEL,NATURAL_VOICE_PLAN,NATURAL_VOICE_PATH} from '../shared/natural-voice';
 import {naturalHash,naturalPaidPeriod} from './natural-voice-policy';
 
 export type NaturalIdentity={uid:string;email?:string;email_verified?:boolean};
@@ -31,16 +31,16 @@ export function createNaturalBilling(stripe:Stripe|null,viewer:(req:Request)=>Pr
   if(getDownloadAccess(user).lifetimeFreeDownloads)return {user,active:true,owner:true};
   const status=await reconcile(user.uid);return {user,...status,owner:false};
  }
- async function requireAccess(req:Request){const access=await entitlement(req);if(!access.active)naturalFail(402,'An active $8.99 monthly Natural Voice subscription is required.');return access;}
+ async function requireAccess(req:Request){const access=await entitlement(req);if(!access.active)naturalFail(402,`An active ${NATURAL_VOICE_MONTHLY_LABEL} monthly Natural Voice subscription is required.`);return access;}
  const wrap=(handler:any)=>async(req:any,res:any)=>{res.set('Cache-Control','private, no-store');try{await handler(req,res);}catch(e:any){res.status(e.status>=400&&e.status<500?e.status:503).json({message:e.status>=400&&e.status<500?e.message:'Natural Voice is temporarily unavailable. Please try again shortly.'});}};
  function register(app:Express){
   app.get('/api/natural-voice/status',wrap(async(req:Request,res:any)=>{
    const access=req.get('authorization')?await entitlement(req):{active:false};
-   res.json({enabled:configured()&&!!stripe,...access,user:undefined,monthlyCents:899,currency:'USD',trialDays:0,voice:'Sola · Natural · English'});
+   res.json({enabled:configured()&&!!stripe,...access,user:undefined,monthlyCents:NATURAL_VOICE_MONTHLY_CENTS,currency:'USD',trialDays:0,voice:'Sola · Natural · English'});
   }));
   app.post('/api/natural-voice/checkout',wrap(async(req:Request,res:any)=>{
    if(!configured()||!stripe||isAndroidReaderRequest(req))naturalFail(403,'Open the website to subscribe when natural-voice listening is available.');
-   if(req.body?.acceptedMonthlyPrice!==true)naturalFail(400,'Accept $8.99 USD per month, recurring until cancelled, with no free trial.');
+   if(req.body?.acceptedMonthlyPrice!==true)naturalFail(400,`Accept ${NATURAL_VOICE_MONTHLY_LABEL} USD per month, recurring until cancelled, with no free trial.`);
    const user=await viewer(req);if(!user.email||user.email_verified!==true)naturalFail(403,'Sign in and verify your email before subscribing.');
    if(getDownloadAccess(user).lifetimeFreeDownloads)naturalFail(409,'Your owner account already has access.');
    const client=await pool.connect();
@@ -49,12 +49,15 @@ export function createNaturalBilling(stripe:Stripe|null,viewer:(req:Request)=>Pr
     const {rows}=await client.query('SELECT checkout_session_id FROM natural_voice_memberships WHERE firebase_uid=$1',[user.uid]);
     const oldId=rows[0]?.checkout_session_id;
     if(oldId){const old=await stripe.checkout.sessions.retrieve(oldId,{expand:['subscription']});
-     if(old.status==='open'&&old.url){await client.query('COMMIT');return res.json({url:old.url});}
+     if(old.status==='open'){
+      if(old.url&&old.amount_total===NATURAL_VOICE_MONTHLY_CENTS&&old.currency==='usd'){await client.query('COMMIT');return res.json({url:old.url});}
+      await stripe.checkout.sessions.expire(old.id);
+     }
      if(old.status==='complete'&&old.subscription){const sub=typeof old.subscription==='string'?await stripe.subscriptions.retrieve(old.subscription):old.subscription;if(!['canceled','incomplete_expired'].includes(sub.status))naturalFail(409,'A subscription or payment is already in progress. Check your membership.');}
     }
     const metadata={app:NATURAL_VOICE_PLAN,uid:user.uid};
     const session=await stripe.checkout.sessions.create({mode:'subscription',adaptive_pricing:{enabled:false},client_reference_id:user.uid,customer_email:user.email,metadata,subscription_data:{metadata},
-     line_items:[{quantity:1,price_data:{currency:'usd',unit_amount:NATURAL_VOICE_MONTHLY_CENTS,recurring:{interval:'month',interval_count:1},product_data:{name:'Natural Voice Books — Monthly',description:'In-app reading and Sola natural-voice listening. $8.99 USD monthly. No free trial. Cancel renewal any time.'}}}],
+     line_items:[{quantity:1,price_data:{currency:'usd',unit_amount:NATURAL_VOICE_MONTHLY_CENTS,recurring:{interval:'month',interval_count:1},product_data:{name:'Natural Voice Books — Monthly',description:`In-app reading and Sola natural-voice listening. ${NATURAL_VOICE_MONTHLY_LABEL} USD monthly. No free trial. Cancel renewal any time.`}}}],
      success_url:origin+NATURAL_VOICE_PATH+'?subscribed=1',cancel_url:origin+NATURAL_VOICE_PATH},
      {idempotencyKey:'natural-'+naturalHash(JSON.stringify([user.uid,oldId??null,NATURAL_VOICE_MONTHLY_CENTS]))});
     if(!session.url)naturalFail(503,'Checkout could not start.');
