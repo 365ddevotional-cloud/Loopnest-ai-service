@@ -4,14 +4,15 @@ import {naturalPaidPeriod,naturalParts,naturalHash} from './natural-voice-policy
 import {NATURAL_VOICE_PLAN} from '../shared/natural-voice';
 import {readFileSync} from 'node:fs';
 const now=Date.now(),end=Math.floor(now/1000)+86400;
-function subscription(){return {metadata:{app:NATURAL_VOICE_PLAN,uid:'reader'},status:'active',trial_end:null,items:{data:[{quantity:1,price:{unit_amount:899,currency:'usd',recurring:{interval:'month',interval_count:1}}}]},latest_invoice:{status:'paid',amount_paid:899,currency:'usd',lines:{data:[{period:{end}}]}}};}
-test('natural-voice access requires this account’s paid $8.99 monthly subscription with no trial',()=>{
+function subscription(){return {metadata:{app:NATURAL_VOICE_PLAN,uid:'reader'},status:'active',trial_end:null,items:{data:[{quantity:1,price:{unit_amount:499,currency:'usd',recurring:{interval:'month',interval_count:1}}}]},latest_invoice:{status:'paid',amount_paid:499,currency:'usd',lines:{data:[{period:{end}}]}}};}
+test('natural-voice access requires this account’s paid $4.99 monthly subscription with no trial',()=>{
  assert.equal(naturalPaidPeriod(subscription(),'reader',now),end*1000);
  const cancelled={...subscription(),cancel_at_period_end:true};assert.equal(naturalPaidPeriod(cancelled,'reader',now),end*1000);
  for(const field of [{status:'trialing'},{trial_end:end},{status:'past_due'},{status:'canceled'},{latest_invoice:{status:'open',amount_paid:0,currency:'usd'}},{metadata:{app:NATURAL_VOICE_PLAN,uid:'another-reader'}}])assert.equal(naturalPaidPeriod({...subscription(),...field},'reader',now),null);
  assert.equal(naturalPaidPeriod(subscription(),'other',now),null);
  assert.equal(naturalPaidPeriod(subscription(),'reader',end*1000+1),null);
- const wrong=subscription();wrong.items.data[0].price.unit_amount=499;assert.equal(naturalPaidPeriod(wrong,'reader',now),null);
+ const legacy=subscription();legacy.items.data[0].price.unit_amount=899;legacy.latest_invoice.amount_paid=899;assert.equal(naturalPaidPeriod(legacy,'reader',now),end*1000);legacy.latest_invoice.amount_paid=499;assert.equal(naturalPaidPeriod(legacy,'reader',now),null);
+ const wrong=subscription();wrong.items.data[0].price.unit_amount=398;assert.equal(naturalPaidPeriod(wrong,'reader',now),null);
 });
 test('natural narration splits complete Unicode text into bounded reusable sections',()=>{
  for(const text of ['word '.repeat(2000),'中'.repeat(6000),'😀'.repeat(1500)]){
