@@ -29,6 +29,7 @@ import { musicRegions, readMusicPrices } from "./music-regions";
 import { ministryShopPrice, shopBundleId, supportsMinistryShopStripe } from "./ministry-shop-pricing";
 import { registerMinistryShopAdmin, type ShopAsset as Asset } from "./ministry-shop-admin";
 import { shopAssetsMatchProduct } from "../shared/ministry-shop-asset-readiness";
+import { isVirtualShopAsset, verifyVirtualShopAsset, virtualShopUrl, registerVirtualShopDelivery, restoreVirtualShopPackages } from "./ministry-shop-virtual";
 
 const appTag = "365-ministry-shop-v1";
 const base = "https://365dailydevotional.com";
@@ -91,6 +92,8 @@ async function canSell(id: string, assets: Asset[], product?: ShopCatalogProduct
 
 export async function registerMinistryShopCommerce(app: Express, verifyToken: VerifyToken, requireAdmin: RequestHandler, services: {stripe?: Stripe} = {}) {
   registerShopUploads(app, requireAdmin);
+  registerVirtualShopDelivery(app);
+  void restoreVirtualShopPackages().catch(()=>console.warn("[Virtual shop] recovery could not complete"));
   const env = process.env;
   const bucket = env.SHOP_R2_PRIVATE_BUCKET;
   const r2 = env.R2_ACCOUNT_ID && env.R2_BUCKET_NAME && bucket && bucket !== env.R2_BUCKET_NAME &&
@@ -124,6 +127,7 @@ export async function registerMinistryShopCommerce(app: Express, verifyToken: Ve
   async function verifyStoredAssets(assets: Asset[]) {
     if (!r2 || !bucket) issue(503, "Shop storage is unavailable.");
     await Promise.all(assets.map(async asset => {
+      if(isVirtualShopAsset(asset)) return verifyVirtualShopAsset(asset);
       const object = await r2.send(new HeadObjectCommand({ Bucket: bucket, Key: asset.object_key }));
       if (object.ContentLength !== Number(asset.size_bytes) ||
           object.Metadata?.sha256 !== asset.object_key.split("/").pop()) throw new Error("Stored file differs from catalog.");
@@ -194,7 +198,7 @@ export async function registerMinistryShopCommerce(app: Express, verifyToken: Ve
         await verifyStoredAssets(rows);
         for (const original of rows) {
           const asset=choices.includes(item.id)?(await corrected(item.id,original)).file:original;
-          const url = await getSignedUrl(r2,new GetObjectCommand({Bucket:bucket,Key:asset.object_key,
+          const url = isVirtualShopAsset(asset) ? virtualShopUrl(asset,900) : await getSignedUrl(r2,new GetObjectCommand({Bucket:bucket,Key:asset.object_key,
             ResponseContentType:asset.content_type,ResponseContentDisposition:"inline; filename*=UTF-8''"+encodeURIComponent(asset.file_name).replace(/['()*]/g,c=>"%"+c.charCodeAt(0).toString(16))}),{expiresIn:900});
           files.push({name:asset.file_name,url,type:asset.content_type});
         }
@@ -375,7 +379,7 @@ export async function registerMinistryShopCommerce(app: Express, verifyToken: Ve
         const item = allowed.get(id);
         if (!item) issue(409,"A selected song is no longer available.");
         await verifyStoredAssets([item.file]);
-        const url = await getSignedUrl(r2,new GetObjectCommand({Bucket:bucket,Key:item.file.object_key,
+        const url = isVirtualShopAsset(item.file) ? virtualShopUrl(item.file,900) : await getSignedUrl(r2,new GetObjectCommand({Bucket:bucket,Key:item.file.object_key,
           ResponseContentDisposition:"attachment; filename*=UTF-8''"+encodeURIComponent(item.file.file_name)
             .replace(/['()*]/g,char=>"%"+char.charCodeAt(0).toString(16))}),{expiresIn:900});
         return {id,title:item.title,url};
@@ -596,7 +600,7 @@ export async function registerMinistryShopCommerce(app: Express, verifyToken: Ve
       if (seconds < 1) issue(410, "Your two-hour download window has ended.");
       const files = await Promise.all(delivery.map(async asset => ({
         name: asset.file_name,
-        url: await signedBookFile(r2,bucket,asset,seconds),
+        url: isVirtualShopAsset(asset) ? virtualShopUrl(asset,seconds) : await signedBookFile(r2,bucket,asset,seconds),
       })));
       res.json({ files });
     } catch (error) { sendError(res, error); }

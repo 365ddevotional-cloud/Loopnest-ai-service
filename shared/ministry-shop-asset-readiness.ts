@@ -30,7 +30,7 @@ export function shopAssetsMatchProduct(
   const pathPattern = new RegExp(`^ministry-shop/${item.id.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}/[a-f0-9]{64}$`);
   return assets.every(asset =>
     asset.content_type === expectedType &&
-    pathPattern.test(asset.object_key) &&
+    (pathPattern.test(asset.object_key) || (completeSong && /^(st\d{3}|christmasinmotion)$/.test(item.id) && asset.object_key.startsWith(`virtual-shop/${item.id}/`) && /^virtual-shop\/(st\d{3}|christmasinmotion)\/[a-f0-9]{64}$/.test(asset.object_key))) &&
     typeof asset.file_name === "string" && asset.file_name.length > 0 &&
     Number.isSafeInteger(Number(asset.size_bytes)) && Number(asset.size_bytes) > 0
   );
