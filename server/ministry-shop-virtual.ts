@@ -12,7 +12,7 @@ import durations from "./song-durations.json";
 
 const origin="https://365dailydevotional.com";
 const ids=[...Array.from({length:59},(_,i)=>"st"+String(i+2).padStart(3,"0")),"st062","st149","st150","st152","st154","st174","st175","st176"];
-const marker="20261231-virtual-master-packages-v3-format-aware";
+const marker="20261231-virtual-master-packages-v4-retry-observable";
 type Asset={object_key:string;file_name:string;content_type:string;size_bytes:string};
 type Part={name:string;size:number;sha:string;source:"media"|"shop"|"local"|"text";key:string;etag?:string};
 type Manifest={name:string;files:Part[];size:number};
@@ -140,10 +140,20 @@ async function ensure(){await pool.query("CREATE TABLE IF NOT EXISTS ministry_sh
 export async function restoreVirtualShopPackages(){
   if(process.env.NODE_ENV!=="production")return;
   const cs=clients();if(!cs){console.log("[Virtual shop] account mismatch; no changes");return;}
+  console.log("[Virtual shop] recovery requested",marker);
   const conn=await pool.connect();let lock=false;
   try{
-    await ensure();lock=(await conn.query("SELECT pg_try_advisory_lock(365,3113) AS locked")).rows[0].locked;if(!lock)return;
-    if((await conn.query("SELECT 1 FROM ministry_shop_repair_runs WHERE name=$1",[marker])).rowCount)return;
+    console.log("[Virtual shop] starting",marker);
+    await ensure();
+    for(let attempt=0;attempt<8;attempt++){
+      lock=(await conn.query("SELECT pg_try_advisory_lock(365,3113) AS locked")).rows[0].locked===true;
+      if(lock)break;
+      console.log("[Virtual shop] lock busy",attempt+1);
+      if(attempt<7)await new Promise(resolve=>setTimeout(resolve,5000));
+    }
+    if(!lock){console.warn("[Virtual shop] recovery deferred; lock remained busy");return;}
+    if((await conn.query("SELECT 1 FROM ministry_shop_repair_runs WHERE name=$1",[marker])).rowCount){console.log("[Virtual shop] previously completed",marker);return;}
+    console.log("[Virtual shop] lock acquired",marker);
     const items=await getShopCatalog(), songs=(await conn.query<Song>("SELECT id,slug,title,audio_url,cover_image_url,lyrics,song_type,language,is_active FROM songs WHERE is_active")).rows;
     const existing=new Set((await conn.query("SELECT DISTINCT product_id FROM ministry_shop_assets")).rows.map(r=>r.product_id));
     const blocked=new Set((await conn.query("SELECT product_id FROM ministry_shop_sales_controls WHERE paused")).rows.map(r=>r.product_id));
