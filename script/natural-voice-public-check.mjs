@@ -28,7 +28,7 @@ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]]){
    const page=await context.newPage();
    await page.goto(base+'/shop/natural-voice',{waitUntil:'domcontentloaded'});
    await page.getByRole('heading',{name:'Natural Voice Books',exact:true}).waitFor({timeout:60000});
-   assert.match(await page.locator('main').last().innerText(),/\$8\.99 USD per month/);
+   assert.match(await page.locator('main').last().innerText(),/\$4\.99 USD per month/);
    assert.match(await page.locator('main').last().innerText(),/No free trial/);
    assert.match(await page.locator('main').last().innerText(),/saved audio remains available/);
    await page.getByRole('link',{name:'Sign in to subscribe',exact:true}).waitFor();
@@ -39,7 +39,7 @@ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]]){
    await page.getByText('293 pages',{exact:true}).waitFor();
    await page.getByText('Chapter 19 — Lucifer and the Fallen King',{exact:true}).click();
    await page.getByText('Natural voice (Narrator – Sophia)',{exact:true}).waitFor();
-   const choice=page.getByRole('link',{name:'Choose natural voice · $8.99/month',exact:true});
+   const choice=page.getByRole('link',{name:'Choose natural voice · $4.99/month',exact:true});
    assert.equal(await choice.getAttribute('href'),'/shop/natural-voice');
    const language=page.getByLabel('Preview language',{exact:true});
    assert.ok((await language.locator('option').count())>=7);
@@ -52,7 +52,7 @@ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]]){
    await page.goto(base+'/shop/listen/'+id,{waitUntil:'domcontentloaded'});
    await page.getByRole('link',{name:'Sign in to read',exact:true}).waitFor({timeout:60000});
    assert.ok((await page.getByRole('link',{name:'Sign in to read',exact:true}).getAttribute('href')).includes(encodeURIComponent('/shop/listen/'+id)));
-   report.push({engine:name,viewport:viewport.width,plan899:true,noTrial:true,sola:true,book293:true,languageSelection:true,planLink:true,readerRoute:true,liveWritesAllowed:false});
+   report.push({engine:name,viewport:viewport.width,plan499:true,noTrial:true,sola:true,book293:true,languageSelection:true,planLink:true,readerRoute:true,liveWritesAllowed:false});
    await context.unrouteAll({behavior:'ignoreErrors'});
    await context.close();
   }

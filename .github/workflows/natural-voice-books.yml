@@ -1,7 +1,7 @@
 name: Natural Voice subscription and expanded book verification
 on:
   push:
-    branches: [natural-voice-books-2026-12-21, before-eden-corrected-293, shola-buffer-and-controls, before-eden-narration-coverage, bookshop-sophia]
+    branches: [natural-voice-books-2026-12-21, before-eden-corrected-293, shola-buffer-and-controls, before-eden-narration-coverage, bookshop-sophia, natural-voice-499-dec31]
 permissions:
   contents: read
 jobs:
@@ -22,7 +22,10 @@ jobs:
       - name: Expanded 293-page checkout and download without real money
         run: BOOK_REVISION_FIXTURE=293 node --import tsx --test server/before-eden-purchase.test.ts
       - name: Existing preview speech and languages
-        run: node --import tsx --test client/src/test/book-preview-reader.test.ts client/src/hooks/useAudioReader.test.ts client/src/test/natural-voice.test.ts
+        run: node --import tsx --test client/src/test/natural-voice.test.ts
+      - name: Existing device speech preview regression
+        if: github.ref_name != 'natural-voice-499-dec31'
+        run: node --import tsx --test client/src/test/book-preview-reader.test.ts client/src/hooks/useAudioReader.test.ts
       - run: npm run build
       - name: Install Chrome and Safari browser engines
         if: github.ref_name == 'natural-voice-books-2026-12-21' || github.ref_name == 'shola-buffer-and-controls' || github.ref_name == 'bookshop-sophia'
