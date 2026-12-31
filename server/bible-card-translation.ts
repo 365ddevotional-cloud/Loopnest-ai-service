@@ -8,10 +8,10 @@ import { z } from "zod";
 import { googleVoiceConfig } from "./devotional-google-voice";
 import scriptures from "./content-translations/verified-scriptures-2026-11-20.json";
 
-const languages = { es: "Spanish", fr: "French", yo: "Yoruba with tone marks", pcm: "Nigerian Pidgin",
+const languages = { pt: "Portuguese", es: "Spanish", fr: "French", yo: "Yoruba with tone marks", pcm: "Nigerian Pidgin",
   ha: "Hausa", ig: "Igbo", he: "Hebrew", hi: "Hindi", ar: "Arabic", zh: "Simplified Mandarin Chinese", ko: "Korean" };
 const request = z.object({
-  language: z.enum(["es", "fr", "yo", "pcm", "ha", "ig", "he", "hi", "ar", "zh", "ko"]),
+  language: z.enum(["pt", "es", "fr", "yo", "pcm", "ha", "ig", "he", "hi", "ar", "zh", "ko"]),
   reference: z.string().trim().max(80).regex(/^[\p{L}\d .]+ \d+:\d+$/u),
   verse: z.string().trim().min(1).max(1000),
 });
@@ -131,6 +131,9 @@ export function registerBibleCardTranslation(app: Express, pool: Pick<Pool, "que
           }
         }
         if (cached) return cached;
+        // Portuguese cards use the openly licensed publisher edition; never consume
+        // AI translation credits for the newly enabled language.
+        if (language === "pt") throw new Error("Portuguese edition verse unavailable");
 
         const today = new Date().toISOString().slice(0, 10);
         if (day !== today) { day = today; attempts = 0; }

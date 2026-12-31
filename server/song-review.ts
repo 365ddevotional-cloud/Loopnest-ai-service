@@ -9,6 +9,8 @@ import { createHash } from "node:crypto";
 import { GetObjectCommand, HeadObjectCommand, PutObjectCommand, type S3Client } from "@aws-sdk/client-s3";
 
 type FileInfo={object_key:string,size_bytes:string,file_name:string,content_type:string};
+// Only a verified edition, not an arbitrary source asset, carries this checksum.
+type EditionFileInfo=FileInfo & {digest:string};
 const profile:Record<string,[number,number]>={
   dMC6L:[193.94,-14],uo7BE:[187.46,-13.8],soB3H:[349.87,-10.5]
 };
@@ -50,7 +52,7 @@ export async function master(id:string,bytes:Buffer){
 }
 
 export function songEditions(client:S3Client,bucket:string){
-  const ready=new Map<string,Promise<{file:FileInfo,sample:Buffer}>>();
+  const ready=new Map<string,Promise<{file:EditionFileInfo,sample:Buffer}>>();
   async function read(key:string,digest:string){
     const obj=await client.send(new GetObjectCommand({Bucket:bucket,Key:key}));
     const data=await obj.Body?.transformToByteArray();
@@ -75,7 +77,8 @@ export function songEditions(client:S3Client,bucket:string){
       if(head.Metadata?.sha256!==hash(full)||head.ContentLength!==full.length)throw Error("upload");
       await read(Key,hash(full));
     }
-    if(!head.Metadata?.sha256||!head.Metadata.sample||!head.ContentLength)throw Error("metadata");
+    if(!head.Metadata?.sha256||!head.Metadata.sample||
+       !/^[a-f0-9]{64}$/.test(head.Metadata.sha256)||!/^[a-f0-9]{64}$/.test(head.Metadata.sample)||!head.ContentLength)throw Error("metadata");
     const sample=await read(sampleKey,head.Metadata.sample);
     if(sample.length>1210000 || sample.length<1150000)throw Error("preview size");
     return {file:{...source,object_key:Key,size_bytes:String(head.ContentLength),digest:head.Metadata.sha256},sample};

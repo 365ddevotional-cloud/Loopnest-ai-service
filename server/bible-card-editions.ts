@@ -3,6 +3,7 @@ import { getAsvChapter } from "./asv-chapters";
 
 export const cardEditions = {
   es: { id: "spaRV1909", name: "Reina Valera 1909" },
+  pt: { id: "porbr2018", name: "Bíblia Livre", copyright: "© 2018 Diego Santos, Mario Sérgio, e Marco Teles", license: "CC BY 3.0 BR · creativecommons.org/licenses/by/3.0/br" },
   fr: { id: "fraLSG", name: "Louis Segond 1910" },
   yo: { id: "yor", name: "Biblica® Open Yoruba Contemporary Bible", copyright: "© 2009, 2017 Biblica, Inc." },
   ha: { id: "hausa", name: "Biblica® Open Hausa Contemporary Bible", copyright: "© 2009, 2020 Biblica, Inc." },
@@ -12,9 +13,9 @@ export const cardEditions = {
   ar: { id: "arb-vd", name: "Arabic Van Dyck Bible" },
   zh: { id: "cmn-cu89s", name: "Chinese Union Version (Simplified)" },
   ko: { id: "kor", name: "Korean Bible 1910" },
-} satisfies Record<string, { id: string; name: string; copyright?: string }>;
+} satisfies Record<string, { id: string; name: string; copyright?: string; license?: string }>;
 
-type Edition = { id: string; name: string; copyright?: string };
+type Edition = { id: string; name: string; copyright?: string; license?: string };
 const books = "genesis|exodus|leviticus|numbers|deuteronomy|joshua|judges|ruth|1 samuel|2 samuel|1 kings|2 kings|1 chronicles|2 chronicles|ezra|nehemiah|esther|job|psalms|proverbs|ecclesiastes|song of solomon|isaiah|jeremiah|lamentations|ezekiel|daniel|hosea|joel|amos|obadiah|jonah|micah|nahum|habakkuk|zephaniah|haggai|zechariah|malachi|matthew|mark|luke|john|acts|romans|1 corinthians|2 corinthians|galatians|ephesians|philippians|colossians|1 thessalonians|2 thessalonians|1 timothy|2 timothy|titus|philemon|hebrews|james|1 peter|2 peter|1 john|2 john|3 john|jude|revelation".split("|");
 const codes = "GEN EXO LEV NUM DEU JOS JDG RUT 1SA 2SA 1KI 2KI 1CH 2CH EZR NEH EST JOB PSA PRO ECC SOL ISA JER LAM EZE DAN HOS JOE AMO OBA JON MIC NAH HAB ZEP HAG ZEC MAL MAT MAR LUK JOH ACT ROM 1CO 2CO GAL EPH PHI COL 1TH 2TH 1TI 2TI TIT PHM HEB JAM 1PE 2PE 1JO 2JO 3JO JUD REV".split(" ");
 const maxArchiveSize = 12 * 1024 * 1024;
@@ -116,7 +117,7 @@ export async function findPublishedCardVerse(edition: Edition, location: NonNull
   const verse = chapter.get(location.verse);
   return verse ? {
     verse, edition: edition.name,
-    attribution: edition.copyright ? `${edition.copyright} · CC BY-SA 4.0` : undefined,
+    attribution: edition.copyright ? `${edition.copyright} · ${edition.license ?? "CC BY-SA 4.0"}` : undefined,
     sourceUrl: `https://ebible.org/${edition.id}/copyright.htm`,
   } : null;
 }

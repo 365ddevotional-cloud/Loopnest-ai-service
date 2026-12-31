@@ -1,8 +1,11 @@
+import type { READING_LANGUAGES } from "@shared/reading-languages";
+
 // Each row follows the editor's preset title order, then the recipient and sender labels.
 export const CARD_TITLES = ["", "Be Encouraged", "God's Word for You", "Daily Promise", "Happy Birthday", "Congratulations", "Merry Christmas"] as const;
 export const CARD_LABELS = {
   en: [...CARD_TITLES.slice(1), "To", "From"],
   es: ["Cobra ánimo", "La Palabra de Dios para ti", "Promesa diaria", "Feliz cumpleaños", "Felicidades", "Feliz Navidad", "Para", "De"],
+  pt: ["Tenha coragem", "A Palavra de Deus para você", "Promessa diária", "Feliz aniversário", "Parabéns", "Feliz Natal", "Para", "De"],
   fr: ["Prends courage", "La Parole de Dieu pour toi", "Promesse du jour", "Joyeux anniversaire", "Félicitations", "Joyeux Noël", "À", "De"],
   yo: ["Mú ọkàn le", "Ọ̀rọ̀ Ọlọ́run fún ọ", "Ìlérí ojoojúmọ́", "Ẹ kú ọjọ́ ìbí", "Oríire", "Ẹ kú Kérésìmesì", "Sí", "Láti ọ̀dọ̀"],
   pcm: ["Make Your Mind Strong", "God Word for You", "Promise for Today", "Happy Birthday", "Congratulations", "Merry Christmas", "To", "From"],
@@ -13,7 +16,7 @@ export const CARD_LABELS = {
   ar: ["تشجّع", "كلمة الله لك", "وعد اليوم", "عيد ميلاد سعيد", "تهانينا", "ميلاد مجيد", "إلى", "من"],
   zh: ["请振作", "上帝给你的话语", "每日应许", "生日快乐", "恭喜", "圣诞快乐", "致", "来自"],
   ko: ["힘내세요", "당신을 위한 하나님의 말씀", "오늘의 약속", "생일 축하합니다", "축하합니다", "메리 크리스마스", "받는 분", "보내는 분"],
-} as const;
+} as const satisfies Record<typeof READING_LANGUAGES[number]["code"], readonly string[]>;
 
 export const CHRISTMAS_CARD_VERSES = {
   es: "Hoy les ha nacido en la ciudad de David un Salvador, que es Cristo el Señor.",
