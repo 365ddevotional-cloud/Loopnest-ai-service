@@ -5,13 +5,14 @@ import {Link} from 'wouter';
 import {useUser} from '@/contexts/UserContext';
 import {Button} from '@/components/ui/button';
 import {isAndroidReader} from '@/lib/android-reader';
-import {NATURAL_VOICE_PATH,NATURAL_VOICE_MONTHLY_LABEL,type NaturalVoiceStatus} from '@shared/natural-voice';
+import {NATURAL_VOICE_PATH,NATURAL_VOICE_MONTHLY_LABEL,type NaturalVoiceStatus,AUDIOBOOK_MUSIC_COMBO_MONTHLY_LABEL,type ComboPreviewQuote} from '@shared/natural-voice';
 
 export default function NaturalVoiceLibrary(){
  const {user,getIdToken,emailVerified}=useUser();const [accepted,setAccepted]=useState(false);const [search,setSearch]=useState('');
  async function call(path:string,body?:object){const token=await getIdToken();const response=await fetch('/api/natural-voice/'+path,{method:body?'POST':'GET',headers:{...(token?{Authorization:`Bearer ${token}`}:{ }),...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined});const data=await response.json();if(!response.ok)throw Error(data.message||'Please try again shortly.');return data;}
  const status=useQuery<NaturalVoiceStatus>({queryKey:['natural-voice',user?.uid],queryFn:()=>call('status'),staleTime:0,retry:false,refetchInterval:30000});
  const books=useQuery<{id:string;title:string;author?:string;artworkUrl?:string}[]>({queryKey:['natural-voice-library'],queryFn:()=>call('library'),retry:false});
+ const combo=useQuery<ComboPreviewQuote>({queryKey:['audiobook-music-combo-preview'],queryFn:()=>call('combo-preview'),enabled:!isAndroidReader(),retry:false,staleTime:300000});
  const subscribe=useMutation({mutationFn:()=>call('checkout',{acceptedMonthlyPrice:accepted}),onSuccess:data=>window.location.assign(data.url)});
  const cancel=useMutation({mutationFn:()=>call('cancel',{}),onSuccess:()=>void status.refetch()});
  const active=status.data?.active;const visible=books.data?.filter(b=>b.title.toLowerCase().includes(search.toLowerCase()));
@@ -38,6 +39,14 @@ export default function NaturalVoiceLibrary(){
    </>}
    {(subscribe.error||cancel.error)&&<p role="alert">{subscribe.error?.message||cancel.error?.message}</p>}
   </section>
+  {!isAndroidReader()&&<section className="mt-6 space-y-3 rounded-xl border border-orange-300 p-5" aria-label="Audiobook and music combo">
+   <h2 className="text-xl font-bold">Audiobook &amp; SpiritTone Gold Combo</h2>
+   <p className="text-2xl font-bold">{AUDIOBOOK_MUSIC_COMBO_MONTHLY_LABEL} USD per month</p>
+   {combo.data?.currency&&combo.data.currency!=='USD'&&typeof combo.data.estimateMajor==='number'&&<p className="text-sm">Estimated local price: {new Intl.NumberFormat(undefined,{style:'currency',currency:combo.data.currency}).format(combo.data.estimateMajor)} per month.</p>}
+   <ul className="list-disc space-y-1 pl-5"><li>Audiobook Membership benefits</li><li>Ten eligible gospel songs each billing month, in two selections of five</li><li>Music downloads in MP3 and MP4 where the selected edition supports them, with artwork, lyrics and English translations where available</li><li>Cancel monthly renewal at any time</li></ul>
+   <p role="status" className="text-sm font-semibold">Coming soon — enrollment is not open. Regional prices and download eligibility will be confirmed before checkout.</p>
+   <p className="text-sm text-muted-foreground">PDF book downloads are separate.</p>
+  </section>}
   <h2 className="mt-8 font-serif text-2xl font-bold">Choose a book</h2>
   <label className="mt-4 block">Search books<input className="mt-1 block min-h-11 w-full rounded border bg-background p-3" value={search} onChange={e=>setSearch(e.target.value)}/></label>
   {books.error&&<p role="alert">{books.error.message}</p>}

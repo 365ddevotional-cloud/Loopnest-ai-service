@@ -4,6 +4,10 @@ import {pool} from './db';
 import {getDownloadAccess} from './download-access';
 import {isAndroidReaderRequest} from './android-reader';
 import {NATURAL_VOICE_MONTHLY_CENTS,NATURAL_VOICE_MONTHLY_LABEL,NATURAL_VOICE_PLAN,NATURAL_VOICE_PATH} from '../shared/natural-voice';
+import {musicCountryFromRequest} from './music-location';
+import {shopRate} from './shop-estimates';
+import {shopCurrencies} from '../shared/shop-countries';
+import {comboPreviewQuote} from '../shared/natural-voice';
 import {naturalHash,naturalPaidPeriod} from './natural-voice-policy';
 
 export type NaturalIdentity={uid:string;email?:string;email_verified?:boolean};
@@ -34,6 +38,10 @@ export function createNaturalBilling(stripe:Stripe|null,viewer:(req:Request)=>Pr
  async function requireAccess(req:Request){const access=await entitlement(req);if(!access.active)naturalFail(402,`An active ${NATURAL_VOICE_MONTHLY_LABEL} monthly Audiobook Membership is required.`);return access;}
  const wrap=(handler:any)=>async(req:any,res:any)=>{res.set('Cache-Control','private, no-store');try{await handler(req,res);}catch(e:any){res.status(e.status>=400&&e.status<500?e.status:503).json({message:e.status>=400&&e.status<500?e.message:'Audiobooks are temporarily unavailable. Please try again shortly.'});}};
  function register(app:Express){
+  app.get('/api/natural-voice/combo-preview',wrap(async(req:Request,res:any)=>{
+   const country=musicCountryFromRequest(req);const currency=country?shopCurrencies[country]||'USD':'USD';
+   res.json(comboPreviewQuote(currency,currency==='NGN'?undefined:await shopRate(currency)));
+  }));
   app.get('/api/natural-voice/status',wrap(async(req:Request,res:any)=>{
    const access=req.get('authorization')?await entitlement(req):{active:false};
    res.json({enabled:configured()&&!!stripe,...access,user:undefined,monthlyCents:NATURAL_VOICE_MONTHLY_CENTS,currency:'USD',trialDays:0,voice:'Sola · Natural · English'});
