@@ -5,6 +5,7 @@ import { format, parseISO } from "date-fns";
 import { Link } from "wouter";
 import { Loader2 } from "lucide-react";
 import { useScriptureText } from "@/hooks/use-scripture";
+import { isAndroidReader } from "@/lib/android-reader";
 import { splitPrayerCounselingInvitation } from "@/lib/prayerCounselingInvitation";
 
 function PublicFooter() {
@@ -423,6 +424,11 @@ export default function PublicDevotionalToday() {
           </section>
         )}
 
+        {!isAndroidReader() && <section style={{marginTop:"3rem",padding:"1.5rem",border:"1px solid #e5e2da",borderRadius:"12px"}} aria-label="Continue your devotional journey">
+          <h2 style={{fontSize:"1.3rem",fontWeight:600,marginTop:0}}>Continue your devotional journey</h2>
+          <p style={{lineHeight:1.7}}>Explore this week's books, audiobook library and gospel music for further encouragement.</p>
+          <div style={{display:"flex",flexWrap:"wrap",gap:"1rem"}}><Link href="/shop">Explore books and music</Link><Link href="/shop/natural-voice">Natural Voice Books</Link></div>
+        </section>}
         <div
           style={{
             marginTop: "4rem",
