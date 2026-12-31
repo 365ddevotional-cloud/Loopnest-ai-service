@@ -1,7 +1,7 @@
 import { translateAppText as tx } from "@/utils/i18n";
 import { useState, useEffect, useRef } from "react";
 import { Link, useLocation } from "wouter";
-import { Calendar, Settings, Info, BookOpen, Heart, ShoppingBag, MessageCircleHeart, HelpCircle, LogOut, LogIn, Menu, X, Bell, BellOff, Book, GraduationCap, Star, HandHeart, Sparkles, Inbox, Music2, Library, UserCircle, Building2, ChevronDown, Smartphone } from "lucide-react";
+import { Calendar, Settings, Info, BookOpen, Heart, ShoppingBag, MessageCircleHeart, HelpCircle, LogOut, LogIn, Menu, X, Bell, BellOff, Book, GraduationCap, Star, HandHeart, Sparkles, Inbox, Music2, Library, UserCircle, Building2, ChevronDown, Smartphone, Mail } from "lucide-react";
 import { useMusicPlayer } from "@/contexts/MusicPlayerContext";
 import { GameConsoleIcon } from "@/interactive/GameConsoleIcon";
 import { SiYoutube } from "react-icons/si";
@@ -251,6 +251,8 @@ export function Header() {
     { href: "/archive", label: t("archive"), icon: Calendar, external: false },
     { href: "/bible", label: t("bible"), icon: Book, external: false },
     { href: "/sunday-school", label: t("sundaySchool"), icon: GraduationCap, external: false },
+    { href: "/daily-email", label: "Daily devotional by email", icon: Mail, external: false },
+    { href: "/childrens-corner", label: "Children’s Corner", icon: Heart, external: false },
     { href: "/daily-promise", label: t("ui_promises"), icon: Sparkles, external: false },
     { href: "/music", label: "SpiritTone Music", icon: Music2, external: false },
     { href: "https://www.youtube.com/@365DailyDevotional", label: "YouTube", icon: SiYoutube, external: true },
@@ -600,6 +602,8 @@ export function Header() {
                   label={t("sundaySchool")}
                   data-testid="link-sunday-school-nav-mobile"
                 />
+                <MobileNavItem onClick={() => navigateWithTransition("/daily-email")} isActive={location === "/daily-email"} icon={Mail} label="Daily devotional by email" data-testid="link-daily-email-mobile" />
+                <MobileNavItem onClick={() => navigateWithTransition("/childrens-corner")} isActive={location === "/childrens-corner"} icon={Heart} label="Children’s Corner" data-testid="link-childrens-corner-mobile" />
                 <MobileNavItem
                   onClick={() => navigateWithTransition("/daily-promise")}
                   isActive={location === "/daily-promise"}

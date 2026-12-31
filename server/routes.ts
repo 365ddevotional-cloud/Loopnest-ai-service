@@ -1,3 +1,4 @@
+import { createDailyEmailService } from "./daily-devotional-email";
 import { activeLyrics } from "./active-lyrics";
 import { withLyrics } from "./song-lyrics";
 import { publishMotion } from "./publish-motion";
@@ -254,6 +255,10 @@ export async function registerRoutes(
   catch { console.error("[Ministry Shop] Shop tables could not be prepared."); }
   const verifyShopToken = async (token: string) => (await import("./firebase-admin")).auth.verifyIdToken(token);
   registerMinistryShopRoutes(app, verifyShopToken);
+  const dailyEmail = createDailyEmailService({pool:conversationPool,verifyToken:verifyShopToken,readDevotional:date=>storage.getDevotionalByDate(date)});
+  await dailyEmail.setup();
+  dailyEmail.register(app);
+  dailyEmail.start();
   void publishMotion().catch(e=>{
     const stage=/^(delivery [0-9]+|checksum|release validation|new title conflict|existing title conflict|inactive song)$/.test(e?.message)?e.message:e?.code || e?.name;
     console.error("Motion import stopped",stage);

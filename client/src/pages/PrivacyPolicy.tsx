@@ -8,7 +8,7 @@ export default function PrivacyPolicy() {
       <div className="text-center mb-12 space-y-4">
         <h1 className="font-serif text-4xl md:text-5xl font-bold text-primary">Privacy Policy</h1>
         <div className="decorative-divider" />
-        <p className="text-muted-foreground">Last updated: October 2026</p>
+        <p className="text-muted-foreground">Last updated: December 2026</p>
       </div>
 
       <Card className="bg-card border-card-border shadow-xl shadow-primary/10 overflow-hidden">
@@ -38,6 +38,12 @@ export default function PrivacyPolicy() {
           <Separator className="bg-primary/10" />
 
           <section className="space-y-4">
+            <h2 className="font-serif text-xl font-bold text-primary">Optional Daily Devotional Emails</h2>
+            <p>We send daily devotionals only after a verified account opts in. We store the account identifier, email address, delivery preference and consent date, and use Brevo to deliver the requested emails. We retain a pseudonymous delivery-attempt record for approximately 30 days to prevent repeated delivery. Unsubscribe in your email preferences or using the unsubscribe link in each message; this removes the active subscription.</p>
+          </section>
+          <Separator className="bg-primary/10" />
+
+          <section className="space-y-4">
             <h2 className="font-serif text-xl font-bold text-primary">Third-Party Services</h2>
             <p>
               This app may rely on platform services required to operate (such as hosting or app store distribution). These services may collect limited technical information as required by their own policies.
@@ -49,7 +55,7 @@ export default function PrivacyPolicy() {
           <section className="space-y-4">
             <h2 className="font-serif text-xl font-bold text-primary">Children's Privacy</h2>
             <p>
-              This app is intended for a general audience and does not knowingly collect data from children under 13.
+              This app is intended for a general audience and does not knowingly collect data from children under 13. Children’s Corner provides reading and quizzes without requiring an account, asking for personal information, storing quiz answers, or recording audience-analytics events from that page. Parents and caregivers are encouraged to read together with children.
             </p>
           </section>
 

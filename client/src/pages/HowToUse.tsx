@@ -1,4 +1,4 @@
-import { BookOpen, Heart, MessageCircle, Music2, Gift, Book, Menu, Archive, Shield } from "lucide-react";
+import { BookOpen, Heart, MessageCircle, Music2, Gift, Book, Menu, Archive, Shield, Mail } from "lucide-react";
 import { useLocation } from "wouter";
 import { motion } from "framer-motion";
 import { useAuth } from "@/contexts/AuthContext";
@@ -20,6 +20,9 @@ interface OnboardingItem {
 }
 
 const ONBOARDING_ITEMS: OnboardingItem[] = [
+  {icon: Mail, title: "Receive devotionals by email", description: "Open Daily devotional by email from the home page or Daily Faith menu. Sign in and verify your email, choose a full English devotional or short reading with a link, check the consent box and select Subscribe for free. Deliveries are attempted between 7 and 11 a.m. Central time, subject to available free email credits. Change your format or unsubscribe in the same page or via the link in every email.", note: "The initial release has 50 free places. Reading in the app is always available.", action: {type:"route",path:"/daily-email"}},
+  {icon: Heart, title: "Children’s Corner", description: "Open Children’s Corner from the home page or Daily Faith menu. Pick an illustrated story, read the Bible reference and story, discuss the lesson, pray together, and try the quiz. Children may try again or choose a new story without signing in. Quiz answers are not stored.", note: "Designed for family or teacher-guided reading.", action:{type:"route",path:"/childrens-corner"}},
+
   {
     icon: BookOpen,
     title: "Read the Daily Devotional",

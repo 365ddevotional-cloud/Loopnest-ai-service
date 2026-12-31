@@ -5,7 +5,7 @@ import { DevotionalCard } from "@/components/DevotionalCard";
 import { DailyBibleVerse } from "@/components/DailyBibleVerse";
 import { SongOfTheWeek, SongMiniCard } from "@/components/SongOfTheWeek";
 import { useState } from "react";
-import { Loader2, BookX, WifiOff, Globe2, Bell, BookOpen } from "lucide-react";
+import { Loader2, BookX, WifiOff, Globe2, Bell, BookOpen, Mail, Heart } from "lucide-react";
 import { GameConsoleIcon } from "@/interactive/GameConsoleIcon";
 import { Button } from "@/components/ui/button";
 import { Link } from "wouter";
@@ -125,6 +125,10 @@ export default function Home() {
       <div id="home-quick-guide-panel" hidden={!quickGuideOpen} className="rounded-lg border border-border/70 bg-card px-3 py-2 text-sm">
         <p>Scroll to the daily message for Scripture, reflection, prayer points, and declarations. Use the menu for the Bible, past devotionals, prayer requests, and music.</p>
         <Link href="/how-to-use" className="mt-2 inline-block font-medium text-primary underline">See all tips and replay the tour</Link>
+      </div>
+      <div className="grid grid-cols-2 gap-2 sm:gap-3" data-testid="home-community-links">
+        <Link href="/daily-email" className="flex min-w-0 items-center gap-2 rounded-lg border bg-card p-3 text-sm font-semibold text-foreground hover:bg-muted"><Mail className="size-5 shrink-0 text-primary" aria-hidden="true"/><span>Daily devotional by email</span></Link>
+        <Link href="/childrens-corner" className="flex min-w-0 items-center gap-2 rounded-lg border bg-card p-3 text-sm font-semibold text-foreground hover:bg-muted"><Heart className="size-5 shrink-0 text-primary" aria-hidden="true"/><span>Children’s Corner</span></Link>
       </div>
       <div className="grid grid-cols-2 gap-2 sm:gap-4" data-testid="home-reading-links">
         {continuation && <Link href={continuation.href} onClick={() => trackContinueReading(continuation.href)} className="flex min-w-0 items-start gap-1.5 rounded py-1 text-[0.875rem] font-semibold leading-tight text-primary underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary sm:text-base" data-testid="continue-reading">

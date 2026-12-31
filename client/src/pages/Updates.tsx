@@ -11,6 +11,12 @@ export default function Updates() {
       <meta property="og:description" content="Read, pray, and explore worship music with our updated quick tour and guide." />
     </Helmet>
     <article className="max-w-3xl mx-auto py-8 md:py-12 space-y-8" data-testid="community-update-post">
+      <section className="rounded-xl border border-primary/20 bg-card p-5 md:p-8 space-y-4 leading-relaxed">
+        <p className="text-sm font-semibold uppercase tracking-wide text-primary">Community update · December 2026</p>
+        <h2 className="font-serif text-2xl md:text-3xl font-bold">Read together, or receive your devotional by email</h2>
+        <p>Families can explore six illustrated Bible stories with simple lessons, prayers and quizzes in Children’s Corner. Prefer reading in your inbox? Verified account holders can opt in to full English devotionals or a short reading with a link, subject to available free email places.</p>
+        <div className="flex flex-wrap gap-3"><Link href="/childrens-corner"><Button>Children’s Corner</Button></Link><Link href="/daily-email"><Button variant="outline">Daily devotional by email</Button></Link></div>
+      </section>
       <header className="space-y-4">
         <p className="text-sm font-semibold uppercase tracking-wide text-primary">Community update · October 4, 2026</p>
         <h1 className="font-serif text-3xl md:text-5xl font-bold text-foreground">A simpler start to your daily devotional</h1>

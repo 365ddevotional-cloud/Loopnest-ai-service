@@ -30,6 +30,8 @@ import { useMusicPlayer } from "@/contexts/MusicPlayerContext";
 import { useOfflineSync } from "@/hooks/use-offline-sync";
 import { useLanguageAutoApply } from "@/components/LanguageSwitcher";
 import Home from "@/pages/Home";
+import DailyEmail, {DailyEmailUnsubscribe} from "@/pages/DailyEmail";
+import ChildrensCorner from "@/pages/ChildrensCorner";
 import { HolidayWelcome } from "@/components/HolidayWelcome";
 import { HolidayEffects } from "@/components/HolidayEffects";
 import { HolidaySeasonProvider, useHolidaySeason } from "@/contexts/HolidaySeasonContext";
@@ -241,6 +243,7 @@ const Router = memo(function Router() {
       <Route path="/music/:slug"><Suspense fallback={<FeaturePageFallback />}><SongDetail /></Suspense></Route>
       <Route path="/music"><Suspense fallback={<FeaturePageFallback />}><Music /></Suspense></Route>
       <Route path="/signin" component={SignIn} />
+      <Route path="/daily-email" component={DailyEmail} />
       <Route path="/my-library" component={MyLibrary} />
       <Route path="/account" component={AccountPage} />
       <Route path="/devotional/today" component={PublicDevotionalToday} />
@@ -373,6 +376,11 @@ function AppContent() {
 }
 
 function App() {
+  const [location] = useLocation();
+  // These standalone routes do not mount account, notifications, music or audience analytics providers.
+  if (location === "/childrens-corner" || location === "/daily-email/unsubscribe") {
+    return <ThemeProvider>{location === "/childrens-corner" ? <ChildrensCorner /> : <DailyEmailUnsubscribe />}</ThemeProvider>;
+  }
   return (
     <HelmetProvider>
       <QueryClientProvider client={queryClient}>
