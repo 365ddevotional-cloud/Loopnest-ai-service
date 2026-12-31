@@ -326,6 +326,7 @@ export async function registerMinistryShopCommerce(app: Express, verifyToken: Ve
     res.set("Cache-Control","private, no-store");
     try {
       const {uid} = await viewer(req);
+      await naturalVoice.reconcile(uid);
       // A returning buyer may arrive before the Stripe webhook or after a missed renewal event.
       if (stripe && process.env.SPIRITTONE_GOLD_PRICE_ID) {
         const checkout = await db.execute<{session_id:string}>(sql`SELECT session_id FROM spirittone_gold_checkout WHERE firebase_uid=${uid}`);
@@ -363,6 +364,7 @@ export async function registerMinistryShopCommerce(app: Express, verifyToken: Ve
     res.set("Cache-Control","private, no-store");
     try {
       const {uid} = await viewer(req);
+      await naturalVoice.reconcile(uid);
       const parsed = z.object({invoice:z.string().min(1).max(255),request:z.string().uuid(),
         songs:z.array(z.string().min(1).max(128)).length(5)}).strict().safeParse(req.body);
       if (!parsed.success || new Set(parsed.data.songs).size !== 5) issue(400,"Choose five different songs.");
@@ -390,13 +392,14 @@ export async function registerMinistryShopCommerce(app: Express, verifyToken: Ve
     } catch(error) {sendError(res,error);}
   });
 
-  registerGoldBilling(app, { stripe, viewer, sendError, verifyPackages: async () => {
+  const verifyPackages = async () => {
     const songs = await eligibleGoldSongs();
     if (songs.length < 10) issue(409,"Ten eligible song packages are required to open enrollment.");
     await verifyStoredAssets(songs.slice(0,10).map(song=>song.file));
-  } });
+  };
+  registerGoldBilling(app, { stripe, viewer, sendError, verifyPackages });
   const audiobooks = registerShopAudiobooks(app, {viewer,confirm,r2,bucket,requireAdmin});
-  const naturalVoice = registerNaturalVoice(app,{stripe,viewer,r2,bucket});
+  const naturalVoice = registerNaturalVoice(app,{stripe,viewer,r2,bucket,verifyPackages});
 
   app.get("/api/ministry-shop/prices", async (req, res) => {
     res.setHeader("Cache-Control", "private, no-store");
