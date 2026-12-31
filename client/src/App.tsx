@@ -30,44 +30,21 @@ import { useMusicPlayer } from "@/contexts/MusicPlayerContext";
 import { useOfflineSync } from "@/hooks/use-offline-sync";
 import { useLanguageAutoApply } from "@/components/LanguageSwitcher";
 import Home from "@/pages/Home";
-import DailyEmail, {DailyEmailUnsubscribe} from "@/pages/DailyEmail";
 import ChildrensCorner from "@/pages/ChildrensCorner";
 import { HolidayWelcome } from "@/components/HolidayWelcome";
 import { HolidayEffects } from "@/components/HolidayEffects";
 import { HolidaySeasonProvider, useHolidaySeason } from "@/contexts/HolidaySeasonContext";
 import { getHolidayWelcome } from "@/lib/holiday-welcome";
 import Archive from "@/pages/Archive";
-import AdminLogin from "@/pages/AdminLogin";
-import About from "@/pages/About";
-import Updates from "@/pages/Updates";
-import Promotions from "@/pages/Promotions";
-import Discipleship from "@/pages/Discipleship";
-import PrayerCounseling from "@/pages/PrayerCounseling";
-import MyPrayerRequests from "@/pages/MyPrayerRequests";
 import SingleDevotional from "@/pages/SingleDevotional";
-import PrivacyPolicy from "@/pages/PrivacyPolicy";
-import TermsOfUse from "@/pages/TermsOfUse";
-import Disclaimer from "@/pages/Disclaimer";
-import ChurchModePolicyPage from "@/pages/ChurchModePolicyPage";
-import Contact from "@/pages/Contact";
-import ContactCompose from "@/pages/ContactCompose";
-import GeneralInquiries from "@/pages/GeneralInquiries";
-import Feedback from "@/pages/Feedback";
-import Partnership from "@/pages/Partnership";
-import Support from "@/pages/Support";
-import HowToUse from "@/pages/HowToUse";
 import PublicDevotionalToday from "@/pages/PublicDevotionalToday";
 import PublicArchive from "@/pages/PublicArchive";
 import SundaySchool from "@/pages/SundaySchool";
 import SundaySchoolTranslation from "@/pages/SundaySchoolTranslation";
 import SundaySchoolLessonPage from "@/pages/SundaySchoolLesson";
-import TestimonyWall from "@/pages/TestimonyWall";
 import QuickPrayer from "@/pages/QuickPrayer";
 import DailyPromise from "@/pages/DailyPromise";
-import Inbox from "@/pages/Inbox";
-import SignIn from "@/pages/SignIn";
 import MyLibrary from "@/pages/MyLibrary";
-import AccountPage from "@/pages/AccountPage";
 import OfflineContent from "@/pages/OfflineContent";
 import { OfflineStatusBanner } from "@/components/OfflineStatusBanner";
 import PromisePopup from "@/components/PromisePopup";
@@ -76,6 +53,31 @@ import { lazy, Suspense, memo } from "react";
 import { Loader2 } from "lucide-react";
 import { BIBLE_CARD_EDITOR_PATH } from "@/share/cardCampaign";
 // Keep large feature pages out of the first-load bundle.
+// Online/account/support screens load only when opened. Reading and offline screens stay eager.
+const AdminLogin = lazy(() => import("@/pages/AdminLogin"));
+const About = lazy(() => import("@/pages/About"));
+const Updates = lazy(() => import("@/pages/Updates"));
+const Promotions = lazy(() => import("@/pages/Promotions"));
+const Discipleship = lazy(() => import("@/pages/Discipleship"));
+const PrayerCounseling = lazy(() => import("@/pages/PrayerCounseling"));
+const MyPrayerRequests = lazy(() => import("@/pages/MyPrayerRequests"));
+const PrivacyPolicy = lazy(() => import("@/pages/PrivacyPolicy"));
+const TermsOfUse = lazy(() => import("@/pages/TermsOfUse"));
+const Disclaimer = lazy(() => import("@/pages/Disclaimer"));
+const ChurchModePolicyPage = lazy(() => import("@/pages/ChurchModePolicyPage"));
+const Contact = lazy(() => import("@/pages/Contact"));
+const ContactCompose = lazy(() => import("@/pages/ContactCompose"));
+const GeneralInquiries = lazy(() => import("@/pages/GeneralInquiries"));
+const Feedback = lazy(() => import("@/pages/Feedback"));
+const Partnership = lazy(() => import("@/pages/Partnership"));
+const Support = lazy(() => import("@/pages/Support"));
+const HowToUse = lazy(() => import("@/pages/HowToUse"));
+const TestimonyWall = lazy(() => import("@/pages/TestimonyWall"));
+const Inbox = lazy(() => import("@/pages/Inbox"));
+const SignIn = lazy(() => import("@/pages/SignIn"));
+const AccountPage = lazy(() => import("@/pages/AccountPage"));
+const DailyEmail = lazy(() => import("@/pages/DailyEmail"));
+const DailyEmailUnsubscribe = lazy(() => import("@/pages/DailyEmail").then(m => ({ default: m.DailyEmailUnsubscribe })));
 const Admin = lazy(() => import("@/pages/Admin"));
 const Bible = lazy(() => import("@/pages/Bible"));
 const BibleCardStudio = lazy(() => import("@/pages/BibleCardStudio"));
@@ -175,6 +177,7 @@ function ChurchGateway() {
 
 const Router = memo(function Router() {
   return (
+    <Suspense fallback={<FeaturePageFallback />}>
     <Switch>
       {/* Group Mode routes */}
       <Route path="/groups/create" component={() => <Suspense fallback={<GroupPageFallback />}><GroupCreate /></Suspense>} />
@@ -278,6 +281,7 @@ const Router = memo(function Router() {
       <Route path="/loopnest/builder" component={LoopNestSeparated} />
       <Route component={NotFound} />
     </Switch>
+    </Suspense>
   );
 });
 
@@ -379,7 +383,7 @@ function App() {
   const [location] = useLocation();
   // These standalone routes do not mount account, notifications, music or audience analytics providers.
   if (location === "/childrens-corner" || location === "/daily-email/unsubscribe") {
-    return <ThemeProvider>{location === "/childrens-corner" ? <ChildrensCorner /> : <DailyEmailUnsubscribe />}</ThemeProvider>;
+    return <ThemeProvider><Suspense fallback={<FeaturePageFallback />}>{location === "/childrens-corner" ? <ChildrensCorner /> : <DailyEmailUnsubscribe />}</Suspense></ThemeProvider>;
   }
   return (
     <HelmetProvider>

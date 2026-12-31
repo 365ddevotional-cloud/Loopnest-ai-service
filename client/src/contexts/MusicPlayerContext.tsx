@@ -1,4 +1,5 @@
-import Hls from "hls.js";
+import type Hls from "hls.js";
+import { selectMusicSource, onCurrentMusicSource } from "@/lib/music-stream-source";
 import { queryClient } from "@/lib/queryClient";
 import { trackFeatureUsage } from "@/lib/feature-usage";
 import { createContext, useContext, useState, useEffect, useRef, useCallback, useMemo, type ReactNode } from "react";
@@ -142,6 +143,7 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
   }
   const pendingReadyRef = useRef<(() => void) | null>(null);
   const playRequestRef = useRef(0);
+  const pendingSourceRef = useRef<number | null>(null);
 
   const [currentSong, setCurrentSong] = useState<Song | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -465,6 +467,8 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
       audio.removeEventListener("error", onError);
       if (pendingReadyRef.current) audio.removeEventListener("loadedmetadata", pendingReadyRef.current);
       if (dbSyncRef.current) clearTimeout(dbSyncRef.current);
+      ++playRequestRef.current;
+      pendingSourceRef.current = null;
       audio.pause();
       hls.current?.destroy(); hls.current=null;
     };
@@ -546,6 +550,7 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
       pendingReadyRef.current = null;
     }
     const request = ++playRequestRef.current;
+    pendingSourceRef.current = null;
     const saved = recentlyPlayedRef.current.find(r => r.songId === song.id);
     const startPos = (settingsRef.current.rememberPosition && saved && saved.progressPercent < 95)
       ? saved.lastPosition : 0;
@@ -555,20 +560,14 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
     hls.current=null;
     const weekly = queryClient.getQueryData<Song[]>(["/api/songs/featured","list"]);
     const full = weekly ? weekly.some(s=>s.id===song.id) : "weeklyStream" in song && song.weeklyStream;
-    const stream = `/api/songs/${song.id}/listen/index.m3u8`;
-    if(full && audio.canPlayType?.("application/vnd.apple.mpegurl")) audio.src=stream;
-    else if(full && Hls.isSupported()) {
-      const instance = new Hls({maxBufferLength:24,manifestLoadingTimeOut:65000});
-      hls.current=instance;
-      instance.loadSource(stream);
-      instance.attachMedia(audio);
-      instance.on(Hls.Events.ERROR,(_,e)=>{
-        if(e.fatal && hls.current===instance){
-          instance.destroy(); hls.current=null;
-          setPlaybackError("The stream is unavailable. Please try again.");
-        }
-      });
-    } else audio.src = `/api/songs/${song.id}/audio`;
+    const source = selectMusicSource(song.id, Boolean(full), !!audio.canPlayType?.("application/vnd.apple.mpegurl"));
+    if (source instanceof Promise) {
+      // Remove the previous source while the on-demand HLS engine loads.
+      pendingSourceRef.current = request;
+      audio.removeAttribute("src");
+      audio.load();
+      setIsLoading(true);
+    }
     audio.playbackRate = settingsRef.current.defaultSpeed;
     setPlaybackError(null);
     setCurrentSong(song);
@@ -586,12 +585,34 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
     };
     pendingReadyRef.current = onReady;
     audio.addEventListener("loadedmetadata", onReady, { once: true });
-    // Call within the tap, rather than waiting for canplay and losing iOS
-    // user activation. The browser handles buffering after this request.
-    startMusicPlayback(audio).catch((error) => {
-      if (request !== playRequestRef.current || error?.name === "AbortError") return;
+    onCurrentMusicSource(source, () => request === playRequestRef.current, resolved => {
+      pendingSourceRef.current = null;
+      if (resolved.kind === "direct") audio.src = resolved.url;
+      else {
+        const { Hls } = resolved;
+        const instance = new Hls({ maxBufferLength: 24, manifestLoadingTimeOut: 65000 });
+        hls.current = instance;
+        instance.on(Hls.Events.ERROR, (_, e) => {
+          if (e.fatal && hls.current === instance) {
+            instance.destroy(); hls.current = null;
+            setIsLoading(false);
+            setPlaybackError("The stream is unavailable. Please try again.");
+          }
+        });
+        instance.loadSource(resolved.url);
+        instance.attachMedia(audio);
+      }
+      audio.playbackRate = settingsRef.current.defaultSpeed;
+      // Direct/iOS sources execute synchronously inside the original tap.
+      startMusicPlayback(audio).catch(error => {
+        if (request !== playRequestRef.current || error?.name === "AbortError") return;
+        setIsLoading(false);
+        setPlaybackError("Playback could not start. Press Play to try again.");
+      });
+    }, () => {
+      pendingSourceRef.current = null;
       setIsLoading(false);
-      setPlaybackError("Playback could not start. Press Play to try again.");
+      setPlaybackError("The music player could not load. Press Play to retry.");
     });
 
     // Update recently played immediately
@@ -616,11 +637,12 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
 
   const togglePlay = useCallback(() => {
     const audio = audioRef.current;
-    if (!audio.src) return;
-    if (audio.error && currentSongRef.current) {
+    if (pendingSourceRef.current !== null) return;
+    if ((!audio.src || audio.error) && currentSongRef.current) {
       playSongRef.current(currentSongRef.current);
       return;
     }
+    if (!audio.src) return;
     if (audio.paused) {
       setPlaybackError(null);
       startMusicPlayback(audio).catch((error) => {
@@ -656,6 +678,7 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
       savePositionRef.current(song, audio.currentTime, audio.duration || 0);
     }
     ++playRequestRef.current;
+    pendingSourceRef.current = null;
     if (pendingReadyRef.current) audio.removeEventListener("loadedmetadata", pendingReadyRef.current);
     pendingReadyRef.current = null;
     audio.pause();
