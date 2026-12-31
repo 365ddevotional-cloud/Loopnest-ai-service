@@ -22,7 +22,7 @@ export default function SignIn() {
   const pendingAction = params.get("action") || "";
   const pendingSongId = params.get("songId") ? Number(params.get("songId")) : null;
 
-  const { user, loading, emailVerified, signIn, signUp, resetPassword, getIdToken, signUserOut, resendVerification, checkEmailVerified } = useUser();
+  const { user, loading, emailVerified, signIn, signInWithGoogle, signUp, resetPassword, getIdToken, signUserOut, resendVerification, checkEmailVerified } = useUser();
   const { toast } = useToast();
 
   const tabParam = params.get("tab");
@@ -35,6 +35,8 @@ export default function SignIn() {
   const [showPw, setShowPw] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+  const [googleSubmitting, setGoogleSubmitting] = useState(false);
+  const [googleError, setGoogleError] = useState("");
   const [resetSent, setResetSent] = useState(false);
   const [signedUpAwaitingVerification, setSignedUpAwaitingVerification] = useState(false);
 
@@ -84,8 +86,21 @@ export default function SignIn() {
     setLocation(returnUrl);
   };
 
+  const handleGoogleSignIn = async () => {
+    if (submitting || googleSubmitting) return;
+    setGoogleError("");
+    setGoogleSubmitting(true);
+    try {
+      const result = await signInWithGoogle();
+      if (!result.success) setGoogleError(result.error ?? "Google sign-in failed. Please try again.");
+    } finally {
+      setGoogleSubmitting(false);
+    }
+  };
+
   const handleSignIn = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (googleSubmitting || submitting) return;
     setError("");
     setSignInErrIsCredential(false);
     setSubmitting(true);
@@ -103,6 +118,7 @@ export default function SignIn() {
 
   const handleSignUp = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (googleSubmitting || submitting) return;
     setError("");
     setEmailInUse(null);
     if (password !== confirmPassword) {
@@ -182,6 +198,7 @@ export default function SignIn() {
     setPassword("");
     setConfirmPassword("");
     setError("");
+    setGoogleError("");
     setInitialSendFailed(false);
     setInitialSendErrorCode(undefined);
     setVerifyMsg(null);
@@ -194,6 +211,7 @@ export default function SignIn() {
 
   const handleReset = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (googleSubmitting || submitting) return;
     setError("");
     setSubmitting(true);
     const result = await resetPassword(email);
@@ -229,11 +247,11 @@ export default function SignIn() {
                   <AlertDescription> {tx("We could not send the verification email")} {initialSendErrorCode ? ` (${initialSendErrorCode})` : ""}{tx(". Please tap")} <strong>{tx("Resend")}</strong> {tx("to try again, or use a different email address.")} </AlertDescription>
                 </Alert>
               ) : (
-                <p className="text-sm text-foreground"> {tx("A verification link was sent to")}{" "}
+                <p className="text-sm text-foreground"> {tx("Please verify your email address:")}{" "}
                   <span className="font-semibold">{user.email}</span>.
                 </p>
               )}
-              <p className="text-xs text-muted-foreground"> {tx("Check your inbox and spam folder. Once you verify, tap the button below.")} </p>
+              <p className="text-xs text-muted-foreground"> {tx("Check your inbox and spam folder, or use Resend Verification Email to request a link. Once you verify, tap the button below.")} </p>
             </div>
 
             {verifyMsg && (
@@ -351,11 +369,47 @@ export default function SignIn() {
         )}
       </div>
 
+      {tab !== "reset" && (
+        <div className="mb-5 space-y-3 px-1">
+          <Button
+            type="button"
+            variant="outline"
+            size="lg"
+            className="w-full min-h-12 bg-white text-slate-800 border-slate-300 hover:bg-slate-100 hover:text-slate-900"
+            disabled={submitting || googleSubmitting}
+            onClick={handleGoogleSignIn}
+            data-testid="button-google-signin"
+          >
+            {googleSubmitting ? <Loader2 className="w-5 h-5 animate-spin" /> : (
+              <svg aria-hidden="true" width="20" height="20" viewBox="0 0 48 48" focusable="false">
+                <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5Z"/>
+                <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.22 5.48-4.76 7.18l7.73 6C44.42 38.04 46.98 31.9 46.98 24.55Z"/>
+                <path fill="#FBBC05" d="M10.54 28.59A14.67 14.67 0 0 1 9.75 24c0-1.6.27-3.14.76-4.59l-7.98-6.19A23.91 23.91 0 0 0 0 24c0 3.87.93 7.53 2.56 10.78l7.98-6.19Z"/>
+                <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.91-5.8l-7.73-6c-2.15 1.45-4.92 2.3-8.18 2.3-6.26 0-11.57-4.22-13.46-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48Z"/>
+              </svg>
+            )}
+            {tx(googleSubmitting ? "Opening Google…" : "Continue with Google")}
+          </Button>
+          <p className="text-center text-xs text-muted-foreground">{tx("Choose your Google account. No devotional app password is needed.")}</p>
+          {googleError && (
+            <Alert variant="destructive" role="alert">
+              <AlertCircle className="w-4 h-4" />
+              <AlertDescription>{translateAccountError(googleError)}</AlertDescription>
+            </Alert>
+          )}
+          <div className="flex items-center gap-3 text-xs text-muted-foreground">
+            <span className="flex-1 border-t" />
+            <span>{tx("Or use your devotional account")}</span>
+            <span className="flex-1 border-t" />
+          </div>
+        </div>
+      )}
+
       <Tabs value={tab} onValueChange={(v) => { setTab(v as any); setError(""); setEmailInUse(null); setSignInErrIsCredential(false); setResetSent(false); }}>
         <TabsList className="w-full">
-          <TabsTrigger value="signin" className="flex-1" data-testid="tab-signin">{tx("Sign In")}</TabsTrigger>
-          <TabsTrigger value="signup" className="flex-1" data-testid="tab-signup">{tx("Create Account")}</TabsTrigger>
-          <TabsTrigger value="reset" className="flex-1" data-testid="tab-reset">{tx("Forgot Password")}</TabsTrigger>
+          <TabsTrigger disabled={submitting || googleSubmitting} value="signin" className="flex-1" data-testid="tab-signin">{tx("Sign In")}</TabsTrigger>
+          <TabsTrigger disabled={submitting || googleSubmitting} value="signup" className="flex-1" data-testid="tab-signup">{tx("Create Account")}</TabsTrigger>
+          <TabsTrigger disabled={submitting || googleSubmitting} value="reset" className="flex-1" data-testid="tab-reset">{tx("Forgot Password")}</TabsTrigger>
         </TabsList>
 
         {/* ── Sign In ── */}
@@ -401,7 +455,7 @@ export default function SignIn() {
                   </div>
                 </div>
                 <div className="space-y-1.5">
-                  <Label htmlFor="si-password">{tx("Password")}</Label>
+                  <Label htmlFor="si-password">{tx("Devotional account password")}</Label>
                   <div className="relative">
                     <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
                     <Input
@@ -424,7 +478,7 @@ export default function SignIn() {
                     </button>
                   </div>
                 </div>
-                <Button type="submit" className="w-full" disabled={submitting} data-testid="button-signin-submit">
+                <Button type="submit" className="w-full" disabled={submitting || googleSubmitting} data-testid="button-signin-submit">
                   {submitting ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : null} {tx("Sign In")} </Button>
               </form>
             </CardContent>
@@ -522,7 +576,7 @@ export default function SignIn() {
                   </div>
                 </div>
                 <p className="text-[11px] text-muted-foreground"> {tx("A verification email will be sent. Your account is free and does not require a subscription.")} </p>
-                <Button type="submit" className="w-full" disabled={submitting} data-testid="button-signup-submit">
+                <Button type="submit" className="w-full" disabled={submitting || googleSubmitting} data-testid="button-signup-submit">
                   {submitting ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : null} {tx("Create Free Account")} </Button>
               </form>}
             </CardContent>
@@ -571,7 +625,7 @@ export default function SignIn() {
                       />
                     </div>
                   </div>
-                  <Button type="submit" className="w-full" disabled={submitting} data-testid="button-reset-submit">
+                  <Button type="submit" className="w-full" disabled={submitting || googleSubmitting} data-testid="button-reset-submit">
                     {submitting ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : null} {tx("Send Reset Link")} </Button>
                 </form>
               )}

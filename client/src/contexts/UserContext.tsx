@@ -2,6 +2,8 @@ import { createContext, useContext, useState, useEffect, useCallback, type React
 import {
   onAuthStateChanged,
   signInWithEmailAndPassword,
+  GoogleAuthProvider,
+  signInWithPopup,
   createUserWithEmailAndPassword,
   sendPasswordResetEmail,
   sendEmailVerification,
@@ -9,6 +11,7 @@ import {
   type User,
 } from "firebase/auth";
 import { auth } from "@/lib/firebase";
+import { googleAuthError } from "@/lib/google-auth-errors";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 
@@ -22,6 +25,7 @@ interface UserContextType {
   emailVerified: boolean;
   getIdToken: () => Promise<string | null>;
   signIn: (email: string, password: string) => Promise<{ success: boolean; error?: string }>;
+  signInWithGoogle: () => Promise<{ success: boolean; error?: string }>;
   signUp: (email: string, password: string) => Promise<{ success: boolean; error?: string; emailSent?: boolean; emailErrorCode?: string }>;
   signUserOut: () => Promise<void>;
   resetPassword: (email: string) => Promise<{ success: boolean; error?: string }>;
@@ -35,6 +39,7 @@ const UserContext = createContext<UserContextType>({
   emailVerified: false,
   getIdToken: async () => null,
   signIn: async () => ({ success: false }),
+  signInWithGoogle: async () => ({ success: false }),
   signUp: async () => ({ success: false }),
   signUserOut: async () => {},
   resetPassword: async () => ({ success: false }),
@@ -170,6 +175,20 @@ export function UserProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  // Invoke directly on the user's click. Popup auth avoids third-party redirect
+  // storage restrictions on Safari. Firebase alone establishes UID and verification.
+  const signInWithGoogle = useCallback(async () => {
+    try {
+      const provider = new GoogleAuthProvider();
+      provider.setCustomParameters({ prompt: "select_account" });
+      await signInWithPopup(auth, provider);
+      return { success: true };
+    } catch (err: unknown) {
+      const code = typeof err === "object" && err !== null && "code" in err ? err.code : undefined;
+      return { success: false, error: googleAuthError(code) };
+    }
+  }, []);
+
   const signUp = useCallback(async (email: string, password: string) => {
     let cred: Awaited<ReturnType<typeof createUserWithEmailAndPassword>> | null = null;
 
@@ -282,6 +301,7 @@ export function UserProvider({ children }: { children: ReactNode }) {
         emailVerified: verifiedEmail,
         getIdToken,
         signIn,
+        signInWithGoogle,
         signUp,
         signUserOut,
         resetPassword,
