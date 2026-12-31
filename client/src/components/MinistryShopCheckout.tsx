@@ -282,7 +282,7 @@ export function GoldSandboxCheckout() {
     },
     onSuccess: result => { if (result.url) window.location.assign(result.url); },
   });
-  if (!availability.data?.enabled) return null;
+  if (!availability.data?.enabled) return isAndroidReader()?null:<section className="mt-4 space-y-3"><Link className="underline" href="/shop/natural-voice">View regional Gold and combo membership prices</Link>{user&&<Button variant="outline" disabled={action.isPending} onClick={()=>action.mutate('cancel')}>Cancel existing Gold renewal</Button>}{action.error&&<p role="alert">{action.error.message}</p>}{action.data?.cancelAtPeriodEnd&&<p>Renewal cancelled.</p>}</section>;
   if (!user) return <Link href="/signin?return=%2Fshop%2FsOkZu">Sign in to join SpiritTone Gold</Link>;
   return <section className="mt-4 space-y-3">
     <label className="flex items-center gap-2"><input type="checkbox" checked={accepted}
