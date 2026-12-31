@@ -15,26 +15,26 @@ export default function NaturalVoiceLibrary(){
  const subscribe=useMutation({mutationFn:()=>call('checkout',{acceptedMonthlyPrice:accepted}),onSuccess:data=>window.location.assign(data.url)});
  const cancel=useMutation({mutationFn:()=>call('cancel',{}),onSuccess:()=>void status.refetch()});
  const active=status.data?.active;const visible=books.data?.filter(b=>b.title.toLowerCase().includes(search.toLowerCase()));
- if(isAndroidReader()&&!active)return <main className="mx-auto max-w-3xl py-6"><h1 className="font-serif text-3xl font-bold">Natural Voice Books</h1><p className="mt-4">Sign in to access your existing Natural Voice subscription.</p>{!user&&<Button asChild className="mt-4"><Link href={'/signin?return='+encodeURIComponent(NATURAL_VOICE_PATH)}>Sign in</Link></Button>}{status.isPending&&<p role="status">Checking access…</p>}{status.error&&<p role="alert">{status.error.message}</p>}</main>;
+ if(isAndroidReader()&&!active)return <main className="mx-auto max-w-3xl py-6"><h1 className="font-serif text-3xl font-bold">Audiobook Library</h1><p className="mt-4">Sign in to access your existing Audiobook Membership.</p>{!user&&<Button asChild className="mt-4"><Link href={'/signin?return='+encodeURIComponent(NATURAL_VOICE_PATH)}>Sign in</Link></Button>}{status.isPending&&<p role="status">Checking access…</p>}{status.error&&<p role="alert">{status.error.message}</p>}</main>;
  return <main className="mx-auto max-w-5xl py-5">
   <Link className="underline" href="/shop">← Ministry Shop</Link>
-  <h1 className="mt-5 font-serif text-3xl font-bold">Natural Voice Books</h1>
-  <p className="mt-3 text-lg">Listen to books in English with Sophia, our AI narrator.</p>
-  <section className="mt-6 space-y-4 rounded-xl border border-orange-300 p-5" aria-label="Natural Voice monthly plan">
-   <h2 className="text-2xl font-bold">{NATURAL_VOICE_MONTHLY_LABEL} USD per month</h2>
+  <h1 className="mt-5 font-serif text-3xl font-bold">Audiobook Library</h1>
+  <p className="mt-3 text-lg">Read and listen to books in English at your own pace.</p>
+  <section className="mt-6 space-y-4 rounded-xl border border-orange-300 p-5" aria-label="Audiobook monthly plan">
+   <h2 className="text-xl font-bold">Audiobook Membership</h2><p className="text-2xl font-bold">{NATURAL_VOICE_MONTHLY_LABEL} USD per month</p>
    <p>Read books in the app and listen as often as you like during your subscription. Your place saves automatically. Newly requested narration is saved section by section and reused for other readers.</p>
-   <p className="text-sm">No free trial. Renews monthly until cancelled. Cancel renewal at any time; access continues through your paid period. PDF downloads are sold separately. English natural narration is available now; your existing preview language options remain available.</p>
+   <p className="text-sm">No free trial. Renews monthly until cancelled. Cancel renewal at any time; access continues through your paid period. PDF book downloads and music purchases are sold separately. English digital narration is available now; your existing preview language options remain available.</p>
    <p className="text-sm">New recordings may need preparation time. If the voice service reaches its allowance, saved audio remains available while new sections wait for preparation.</p>
    {status.isPending&&<p role="status">Checking your membership…</p>}
    {status.error&&<p role="alert">{status.error.message}</p>}
    {active?<>
-    <p role="status" className="font-semibold">{status.data?.owner?'Owner access is active.':'Your Natural Voice subscription is active.'}</p>
+    <p role="status" className="font-semibold">{status.data?.owner?'Owner access is active.':'Your Audiobook Membership is active.'}</p>
     {status.data?.paidUntil&&<p>Access through {new Date(status.data.paidUntil).toLocaleDateString()}.</p>}
     {!status.data?.owner&&(status.data?.cancelAtPeriodEnd?<p>Renewal cancelled. You can listen through your paid period.</p>:<Button variant="outline" disabled={cancel.isPending} onClick={()=>cancel.mutate()}>Cancel monthly renewal</Button>)}
    </>:!user?<Button asChild><Link href={'/signin?return='+encodeURIComponent(NATURAL_VOICE_PATH)}>Sign in to subscribe</Link></Button>:!emailVerified?<p>Verify your email in My Account before subscribing.</p>:isAndroidReader()?<p>Visit 365dailydevotional.com in your browser to manage your subscription.</p>:<>
     <label className="flex items-start gap-3"><input className="mt-1" type="checkbox" checked={accepted} onChange={e=>setAccepted(e.target.checked)}/><span>I agree to pay {NATURAL_VOICE_MONTHLY_LABEL} USD every month until I cancel. There is no free trial.</span></label>
     <Button disabled={!accepted||!status.data?.enabled||subscribe.isPending} onClick={()=>subscribe.mutate()}>{subscribe.isPending?'Opening secure checkout…':`Subscribe for ${NATURAL_VOICE_MONTHLY_LABEL}/month`}</Button>
-    {status.data&&!status.data.enabled&&<p role="status">Enrollment will open when the natural-voice service is ready.</p>}
+    {status.data&&!status.data.enabled&&<p role="status">Enrollment will open when the audiobook service is ready.</p>}
    </>}
    {(subscribe.error||cancel.error)&&<p role="alert">{subscribe.error?.message||cancel.error?.message}</p>}
   </section>
@@ -43,8 +43,8 @@ export default function NaturalVoiceLibrary(){
   {books.error&&<p role="alert">{books.error.message}</p>}
   <ul className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{visible?.map(book=><li key={book.id} className="flex flex-col rounded-xl border p-4">
    {book.artworkUrl&&<img src={book.artworkUrl} alt="" loading="lazy" className="mx-auto h-40 max-w-full object-contain"/>}
-   <h3 className="mt-3 font-semibold">{book.title}</h3><p className="text-sm text-muted-foreground">(Narrator – Sophia)</p>{book.author&&<p className="text-sm">{book.author}</p>}
-   <Link href={active?'/shop/listen/'+encodeURIComponent(book.id):'/shop/'+encodeURIComponent(book.id)} className="mt-4 inline-flex min-h-11 items-center underline">{active?<><Volume2 size={18} className="mr-2" aria-hidden/>Read and listen to Sophia</>:'View book'}</Link>
+   <h3 className="mt-3 font-semibold">{book.title}</h3><p className="text-sm text-muted-foreground">Digitally narrated</p>{book.author&&<p className="text-sm">{book.author}</p>}
+   <Link href={active?'/shop/listen/'+encodeURIComponent(book.id):'/shop/'+encodeURIComponent(book.id)} className="mt-4 inline-flex min-h-11 items-center underline">{active?<><Volume2 size={18} className="mr-2" aria-hidden/>Listen to book</>:'View book'}</Link>
   </li>)}</ul>
  </main>;
 }
