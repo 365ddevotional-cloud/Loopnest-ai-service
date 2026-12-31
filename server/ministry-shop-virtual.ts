@@ -12,7 +12,7 @@ import durations from "./song-durations.json";
 
 const origin="https://365dailydevotional.com";
 const ids=[...Array.from({length:59},(_,i)=>"st"+String(i+2).padStart(3,"0")),"st062","st149","st150","st152","st154","st174","st175","st176"];
-const marker="20261231-virtual-master-packages-v4-retry-observable";
+const marker="20261231-virtual-master-packages-v5-title-cover";
 type Asset={object_key:string;file_name:string;content_type:string;size_bytes:string};
 type Part={name:string;size:number;sha:string;source:"media"|"shop"|"local"|"text";key:string;etag?:string};
 type Manifest={name:string;files:Part[];size:number};
@@ -75,7 +75,8 @@ async function sourcePart(cs:Clients,source:"media"|"shop",key:string,name:strin
   const client=cs[source], Bucket=bucket(source);
   const head=await client.send(new HeadObjectCommand({Bucket,Key:key}),{abortSignal:AbortSignal.timeout(15000)});
   const size=Number(head.ContentLength), etag=head.ETag;
-  if(!Number.isSafeInteger(size)||size<10000||size>64000000||!etag||(expected&&(size!==expected.bytes||head.Metadata?.sha256!==expected.sha)))throw Error("source-metadata");
+  const artwork=/Cover\.(?:jpg|jpeg|png|webp)$/.test(name)&&/^image\/(?:jpeg|png|webp)$/.test(head.ContentType??"");
+  if(!Number.isSafeInteger(size)||size<(artwork?1000:10000)||size>64000000||!etag||(expected&&(size!==expected.bytes||head.Metadata?.sha256!==expected.sha)))throw Error("source-metadata");
   // Require a successful direct browser download, not a server proxy.
   const url=await getSignedUrl(client,new GetObjectCommand({Bucket,Key:key}),{expiresIn:60});
   const probe=await fetch(url,{headers:{Origin:origin,Range:"bytes=0-15"},redirect:"error",signal:AbortSignal.timeout(15000)});
@@ -100,7 +101,7 @@ async function sourcePart(cs:Clients,source:"media"|"shop",key:string,name:strin
 }
 function textPart(name:string,key:string):Part{return {name,key,source:"text",size:Buffer.byteLength(key),sha:sha(key)};}
 async function coverPart(cs:Clients,song:Song,prefix:string):Promise<Part>{
-  const cover=song.cover_image_url;
+  const cover=song.slug==="god-got-me"||song.title.trim().toLowerCase()==="god got me"?"/music/god-got-me.jpg":song.cover_image_url;
   if(safeCover.test(cover??"")){
     const bytes=await readFile(path.join(__dirname,"public",cover.slice(1)));
     const type=path.extname(cover).toLowerCase();
@@ -115,7 +116,7 @@ async function coverPart(cs:Clients,song:Song,prefix:string):Promise<Part>{
   return sourcePart(cs,"media",".private/uploads/"+m[1],prefix+"Cover"+ext);
 }
 async function songParts(cs:Clients,item:ShopCatalogProduct,song:Song,prefix=""):Promise<Part[]>{
-  if(!song.is_active||item.spiritToneSongId!==song.id||item.spiritToneSlug!==song.slug||item.title!==song.title||!upload.test(song.audio_url??""))throw Error("edition-mismatch");
+  if(!song.is_active||item.spiritToneSongId!==song.id||item.spiritToneSlug!==song.slug||item.title.trim()!==song.title.trim()||!upload.test(song.audio_url??""))throw Error("edition-mismatch");
   const motion=seasonal.find(x=>x.slug===song.slug);
   const d=(durations as Record<string,{path:string;seconds:number}>)[song.slug];
   // An exact historical slug-to-file index identifies the complete master even when the current player points at a newer preview. Never use an unindexed replacement.
