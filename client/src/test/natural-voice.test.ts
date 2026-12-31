@@ -26,6 +26,6 @@ test('paid preview plays saved audio and switching accounts removes playback acc
  }finally{await cleanup();}
 });
 test('the monthly plan explains recurring price, no trial, and preparation limits before purchase',async()=>{
- active=false;const {box,cleanup}=await mount(screen.NaturalVoiceLibrary);try{assert.match(box.textContent||'',/\$4\.99 USD per month/);assert.match(box.textContent||'',/No free trial/);assert.ok(box.textContent?.includes('(Narrator – Sophia)'));assert.match(box.textContent||'',/saved audio remains available/);const subscribe=[...box.querySelectorAll('button')].find(x=>x.textContent==='Subscribe for $4.99/month');assert.ok(subscribe);assert.equal(subscribe.disabled,true);}finally{await cleanup();}
+ active=false;const {box,cleanup}=await mount(screen.NaturalVoiceLibrary);try{assert.match(box.textContent||'',/\$4\.99 USD per month/);assert.match(box.textContent||'',/No free trial/);assert.ok(box.textContent?.includes('Digitally narrated'));assert.ok(box.textContent?.includes('Audiobook Membership'));assert.ok(!box.textContent?.includes('AI narrator'));assert.match(box.textContent||'',/saved audio remains available/);const subscribe=[...box.querySelectorAll('button')].find(x=>x.textContent==='Subscribe for $4.99/month');assert.ok(subscribe);assert.equal(subscribe.disabled,true);}finally{await cleanup();}
 });
 after(()=>dom.window.close());

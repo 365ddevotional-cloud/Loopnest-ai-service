@@ -681,9 +681,9 @@ function ShopCatalog() {
   return (<main className="mx-auto min-w-0 max-w-6xl space-y-5 pb-8 sm:px-4">
     <Helmet><title>{filter==="Book"?"Books":format==="mp4"?"MP4 Videos":filter==="Music"?"Music":"365 Ministry Shop"} | 365 Daily Devotional</title></Helmet>
     <h1 className="sr-only">365 Ministry Shop</h1>
-    {isAndroidReader()?<Link href="/shop/natural-voice" className="mb-4 inline-flex min-h-11 items-center rounded-xl border border-orange-300 px-4 font-semibold">Natural Voice Books</Link>:<section className="rounded-xl border border-orange-300 bg-card p-4 sm:p-5" aria-label="Natural Voice Books">
-      <h2 className="flex items-center gap-2 text-xl font-bold"><Headphones className="size-5 text-orange-600" aria-hidden/> Natural Voice Books</h2>
-      <p className="mt-2 text-sm text-muted-foreground">Read and listen to books with Sophia, our AI narrator. Saved narration and reading position are available during your membership.</p>
+    {isAndroidReader()?<Link href="/shop/natural-voice" className="mb-4 inline-flex min-h-11 items-center rounded-xl border border-orange-300 px-4 font-semibold">Audiobook Library</Link>:<section className="rounded-xl border border-orange-300 bg-card p-4 sm:p-5" aria-label="Audiobook Library">
+      <h2 className="flex items-center gap-2 text-xl font-bold"><Headphones className="size-5 text-orange-600" aria-hidden/> Audiobook Library</h2>
+      <p className="mt-2 text-sm text-muted-foreground">Read and listen to books at your own pace. Saved narration and reading position are available during your membership.</p>
       <div className="mt-3 flex flex-wrap items-center gap-3"><Link href="/shop/natural-voice" className="inline-flex min-h-11 items-center rounded-xl bg-orange-700 px-4 font-semibold text-white">Explore the {NATURAL_VOICE_MONTHLY_LABEL}/month plan</Link><Link href="/shop/676c25eeca3c4de3ab5417f64d6947b6" className="inline-flex min-h-11 items-center rounded-xl border px-4 font-semibold">Preview Before Eden</Link></div>
       <p className="mt-2 text-xs text-muted-foreground">No free trial. Renews monthly until cancelled. Book downloads are separate.</p>
     </section>}

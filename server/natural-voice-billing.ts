@@ -27,19 +27,19 @@ export function createNaturalBilling(stripe:Stripe|null,viewer:(req:Request)=>Pr
  }
  async function entitlement(req:Request){
   const user=await viewer(req);
-  if(user.email_verified!==true)naturalFail(403,'Verify your account email to use natural-voice books.');
+  if(user.email_verified!==true)naturalFail(403,'Verify your account email to use audiobooks.');
   if(getDownloadAccess(user).lifetimeFreeDownloads)return {user,active:true,owner:true};
   const status=await reconcile(user.uid);return {user,...status,owner:false};
  }
- async function requireAccess(req:Request){const access=await entitlement(req);if(!access.active)naturalFail(402,`An active ${NATURAL_VOICE_MONTHLY_LABEL} monthly Natural Voice subscription is required.`);return access;}
- const wrap=(handler:any)=>async(req:any,res:any)=>{res.set('Cache-Control','private, no-store');try{await handler(req,res);}catch(e:any){res.status(e.status>=400&&e.status<500?e.status:503).json({message:e.status>=400&&e.status<500?e.message:'Natural Voice is temporarily unavailable. Please try again shortly.'});}};
+ async function requireAccess(req:Request){const access=await entitlement(req);if(!access.active)naturalFail(402,`An active ${NATURAL_VOICE_MONTHLY_LABEL} monthly Audiobook Membership is required.`);return access;}
+ const wrap=(handler:any)=>async(req:any,res:any)=>{res.set('Cache-Control','private, no-store');try{await handler(req,res);}catch(e:any){res.status(e.status>=400&&e.status<500?e.status:503).json({message:e.status>=400&&e.status<500?e.message:'Audiobooks are temporarily unavailable. Please try again shortly.'});}};
  function register(app:Express){
   app.get('/api/natural-voice/status',wrap(async(req:Request,res:any)=>{
    const access=req.get('authorization')?await entitlement(req):{active:false};
    res.json({enabled:configured()&&!!stripe,...access,user:undefined,monthlyCents:NATURAL_VOICE_MONTHLY_CENTS,currency:'USD',trialDays:0,voice:'Sola · Natural · English'});
   }));
   app.post('/api/natural-voice/checkout',wrap(async(req:Request,res:any)=>{
-   if(!configured()||!stripe||isAndroidReaderRequest(req))naturalFail(403,'Open the website to subscribe when natural-voice listening is available.');
+   if(!configured()||!stripe||isAndroidReaderRequest(req))naturalFail(403,'Open the website to subscribe when audiobook listening is available.');
    if(req.body?.acceptedMonthlyPrice!==true)naturalFail(400,`Accept ${NATURAL_VOICE_MONTHLY_LABEL} USD per month, recurring until cancelled, with no free trial.`);
    const user=await viewer(req);if(!user.email||user.email_verified!==true)naturalFail(403,'Sign in and verify your email before subscribing.');
    if(getDownloadAccess(user).lifetimeFreeDownloads)naturalFail(409,'Your owner account already has access.');
@@ -57,7 +57,7 @@ export function createNaturalBilling(stripe:Stripe|null,viewer:(req:Request)=>Pr
     }
     const metadata={app:NATURAL_VOICE_PLAN,uid:user.uid};
     const session=await stripe.checkout.sessions.create({mode:'subscription',adaptive_pricing:{enabled:false},client_reference_id:user.uid,customer_email:user.email,metadata,subscription_data:{metadata},
-     line_items:[{quantity:1,price_data:{currency:'usd',unit_amount:NATURAL_VOICE_MONTHLY_CENTS,recurring:{interval:'month',interval_count:1},product_data:{name:'Natural Voice Books — Monthly',description:`In-app reading and Sola natural-voice listening. ${NATURAL_VOICE_MONTHLY_LABEL} USD monthly. No free trial. Cancel renewal any time.`}}}],
+     line_items:[{quantity:1,price_data:{currency:'usd',unit_amount:NATURAL_VOICE_MONTHLY_CENTS,recurring:{interval:'month',interval_count:1},product_data:{name:'Audiobook Membership — Monthly',description:`In-app reading and digitally narrated audiobooks. ${NATURAL_VOICE_MONTHLY_LABEL} USD monthly. No free trial. Cancel renewal any time.`}}}],
      success_url:origin+NATURAL_VOICE_PATH+'?subscribed=1',cancel_url:origin+NATURAL_VOICE_PATH},
      {idempotencyKey:'natural-'+naturalHash(JSON.stringify([user.uid,oldId??null,NATURAL_VOICE_MONTHLY_CENTS]))});
     if(!session.url)naturalFail(503,'Checkout could not start.');

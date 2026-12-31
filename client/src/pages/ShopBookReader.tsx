@@ -118,11 +118,11 @@ export default function ShopBookReader() {
   }
   if(!user) return <main className="mx-auto max-w-3xl p-6"><h1 className="text-2xl font-bold">{tx("Your book reader")}</h1><Button asChild className="mt-5"><Link href={`/signin?return=${encodeURIComponent((natural?'/shop/listen/':'/shop/read/')+editionId)}`}>{tx("Sign in to read")}</Link></Button></main>;
   return <main className="mx-auto max-w-3xl px-4 py-7 pb-64">
-    <Link href={natural?'/shop/natural-voice':'/shop/purchases'} className="text-primary underline">{natural?'← Natural Voice Books':tx("← Your purchases")}</Link>
+    <Link href={natural?'/shop/natural-voice':'/shop/purchases'} className="text-primary underline">{natural?'← Audiobook Library':tx("← Your purchases")}</Link>
     {reader.isLoading && <p className="mt-5">{tx("Opening your book…")}</p>}
     {reader.error && <p role="alert" className="mt-5">{reader.error.message} {natural&&<Link className="underline" href="/shop/natural-voice">View the monthly plan</Link>}</p>}
     {book && <>
-      <h1 className="mt-5 font-serif text-3xl font-bold">{book.title}</h1>{natural&&<p className="mt-1 text-sm text-muted-foreground">(Narrator – Sophia)</p>}
+      <h1 className="mt-5 font-serif text-3xl font-bold">{book.title}</h1>{natural&&<p className="mt-1 text-sm text-muted-foreground">Digitally narrated</p>}
       <p className="mt-2 text-sm text-muted-foreground">{book.author??tx("Moses Afolabi")} {tx("· Your reading position saves automatically.")}</p>
       <nav className="mt-5"><label className="text-sm font-semibold">{tx("Go to a section")}<select className="mt-2 block min-h-11 w-full rounded-md border bg-background p-2" value={book.paragraphs[index]?.id} onChange={e=>{
         const next=book.paragraphs.findIndex(p=>p.id===e.target.value);if(next<0)return;
