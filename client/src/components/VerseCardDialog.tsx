@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useI18n } from "@/hooks/useI18n";
+import { getNewYearGreeting } from "@/lib/new-year-greetings";
 import { READING_LANGUAGES, type AppLanguage } from "@/utils/i18n";
 import { CARD_TITLES, CARD_LABELS, CHRISTMAS_CARD_VERSES } from "@/share/cardLanguages";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -31,6 +32,7 @@ export function VerseCardDialog({ mode, verseText, reference, translation, initi
   const { toast } = useToast();
   const { lang } = useI18n();
   const [language, setLanguage] = useState<AppLanguage>(lang);
+  const newYearGreeting = getNewYearGreeting(language);
   const labels = CARD_LABELS[language];
   const seasonalVerse = language === "pcm" && reference === "Luke 2:11" ? CHRISTMAS_CARD_VERSES[language] : undefined;
   const translated = useQuery({
@@ -155,7 +157,7 @@ export function VerseCardDialog({ mode, verseText, reference, translation, initi
             {translated.data.attribution ?? "Bible edition source"}
           </a>}
         </DialogHeader>
-        {greeting && <a href="/new-year-2027.html" data-testid="studio-free-new-year-card" className="block rounded-lg border border-amber-500/50 bg-amber-50 px-3 py-2 text-sm font-semibold text-[#6b1427] underline">2027 New Year greeting — download &amp; share free</a>}
+        {greeting && <a href={newYearGreeting.url} dir={newYearGreeting.dir} data-testid="studio-free-new-year-card" className="block rounded-lg border border-amber-500/50 bg-amber-50 px-3 py-2 text-sm font-semibold text-[#6b1427] underline">{newYearGreeting.cta}</a>}
         <div className="space-y-4">
           <label className="block text-sm font-semibold">
             Card language

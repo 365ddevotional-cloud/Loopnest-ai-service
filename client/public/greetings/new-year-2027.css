@@ -14,3 +14,6 @@ img{display:block;width:100%;height:auto;border-radius:14px;box-shadow:0 8px 28p
 #status{font-size:.91rem;line-height:1.5}
 nav{display:flex;justify-content:center;flex-wrap:wrap;gap:14px;margin-top:15px}
 nav a{color:#6b1427;font-weight:600}
+.languages{gap:7px;margin:0 auto 18px;max-width:620px}
+.languages a{font-size:.84rem;line-height:1.3;padding:7px 10px;border:1px solid #c9a36a;border-radius:20px;text-decoration:none;background:#fffdf6}
+.languages a[aria-current="page"]{background:#6b1427;color:white;border-color:#6b1427}
