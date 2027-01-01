@@ -122,6 +122,11 @@ export default function Home() {
           <span>Tap the Promise</span>
         </Link>
       </div>
+      <a href="/new-year-2027.html" data-testid="home-free-new-year-card" className="flex items-center gap-3 rounded-xl border border-amber-500/50 bg-amber-50 px-4 py-3 text-[#6b1427] shadow-sm hover:bg-amber-100 focus-visible:ring-2 focus-visible:ring-amber-600">
+        <img src="/greetings/new-year-2027.jpg" alt="" className="h-16 w-11 shrink-0 rounded object-cover" loading="lazy" />
+        <span className="min-w-0 flex-1"><span className="block text-sm font-bold">2027 — The Year of Divine Ability</span><span className="block text-xs">Free New Year greeting card · Download &amp; share</span></span>
+        <span aria-hidden="true">→</span>
+      </a>
       <div id="home-quick-guide-panel" hidden={!quickGuideOpen} className="rounded-lg border border-border/70 bg-card px-3 py-2 text-sm">
         <p>Scroll to the daily message for Scripture, reflection, prayer points, and declarations. Use the menu for the Bible, past devotionals, prayer requests, and music.</p>
         <Link href="/how-to-use" className="mt-2 inline-block font-medium text-primary underline">See all tips and replay the tour</Link>

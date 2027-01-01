@@ -1,0 +1,16 @@
+:root{color-scheme:light;font-family:system-ui,sans-serif;background:#fff6e9;color:#541423}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(ellipse at top,#ffebbf,#fff8ec 60%);min-height:100vh}
+main{max-width:700px;margin:auto;padding:18px 14px 32px;text-align:center}
+.back{display:inline-block;color:#701826;padding:8px;text-decoration:underline}
+h1{font-family:Georgia,serif;font-size:clamp(1.65rem,5vw,2.7rem);margin:12px 0 2px}
+.theme{font-weight:700;margin:0 0 18px}
+figure{margin:0 auto 18px;max-width:560px}
+img{display:block;width:100%;height:auto;border-radius:14px;box-shadow:0 8px 28px #6b14272b}
+.actions{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.button{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:12px 17px;border:1px solid #851b33;border-radius:10px;background:white;color:#6b1427;font:inherit;font-weight:700;text-decoration:none;cursor:pointer}
+.primary{background:#6b1427;color:white}
+.button:focus-visible,a:focus-visible{outline:3px solid #986a00;outline-offset:3px}
+#status{font-size:.91rem;line-height:1.5}
+nav{display:flex;justify-content:center;flex-wrap:wrap;gap:14px;margin-top:15px}
+nav a{color:#6b1427;font-weight:600}

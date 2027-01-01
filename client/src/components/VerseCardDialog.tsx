@@ -155,6 +155,7 @@ export function VerseCardDialog({ mode, verseText, reference, translation, initi
             {translated.data.attribution ?? "Bible edition source"}
           </a>}
         </DialogHeader>
+        {greeting && <a href="/new-year-2027.html" data-testid="studio-free-new-year-card" className="block rounded-lg border border-amber-500/50 bg-amber-50 px-3 py-2 text-sm font-semibold text-[#6b1427] underline">2027 New Year greeting — download &amp; share free</a>}
         <div className="space-y-4">
           <label className="block text-sm font-semibold">
             Card language
