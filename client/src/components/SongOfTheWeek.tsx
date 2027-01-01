@@ -733,6 +733,7 @@ export function SongMiniCard({ compact = false }: { compact?: boolean } = {}) {
           className="mx-auto aspect-square w-full max-w-60 rounded object-contain" />
       ) : <Music2 className="mx-auto size-6 shrink-0 text-primary" aria-hidden="true" />}
       <span>{data?.length===2?"2 Songs Today":"Song of the Week"}</span>
+      {song && <span className="block break-words text-xs font-bold leading-tight text-primary" data-testid="home-weekly-song-title">{song.title}</span>}
     </>;
     return song ? (
       <button type="button" className={tileClass} onClick={handlePlayPause} aria-pressed={miniIsPlaying}

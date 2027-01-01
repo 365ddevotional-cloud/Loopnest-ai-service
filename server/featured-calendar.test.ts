@@ -6,20 +6,20 @@ import { publicSongTexts, shopSongText, withLyrics } from "./song-lyrics";
 import archived from "./shop-lyrics.json";
 import originals from "./recording-lyrics.json";
 const library=[...protectedSongs].map(slug=>({slug,isActive:true,audioUrl:"recording",lyrics:"First verse"}));
-test("the seven selections play exactly once without filling vacant dates",()=>{
+test("December selections and the New Year weekend keep their intended calendar slots",()=>{
   const schedule = new Map([[15,"leave-a-light-in-the-window"],[16,"pull-up-one-more-chair"],[18,"the-shepherds-couldnt-keep-still"],[20,"come-and-see-what-love-has-done"],[22,"bethlehem-pass-the-joy-along"],[24,"manger-light-midnight-groove"],[27,"we-went-home-another-way"]] as [number,string][]);
   const seen=new Set<string>();
   for(let i=0;i<20;i++){
     const d=new Date(Date.UTC(2026,11,15+i,12));
     const date=houstonDate(d);
-    const title=schedule.get(15+i);
+    const title=date.startsWith("2027-01-") ? "we-went-home-another-way" : schedule.get(15+i);
     const picks=dailySongs(library,date);
     assert.deepEqual(picks.map(s=>s.slug),title?[title]:[]);
     assert.deepEqual(dailySongs(library.filter(s=>s.slug!==title),date),[]);
     for(const pick of picks) seen.add(pick.slug);
   }
   assert.equal(seen.size,7);
-  assert.deepEqual(dailySongs(library,houstonDate(new Date("2027-01-04T05:59:59Z"))),[]);
+  assert.deepEqual(dailySongs(library,houstonDate(new Date("2027-01-04T05:59:59Z"))).map(s=>s.slug),["we-went-home-another-way"]);
   assert.equal(houstonDate(new Date("2027-01-04T05:59:59Z")),"2027-01-03");
   const next=Array.from({length:42},(_,i)=>dailySongs(library,houstonDate(new Date(Date.UTC(2027,0,4+i,6))))[0].slug);
   assert.equal(new Set(next).size,42);

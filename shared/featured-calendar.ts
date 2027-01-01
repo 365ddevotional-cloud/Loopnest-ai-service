@@ -1,7 +1,7 @@
 import { usableLyrics } from "./lyrics";
 
 // The seven selected recordings retain their original Houston calendar slots.
-// Unscheduled dates through January 3 intentionally have no feature.
+// The New Year weekend keeps the latest December release available; the existing January 4 rotation is unchanged.
 const holiday: Record<string,string[]> = {
   "2026-12-15":["leave-a-light-in-the-window"],
   "2026-12-16":["pull-up-one-more-chair"],
@@ -10,6 +10,9 @@ const holiday: Record<string,string[]> = {
   "2026-12-22":["bethlehem-pass-the-joy-along"],
   "2026-12-24":["manger-light-midnight-groove"],
   "2026-12-27":["we-went-home-another-way"],
+  "2027-01-01":["we-went-home-another-way"],
+  "2027-01-02":["we-went-home-another-way"],
+  "2027-01-03":["we-went-home-another-way"],
 };
 // Keep existing paid previews protected even after leaving the calendar.
 const archive = [
